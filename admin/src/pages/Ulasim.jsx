@@ -1,25 +1,26 @@
 /*
 MİMARİ AÇIKLAMA
 Ulaşım sayfası, /ulasim adresindedir. EGO 677 ve ÖTA 577-3 için
-iki ayrı kart vardır. Her kartta dört kutu vardır: öğrenci fiyatı,
-sivil fiyatı, Ankara kalkışı ve Nallıhan kalkışı. Ödeme cümleleri
-kart metnidir. Personel onları düzenlemez ve Firestore'a yazılmaz.
-Kayıt, transportation koleksiyonundaki ego677 ve ota577 belgelerini
-setDoc ile baştan yazar. Alan adları studentPrice, civilPrice,
-ankaraDeparture, nallihanDeparture ve updatedAt'tir. Fiyat ve saat
-personelin girdiği metindir. Bu sayfa tarife veya sefer uydurmaz.
+iki ayrı kart vardır. Her kartta beş kutu vardır: öğrenci fiyatı,
+sivil fiyatı, Ankara kalkışı, Nallıhan kalkışı ve tahmini varış
+süresi. Genel kalkış kutusu yoktur. Ödeme cümleleri kart metnidir.
+Personel onları düzenlemez ve Firestore'a yazılmaz. Kayıt,
+transportation koleksiyonundaki ego677 ve ota577 belgelerini setDoc
+ile baştan yazar. Alan adları studentPrice, civilPrice,
+ankaraDeparture, nallihanDeparture, estimatedDuration ve updatedAt'tir.
+Formların hemen altında kayıtlı öğrenci ve sivil fiyatları ile son
+güncelleme tablosu durur. Bu sayfa tarife veya sefer uydurmaz.
 
 REAL-TIME VERİ YÖNETİMİ
-Her belge onSnapshot ile dinlenir. Personel yazmaya başlamadan
-gelen kayıt forma oturur. Yazarken gelen görüntü taslağı silmez.
-Kaydet bitince dinleyici son belgeyi gösterir. updatedAt, kayıt
-anındaki new Date() değeridir. Tarih, butonun üstündeki çizgili
-satırda okunur. Tarih kutusu yoktur. Eski tek fiyat veya yönsüz
-saat listesi yeni alanlara kendiliğinden bölünmez. Personel görür
-ve yeni kutulara kendisi yazar.
+Koleksiyon onSnapshot ile dinlenir. Tablo bu görüntüyü basar. Her
+kart kendi belgesini de dinler. Personel yazmaya başlamadan gelen
+kayıt forma oturur. Yazarken gelen görüntü taslağı silmez. updatedAt,
+kayıt anındaki new Date() değeridir. Tarih kutusu yoktur. Tarih
+yalnızca tabloda okunur.
 */
 import { useEffect, useRef, useState } from 'react'
-import { doc, onSnapshot, setDoc } from 'firebase/firestore'
+import { collection, doc, onSnapshot, setDoc } from 'firebase/firestore'
+import AccordionSection from '../components/AccordionSection.jsx'
 import { db } from '../firebase.js'
 
 const FIELD =
@@ -29,12 +30,12 @@ const LINES = [
   {
     id: 'ego677',
     title: 'EGO 677',
-    note: 'Başkent EGO Kartı geçerlidir. Nakit kabul edilmez.',
+    note: 'Başkent EGO Kartı geçerlidir. Nakit kabul edilmez, sadece kart geçerlidir.',
   },
   {
     id: 'ota577',
     title: 'ÖTA 577-3',
-    note: 'Başkent EGO Kartı ve Nakit geçerlidir.',
+    note: 'Başkent EGO Kartı geçerlidir. Nakit ödeme de kabul edilmektedir.',
   },
 ]
 
@@ -44,6 +45,7 @@ function emptyLine() {
     civilPrice: '',
     ankaraDeparture: '',
     nallihanDeparture: '',
+    estimatedDuration: '',
   }
 }
 
@@ -56,6 +58,10 @@ function cleanList(value) {
     .slice(0, 300)
 }
 
+function readText(value) {
+  return typeof value === 'string' && value.trim() ? value.trim() : ''
+}
+
 function formatStamp(value) {
   const date = value?.toDate ? value.toDate() : value instanceof Date ? value : null
   if (!date || Number.isNaN(date.getTime())) return ''
@@ -63,34 +69,14 @@ function formatStamp(value) {
   return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-function priorNote(data) {
-  if (!data) return ''
-  const lines = []
-  const oldPrice = data.ticketPrice || data.fiyat
-  if (!data.studentPrice && !data.civilPrice && !data.civilianPrice && oldPrice) {
-    lines.push(`Önceki tek bilet fiyatı: ${oldPrice}. Öğrenci ve sivil kutularına siz yazın.`)
-  }
-  const oldTimes = data.departureTimes || data.saatler
-  if (oldTimes && !data.ankaraDeparture && !data.nallihanDeparture) {
-    lines.push(`Önceki yönsüz kalkış listesi: ${oldTimes}. Ankara ve Nallıhan kutularına siz bölün.`)
-  }
-  if (data.estimatedDuration) {
-    lines.push(`Önceki süre notu: ${data.estimatedDuration}. Bu alan artık kayda yazılmaz.`)
-  }
-  return lines.join(' ')
-}
-
-function fromDocument(data) {
-  if (!data) return { form: emptyLine(), updatedLabel: '', prior: '' }
+function formFromDocument(data) {
+  if (!data) return emptyLine()
   return {
-    updatedLabel: formatStamp(data.updatedAt) || (typeof data.sonGuncelleme === 'string' ? data.sonGuncelleme : ''),
-    prior: priorNote(data),
-    form: {
-      studentPrice: data.studentPrice || '',
-      civilPrice: data.civilPrice || data.civilianPrice || '',
-      ankaraDeparture: data.ankaraDeparture || '',
-      nallihanDeparture: data.nallihanDeparture || '',
-    },
+    studentPrice: readText(data.studentPrice),
+    civilPrice: readText(data.civilPrice) || readText(data.civilianPrice),
+    ankaraDeparture: readText(data.ankaraDeparture),
+    nallihanDeparture: readText(data.nallihanDeparture),
+    estimatedDuration: readText(data.estimatedDuration),
   }
 }
 
@@ -102,8 +88,6 @@ function writeError(code) {
 
 function LineCard({ id, title, note }) {
   const [form, setForm] = useState(emptyLine)
-  const [updatedLabel, setUpdatedLabel] = useState('')
-  const [prior, setPrior] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [saving, setSaving] = useState(false)
@@ -114,10 +98,7 @@ function LineCard({ id, title, note }) {
       doc(db, 'transportation', id),
       (snapshot) => {
         if (dirtyRef.current) return
-        const next = fromDocument(snapshot.data())
-        setForm(next.form)
-        setUpdatedLabel(next.updatedLabel)
-        setPrior(next.prior)
+        setForm(formFromDocument(snapshot.data()))
       },
       () => setError('Hat kaydı okunamadı.'),
     )
@@ -142,8 +123,9 @@ function LineCard({ id, title, note }) {
     const civilPrice = form.civilPrice.trim().slice(0, 40)
     const ankaraDeparture = cleanList(form.ankaraDeparture)
     const nallihanDeparture = cleanList(form.nallihanDeparture)
-    if (!studentPrice && !civilPrice && !ankaraDeparture && !nallihanDeparture) {
-      setError('Fiyat veya kalkış saati girin. Boş kayıt eskisinin üstüne yazılmaz.')
+    const estimatedDuration = form.estimatedDuration.trim().slice(0, 80)
+    if (!studentPrice && !civilPrice && !ankaraDeparture && !nallihanDeparture && !estimatedDuration) {
+      setError('Fiyat, saat veya süre girin. Boş kayıt eskisinin üstüne yazılmaz.')
       return
     }
     setSaving(true)
@@ -154,10 +136,10 @@ function LineCard({ id, title, note }) {
         civilPrice,
         ankaraDeparture,
         nallihanDeparture,
+        estimatedDuration,
         updatedAt: new Date(),
       })
       dirtyRef.current = false
-      setPrior('')
       setNotice('Başarıyla Güncellendi')
       setError('')
     } catch (err) {
@@ -167,11 +149,12 @@ function LineCard({ id, title, note }) {
     }
   }
 
+  const badge = [form.studentPrice.trim(), form.civilPrice.trim()].filter(Boolean).join(' / ')
+
   return (
-    <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-      <h2 className="bg-primary px-4 py-3 text-base font-semibold text-white">{title}</h2>
-      <form onSubmit={handleSubmit}>
-        <div className="grid gap-4 p-4 sm:grid-cols-2">
+    <AccordionSection title={title} badge={badge}>
+      <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+        <div className="grid gap-4 sm:grid-cols-2">
           <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
             Öğrenci Fiyatı
             <input
@@ -210,13 +193,22 @@ function LineCard({ id, title, note }) {
               onChange={(event) => setField('nallihanDeparture', event.target.value)}
             />
           </label>
+          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700 sm:col-span-2">
+            Tahmini Varış Süresi
+            <input
+              className={FIELD}
+              value={form.estimatedDuration}
+              maxLength={80}
+              placeholder="1 Saat 45 Dakika"
+              onChange={(event) => setField('estimatedDuration', event.target.value)}
+            />
+          </label>
         </div>
-        <p className="mx-4 rounded-md border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-700">
+        <p className="rounded-md border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-700">
           <span className="mb-1 block font-semibold text-primary">Ödeme</span>
           {note}
         </p>
-        <div className="flex flex-col gap-3 px-4 pt-4">
-          {prior ? <p className="text-sm leading-6 text-slate-600">{prior}</p> : null}
+        <div className="flex flex-col gap-3">
           {error ? (
             <p className="text-sm font-medium text-red-700" role="alert">
               {error}
@@ -227,34 +219,86 @@ function LineCard({ id, title, note }) {
               {notice}
             </p>
           ) : null}
-        </div>
-        <div className="mt-4 border-t border-slate-200 px-4 py-4">
-          <p className="text-sm font-medium text-slate-600">Son güncelleme</p>
-          <p className="mt-1 text-lg text-slate-900 tabular-nums">{updatedLabel || 'Kayıt yok'}</p>
-        </div>
-        <div className="border-t border-slate-200 px-4 py-4">
           <button
             type="submit"
             disabled={saving}
-            className="h-11 w-full rounded-md bg-primary text-sm font-semibold text-white hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60"
+            className="h-11 rounded-md bg-primary text-sm font-semibold text-white hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60"
           >
             {saving ? 'Kaydediliyor' : 'Kaydet / Güncelle'}
           </button>
         </div>
       </form>
-    </section>
+    </AccordionSection>
   )
 }
 
+function cell(value) {
+  return value || '—'
+}
+
 export default function Ulasim() {
+  const [records, setRecords] = useState({})
+  const [loadError, setLoadError] = useState('')
+
+  useEffect(() => {
+    const unsubscribe = onSnapshot(
+      collection(db, 'transportation'),
+      (snapshot) => {
+        const next = {}
+        snapshot.docs.forEach((item) => {
+          next[item.id] = item.data()
+        })
+        setRecords(next)
+        setLoadError('')
+      },
+      () => setLoadError('Kayıtlı ücretler okunamadı.'),
+    )
+    return unsubscribe
+  }, [])
+
   return (
     <div className="grid gap-4">
       <h1 className="text-2xl font-semibold text-primary">Ulaşım ve fiyatlar</h1>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3">
         {LINES.map((line) => (
           <LineCard key={line.id} id={line.id} title={line.title} note={line.note} />
         ))}
       </div>
+      <AccordionSection title="Güncel Fiyat Özeti Tablosu">
+        {loadError ? (
+          <p className="px-4 py-3 text-sm font-medium text-red-700" role="alert">
+            {loadError}
+          </p>
+        ) : null}
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                <th scope="col" className="px-4 py-3 font-semibold">Hat</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Öğrenci Fiyatı</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Sivil Fiyatı</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Son güncelleme</th>
+              </tr>
+            </thead>
+            <tbody>
+              {LINES.map((line) => {
+                const data = records[line.id]
+                const student = readText(data?.studentPrice)
+                const civil = readText(data?.civilPrice) || readText(data?.civilianPrice)
+                const stamp = formatStamp(data?.updatedAt)
+                return (
+                  <tr key={line.id} className="border-t border-slate-200">
+                    <th scope="row" className="px-4 py-3 font-semibold text-primary">{line.title}</th>
+                    <td className="px-4 py-3 text-slate-800">{data ? cell(student) : 'Kayıt yok'}</td>
+                    <td className="px-4 py-3 text-slate-800">{data ? cell(civil) : 'Kayıt yok'}</td>
+                    <td className="px-4 py-3 text-slate-800 tabular-nums">{stamp || 'Kayıt yok'}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </AccordionSection>
     </div>
   )
 }

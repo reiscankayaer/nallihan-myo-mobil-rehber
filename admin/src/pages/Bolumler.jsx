@@ -1,29 +1,147 @@
 /*
 MİMARİ AÇIKLAMA
-Bölümler sayfası, /bolumler adresindedir. Sol kart yeni program
-yazar. Sağ kart departments koleksiyonunu listeler. Alanlar bölüm
-adı, program başkanı ve kısa açıklamadır. Kontenjan, puan ve ücret
-bu formda yoktur. O sayılar YÖK Atlas kaydındadır ve burada
-uydurulmaz.
+Bölümler sayfası, /bolumler adresindedir. Yeni program kapalı
+başlıktadır. Her kayıt da kapalı başlıktır. Başlık açılınca ad,
+başkan, kısa açıklama ve özellik satırları dolu gelir. Kontenjan
+ve puan bu formda yoktur. Eski belgeler ad, baskan ve aciklama
+taşıyorsa form onları okur. Yeni yazım İngilizce alanlara gider.
 
 REAL-TIME VERİ YÖNETİMİ
-Liste onSnapshot ile dinlenir. Ekleme ve silme, sayfa yenilenmeden
-sağ karta düşer. Kayıt addDoc ile eklenir. Silme iki adımdır. İlk
-basış onay ister, ikinci basış deleteDoc çalıştırır. Dinleyici
-ekran kalkınca bırakılır. Başarı yazısı dört saniye durur.
+Liste onSnapshot ile dinlenir. Yeni kayıt addDoc, değişiklik
+updateDoc kullanır. Silme iki adımdır. Başarı yazısı dört saniye durur.
 */
 import { useEffect, useState } from 'react'
-import { addDoc, collection, deleteDoc, doc, onSnapshot } from 'firebase/firestore'
+import { addDoc, collection, deleteDoc, doc, onSnapshot, updateDoc } from 'firebase/firestore'
+import AccordionSection from '../components/AccordionSection.jsx'
 import { db } from '../firebase.js'
 
 const FIELD =
   'h-11 w-full rounded-md border border-slate-300 px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500'
-const EMPTY = { ad: '', baskan: '', aciklama: '' }
+const EMPTY = { name: '', head: '', shortDesc: '', highlights: '' }
+
+function storedText(item, key, legacy) {
+  if (typeof item?.[key] === 'string') return item[key]
+  if (typeof item?.[legacy] === 'string') return item[legacy]
+  return ''
+}
+
+function readHighlights(value) {
+  if (Array.isArray(value)) return value.filter((line) => typeof line === 'string').map((line) => line.trim()).filter(Boolean)
+  if (typeof value === 'string') return value.split('\n').map((line) => line.trim()).filter(Boolean)
+  return []
+}
+
+function highlightsFromText(value) {
+  return value.split('\n').map((line) => line.trim()).filter(Boolean).slice(0, 40).map((line) => line.slice(0, 180))
+}
 
 function writeError(code) {
   if (code === 'permission-denied') return 'Firestore yazmayı reddetti. Kural, bu oturuma izin vermiyor.'
   if (code === 'unavailable') return 'Bağlantı kurulamadı. Yeniden deneyin.'
   return 'Kayıt tamamlanamadı.'
+}
+
+function toForm(item) {
+  if (!item) return EMPTY
+  return {
+    name: storedText(item, 'name', 'ad'),
+    head: storedText(item, 'head', 'baskan'),
+    shortDesc: storedText(item, 'shortDesc', 'aciklama'),
+    highlights: readHighlights(item.highlights).join('\n'),
+  }
+}
+
+function payloadFrom(form) {
+  return {
+    name: form.name.trim().slice(0, 120),
+    head: form.head.trim().slice(0, 80),
+    shortDesc: form.shortDesc.trim().slice(0, 400),
+    highlights: highlightsFromText(form.highlights),
+  }
+}
+
+function Fields({ form, onChange }) {
+  return (
+    <>
+      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+        Bölüm adı
+        <input className={FIELD} value={form.name} maxLength={120} onChange={(event) => onChange('name', event.target.value)} />
+      </label>
+      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+        Program başkanı
+        <input className={FIELD} value={form.head} maxLength={80} onChange={(event) => onChange('head', event.target.value)} />
+      </label>
+      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+        Kısa açıklama
+        <textarea className={`${FIELD} min-h-24 py-2`} value={form.shortDesc} maxLength={400} onChange={(event) => onChange('shortDesc', event.target.value)} />
+      </label>
+      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+        Bölüm Özellikleri ve Değerleri (Her satıra bir madde yazın)
+        <textarea className={`${FIELD} min-h-36 py-2`} value={form.highlights} maxLength={4000} onChange={(event) => onChange('highlights', event.target.value)} />
+      </label>
+    </>
+  )
+}
+
+function DepartmentRecord({ item, onNotice }) {
+  const [form, setForm] = useState(() => toForm(item))
+  const [saving, setSaving] = useState(false)
+  const [pendingDelete, setPendingDelete] = useState(false)
+  const [error, setError] = useState('')
+
+  function setField(key, value) {
+    setError('')
+    setForm((current) => ({ ...current, [key]: value }))
+  }
+
+  async function handleSave(event) {
+    event.preventDefault()
+    const payload = payloadFrom(form)
+    if (!payload.name) {
+      setError('Bölüm adı zorunludur.')
+      return
+    }
+    setSaving(true)
+    try {
+      await updateDoc(doc(db, 'departments', item.id), payload)
+      onNotice('Başarıyla Güncellendi')
+      setError('')
+    } catch (err) {
+      setError(writeError(err?.code))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleDelete() {
+    if (!pendingDelete) {
+      setPendingDelete(true)
+      return
+    }
+    try {
+      await deleteDoc(doc(db, 'departments', item.id))
+      onNotice('Bölüm silindi')
+    } catch (err) {
+      setError(writeError(err?.code))
+    }
+  }
+
+  return (
+    <AccordionSection title={storedText(item, 'name', 'ad') || 'Adsız bölüm'} badge={storedText(item, 'head', 'baskan')}>
+      <form className="flex flex-col gap-4" onSubmit={handleSave}>
+        <Fields form={form} onChange={setField} />
+        {error ? <p className="text-sm font-medium text-red-700" role="alert">{error}</p> : null}
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" disabled={saving} className="h-11 rounded-md bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60">
+            {saving ? 'Kaydediliyor' : 'Değişiklikleri Kaydet'}
+          </button>
+          <button type="button" className="h-11 rounded-md bg-red-700 px-4 text-sm font-semibold text-white hover:bg-red-800 focus:outline-none focus:ring-2 focus:ring-blue-500" onClick={handleDelete}>
+            {pendingDelete ? 'Silmeyi onayla' : 'Sil'}
+          </button>
+        </div>
+      </form>
+    </AccordionSection>
+  )
 }
 
 export default function Bolumler() {
@@ -33,14 +151,13 @@ export default function Bolumler() {
   const [formError, setFormError] = useState('')
   const [notice, setNotice] = useState('')
   const [saving, setSaving] = useState(false)
-  const [pendingDelete, setPendingDelete] = useState('')
 
   useEffect(() => {
     const unsubscribe = onSnapshot(
       collection(db, 'departments'),
       (snapshot) => {
         const next = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))
-        next.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0))
+        next.sort((a, b) => storedText(a, 'name', 'ad').localeCompare(storedText(b, 'name', 'ad'), 'tr'))
         setItems(next)
         setLoadError('')
       },
@@ -55,138 +172,44 @@ export default function Bolumler() {
     return () => window.clearTimeout(timer)
   }, [notice])
 
-  function setField(key, value) {
-    setForm((current) => ({ ...current, [key]: value }))
-    setFormError('')
-  }
-
-  async function handleSubmit(event) {
+  async function handleCreate(event) {
     event.preventDefault()
-    const ad = form.ad.trim()
-    const baskan = form.baskan.trim()
-    const aciklama = form.aciklama.trim()
-    if (!ad) {
+    const payload = payloadFrom(form)
+    if (!payload.name) {
       setFormError('Bölüm adı zorunludur.')
       return
     }
     setSaving(true)
-    setFormError('')
     try {
-      await addDoc(collection(db, 'departments'), {
-        ad: ad.slice(0, 120),
-        baskan: baskan.slice(0, 80),
-        aciklama: aciklama.slice(0, 400),
-        createdAtMs: Date.now(),
-      })
+      await addDoc(collection(db, 'departments'), { ...payload, createdAtMs: Date.now() })
       setForm(EMPTY)
       setNotice('Başarıyla Eklendi')
-    } catch (error) {
-      setFormError(writeError(error?.code))
+      setFormError('')
+    } catch (err) {
+      setFormError(writeError(err?.code))
     } finally {
       setSaving(false)
     }
   }
 
-  async function handleDelete(id) {
-    if (pendingDelete !== id) {
-      setPendingDelete(id)
-      return
-    }
-    setPendingDelete('')
-    try {
-      await deleteDoc(doc(db, 'departments', id))
-      setNotice('Bölüm silindi')
-    } catch (error) {
-      setFormError(writeError(error?.code))
-    }
-  }
-
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <h1 className="bg-primary px-4 py-3 text-base font-semibold text-white">Yeni bölüm ekle</h1>
-        <form className="flex flex-col gap-4 p-4" onSubmit={handleSubmit}>
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-            Bölüm adı
-            <input
-              className={FIELD}
-              value={form.ad}
-              maxLength={120}
-              required
-              onChange={(event) => setField('ad', event.target.value)}
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-            Program başkanı
-            <input
-              className={FIELD}
-              value={form.baskan}
-              maxLength={80}
-              onChange={(event) => setField('baskan', event.target.value)}
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-            Kısa açıklama
-            <textarea
-              className={`${FIELD} min-h-28 py-2`}
-              value={form.aciklama}
-              maxLength={400}
-              onChange={(event) => setField('aciklama', event.target.value)}
-            />
-          </label>
-          {formError ? (
-            <p className="text-sm font-medium text-red-700" role="alert">
-              {formError}
-            </p>
-          ) : null}
-          {notice ? (
-            <p className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm font-medium text-green-800" role="status">
-              {notice}
-            </p>
-          ) : null}
-          <button
-            type="submit"
-            disabled={saving}
-            className="h-11 rounded-md bg-primary text-sm font-semibold text-white hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60"
-          >
+    <div className="mx-auto flex max-w-3xl flex-col gap-3">
+      <h1 className="text-2xl font-semibold text-primary">Bölümler</h1>
+      {notice ? <p className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm font-medium text-green-800" role="status">{notice}</p> : null}
+      {loadError ? <p className="text-sm font-medium text-red-700" role="alert">{loadError}</p> : null}
+      <AccordionSection title="+ Yeni Bölüm Ekle">
+        <form className="flex flex-col gap-4" onSubmit={handleCreate}>
+          <Fields form={form} onChange={(key, value) => { setFormError(''); setForm((current) => ({ ...current, [key]: value })) }} />
+          {formError ? <p className="text-sm font-medium text-red-700" role="alert">{formError}</p> : null}
+          <button type="submit" disabled={saving} className="h-11 rounded-md bg-primary text-sm font-semibold text-white hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60">
             {saving ? 'Kaydediliyor' : 'Bölümü kaydet'}
           </button>
         </form>
-      </section>
-
-      <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <h2 className="bg-primary px-4 py-3 text-base font-semibold text-white">Kayıtlı bölümler</h2>
-        <div className="flex flex-col gap-3 p-4">
-          {loadError ? (
-            <p className="text-sm font-medium text-red-700" role="alert">
-              {loadError}
-            </p>
-          ) : null}
-          {items.length === 0 && !loadError ? (
-            <p className="text-sm text-slate-600">Henüz bölüm yok.</p>
-          ) : null}
-          <ul className="flex flex-col gap-3">
-            {items.map((item) => (
-              <li key={item.id} className="rounded-md border border-slate-200 p-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-semibold text-primary">{item.ad}</p>
-                    {item.baskan ? <p className="mt-1 text-sm text-slate-700">{item.baskan}</p> : null}
-                    {item.aciklama ? <p className="mt-1 text-sm text-slate-600">{item.aciklama}</p> : null}
-                  </div>
-                  <button
-                    type="button"
-                    className="h-11 shrink-0 rounded-md bg-red-700 px-3 text-sm font-semibold text-white hover:bg-red-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    onClick={() => handleDelete(item.id)}
-                  >
-                    {pendingDelete === item.id ? 'Silmeyi onayla' : 'Sil'}
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
+      </AccordionSection>
+      {items.length === 0 && !loadError ? <p className="text-sm text-slate-600">Henüz bölüm yok.</p> : null}
+      {items.map((item) => (
+        <DepartmentRecord key={item.id} item={item} onNotice={setNotice} />
+      ))}
     </div>
   )
 }

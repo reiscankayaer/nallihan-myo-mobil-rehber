@@ -1,26 +1,78 @@
 /*
 MİMARİ AÇIKLAMA
-Ayarlar, /ayarlar adresindedir. İki kart vardır. Biri e-posta
-hesabının şifresini değiştirir. Diğeri sürüm ve yüksekokulun
-yayımlanmış iletişimini gösterir. Çıkış hâlâ üst çubuktadır.
+Ayarlar, /ayarlar adresindedir. Üst kart settings/contact belgesini
+yazar. Alanlar öğrenci işleri telefonu, santral, kurumsal e-posta,
+adres ve OBS linkidir. Alt kart Firebase Authentication şifresini
+değiştirir. En altta sürüm şeridi durur. Çıkış hâlâ üst çubuktadır.
 
 GÜVENLİK NOTU
-Yeni şifre yazılmadan önce mevcut şifre ile oturum tazelenir.
-Şifre state'te durur, konsola ve Firestore'a yazılmaz. Başarıdan
-sonra alanlar boşalır. Ham Firebase metni ekrana basılmaz. Yanlış
-mevcut şifre ile bilinmeyen hesap aynı ayrıntıyı vermez.
+İletişim setDoc ile birleştirilir. Şifre Firestore'a yazılmaz.
+Yeni şifreden önce mevcut şifre ile oturum tazelenir. Şifre state'te
+durur ve başarıdan sonra silinir. Ham Firebase metni ekrana basılmaz.
+OBS linki boş kalabilir. Doluysa yalnızca http veya https kabul edilir.
 
-STATE YÖNETİMİ
-Mevcut şifre, yeni şifre, hata ve meşgul hali bu dosyanın
-useState'idir. Oturumdaki kişi useAuth ile okunur. Şifre değişince
-currentUser nesnesi yenilenir. Menü durumu burada tutulmaz.
+REAL-TIME VERİ YÖNETİMİ
+settings/contact onSnapshot ile dinlenir. Personel yazmaya başlamadan
+gelen kayıt forma oturur. Yazarken gelen görüntü taslağı silmez.
+updatedAt, kayıt anındaki new Date() değeridir. Başarı yazısı dört
+saniye durur.
 */
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth'
+import { doc, onSnapshot, setDoc } from 'firebase/firestore'
+import AccordionSection from '../components/AccordionSection.jsx'
+import { db } from '../firebase.js'
 import { useAuth } from '../context/auth-state.js'
 
 const FIELD =
-  'h-11 w-full rounded-md border border-slate-300 px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500'
+  'h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500'
+const DEFAULT_OBS = 'https://obs.ankara.edu.tr'
+const CONTACT_REF = doc(db, 'settings', 'contact')
+
+function readText(value) {
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+function emptyContact() {
+  return {
+    studentAffairsPhone: '',
+    schoolPhone: '',
+    schoolEmail: '',
+    address: '',
+    obsUrl: DEFAULT_OBS,
+  }
+}
+
+function contactFromDocument(data) {
+  const form = emptyContact()
+  if (!data) return form
+  form.studentAffairsPhone = Object.prototype.hasOwnProperty.call(data, 'studentAffairsPhone')
+    ? readText(data.studentAffairsPhone)
+    : readText(data.phone) || readText(data.telefon) || readText(data.ogrenciIsleri)
+  form.schoolPhone = readText(data.schoolPhone)
+  form.schoolEmail = readText(data.schoolEmail)
+  form.address = readText(data.address)
+  form.obsUrl = Object.prototype.hasOwnProperty.call(data, 'obsUrl') ? readText(data.obsUrl) : DEFAULT_OBS
+  return form
+}
+
+function httpUrl(value) {
+  const trimmed = value.trim()
+  if (!trimmed) return ''
+  try {
+    const url = new URL(trimmed)
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
+    return url.toString()
+  } catch {
+    return null
+  }
+}
+
+function writeError(code) {
+  if (code === 'permission-denied') return 'Firestore yazmayı reddetti. Kural, bu oturuma izin vermiyor.'
+  if (code === 'unavailable') return 'Bağlantı kurulamadı. Yeniden deneyin.'
+  return 'Kayıt tamamlanamadı.'
+}
 
 function passwordError(code) {
   if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') return 'Mevcut şifre hatalı.'
@@ -32,51 +84,206 @@ function passwordError(code) {
 
 export default function Ayarlar() {
   const { currentUser } = useAuth()
+  const [contact, setContact] = useState(emptyContact)
+  const [contactError, setContactError] = useState('')
+  const [contactNotice, setContactNotice] = useState('')
+  const [contactSaving, setContactSaving] = useState(false)
+  const dirtyRef = useRef(false)
   const [currentPassword, setCurrentPassword] = useState('')
   const [nextPassword, setNextPassword] = useState('')
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-  const [saving, setSaving] = useState(false)
+  const [repeatPassword, setRepeatPassword] = useState('')
+  const [passwordErrorText, setPasswordErrorText] = useState('')
+  const [passwordNotice, setPasswordNotice] = useState('')
+  const [passwordSaving, setPasswordSaving] = useState(false)
   const usesPassword = currentUser?.providerData?.some((item) => item.providerId === 'password')
 
-  async function handleSubmit(event) {
+  useEffect(() => {
+    const unsubscribe = onSnapshot(
+      CONTACT_REF,
+      (snapshot) => {
+        if (dirtyRef.current) return
+        setContact(contactFromDocument(snapshot.exists() ? snapshot.data() : null))
+        setContactError('')
+      },
+      () => setContactError('İletişim kaydı okunamadı.'),
+    )
+    return unsubscribe
+  }, [])
+
+  useEffect(() => {
+    if (!contactNotice && !passwordNotice) return undefined
+    const timer = window.setTimeout(() => {
+      setContactNotice('')
+      setPasswordNotice('')
+    }, 4000)
+    return () => window.clearTimeout(timer)
+  }, [contactNotice, passwordNotice])
+
+  function setContactField(key, value) {
+    dirtyRef.current = true
+    setContactError('')
+    setContact((current) => ({ ...current, [key]: value }))
+  }
+
+  async function handleContact(event) {
     event.preventDefault()
-    setError('')
-    setNotice('')
+    const studentAffairsPhone = contact.studentAffairsPhone.trim().slice(0, 40)
+    const schoolPhone = contact.schoolPhone.trim().slice(0, 40)
+    const schoolEmail = contact.schoolEmail.trim().slice(0, 160)
+    const address = contact.address.trim().slice(0, 240)
+    const obsUrl = httpUrl(contact.obsUrl)
+    if (schoolEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(schoolEmail)) {
+      setContactError('Kurumsal e-posta boş kalabilir. Doluysa geçerli bir adres olmalıdır.')
+      return
+    }
+    if (obsUrl === null) {
+      setContactError('OBS linki boş kalabilir. Doluysa http veya https adresi olmalıdır.')
+      return
+    }
+    setContactSaving(true)
+    try {
+      await setDoc(
+        CONTACT_REF,
+        {
+          studentAffairsPhone,
+          schoolPhone,
+          schoolEmail,
+          address,
+          obsUrl: obsUrl || DEFAULT_OBS,
+          updatedAt: new Date(),
+        },
+        { merge: true },
+      )
+      dirtyRef.current = false
+      setContactNotice('Başarıyla Güncellendi')
+      setContactError('')
+    } catch (error) {
+      setContactError(writeError(error?.code))
+    } finally {
+      setContactSaving(false)
+    }
+  }
+
+  async function handlePassword(event) {
+    event.preventDefault()
+    setPasswordErrorText('')
+    setPasswordNotice('')
     if (!currentUser?.email || !usesPassword) {
-      setError('Bu hesapta e-posta şifresi yok.')
+      setPasswordErrorText('Bu hesapta e-posta şifresi yok.')
       return
     }
     if (nextPassword.length < 6) {
-      setError('Yeni şifre en az 6 karakter olmalıdır.')
+      setPasswordErrorText('Yeni şifre en az 6 karakter olmalıdır.')
+      return
+    }
+    if (nextPassword !== repeatPassword) {
+      setPasswordErrorText('Yeni şifre tekrarı eşleşmiyor.')
       return
     }
     if (nextPassword === currentPassword) {
-      setError('Yeni şifre mevcut şifreden farklı olmalıdır.')
+      setPasswordErrorText('Yeni şifre mevcut şifreden farklı olmalıdır.')
       return
     }
-    setSaving(true)
+    setPasswordSaving(true)
     try {
       const credential = EmailAuthProvider.credential(currentUser.email, currentPassword)
       await reauthenticateWithCredential(currentUser, credential)
       await updatePassword(currentUser, nextPassword)
       setCurrentPassword('')
       setNextPassword('')
-      setNotice('Şifre güncellendi')
-    } catch (err) {
-      setError(passwordError(err?.code))
+      setRepeatPassword('')
+      setPasswordNotice('Başarıyla Güncellendi')
+    } catch (error) {
+      setPasswordErrorText(passwordError(error?.code))
     } finally {
-      setSaving(false)
+      setPasswordSaving(false)
     }
   }
 
   return (
-    <div className="grid max-w-xl gap-4">
-      <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <h1 className="bg-primary px-4 py-3 text-base font-semibold text-white">Şifre değiştir</h1>
-        <form className="flex flex-col gap-4 p-4" onSubmit={handleSubmit}>
+    <div className="mx-auto flex max-w-3xl flex-col gap-3">
+      <h1 className="text-2xl font-semibold text-primary">Ayarlar</h1>
+      <AccordionSection title="Okul ve Öğrenci İşleri İletişim Bilgileri">
+        <form className="flex flex-col gap-4" onSubmit={handleContact}>
           <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-            Mevcut şifre
+            Öğrenci İşleri Telefonu
+            <input
+              className={FIELD}
+              inputMode="tel"
+              autoComplete="tel"
+              value={contact.studentAffairsPhone}
+              maxLength={40}
+              onChange={(event) => setContactField('studentAffairsPhone', event.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            Okul Santral Telefonu
+            <input
+              className={FIELD}
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="0312 785 60 60"
+              value={contact.schoolPhone}
+              maxLength={40}
+              onChange={(event) => setContactField('schoolPhone', event.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            Kurumsal E-posta
+            <input
+              className={FIELD}
+              type="email"
+              autoComplete="email"
+              placeholder="nmyo@ankara.edu.tr"
+              value={contact.schoolEmail}
+              maxLength={160}
+              onChange={(event) => setContactField('schoolEmail', event.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            Okul Adresi
+            <textarea
+              className={`${FIELD} min-h-24 py-2`}
+              value={contact.address}
+              maxLength={240}
+              onChange={(event) => setContactField('address', event.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            Hızlı Kısayol Resmi Site Linki
+            <input
+              className={FIELD}
+              type="url"
+              inputMode="url"
+              value={contact.obsUrl}
+              maxLength={300}
+              onChange={(event) => setContactField('obsUrl', event.target.value)}
+            />
+          </label>
+          {contactError ? (
+            <p className="text-sm font-medium text-red-700" role="alert">
+              {contactError}
+            </p>
+          ) : null}
+          {contactNotice ? (
+            <p className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm font-medium text-green-800" role="status">
+              {contactNotice}
+            </p>
+          ) : null}
+          <button
+            type="submit"
+            disabled={contactSaving}
+            className="h-11 rounded-md bg-primary text-sm font-semibold text-white hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60"
+          >
+            {contactSaving ? 'Kaydediliyor' : 'İletişim bilgilerini kaydet'}
+          </button>
+        </form>
+      </AccordionSection>
+
+      <AccordionSection title="Yönetici Şifresini Değiştir">
+        <form className="flex flex-col gap-4" onSubmit={handlePassword}>
+          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            Mevcut Şifre
             <input
               className={FIELD}
               type="password"
@@ -88,7 +295,7 @@ export default function Ayarlar() {
             />
           </label>
           <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-            Yeni şifre
+            Yeni Şifre
             <input
               className={FIELD}
               type="password"
@@ -100,49 +307,42 @@ export default function Ayarlar() {
               onChange={(event) => setNextPassword(event.target.value)}
             />
           </label>
-          {error ? (
+          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            Yeni Şifre (Tekrar)
+            <input
+              className={FIELD}
+              type="password"
+              name="repeat-password"
+              autoComplete="new-password"
+              value={repeatPassword}
+              required
+              minLength={6}
+              onChange={(event) => setRepeatPassword(event.target.value)}
+            />
+          </label>
+          {passwordErrorText ? (
             <p className="text-sm font-medium text-red-700" role="alert">
-              {error}
+              {passwordErrorText}
             </p>
           ) : null}
-          {notice ? (
+          {passwordNotice ? (
             <p className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm font-medium text-green-800" role="status">
-              {notice}
+              {passwordNotice}
             </p>
           ) : null}
           <button
             type="submit"
-            disabled={saving}
+            disabled={passwordSaving}
             className="h-11 rounded-md bg-primary text-sm font-semibold text-white hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60"
           >
-            {saving ? 'Kaydediliyor' : 'Şifreyi güncelle'}
+            {passwordSaving ? 'Kaydediliyor' : 'Şifreyi güncelle'}
           </button>
         </form>
-      </section>
+      </AccordionSection>
 
-      <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <h2 className="border-b-2 border-secondary bg-primary px-4 py-3 text-base font-semibold text-white">
-          Sistem bilgileri
-        </h2>
-        <dl className="flex flex-col gap-3 p-4 text-sm">
-          <div>
-            <dt className="font-semibold text-primary">Sürüm</dt>
-            <dd className="text-slate-700">v1.0.0</dd>
-          </div>
-          <div>
-            <dt className="font-semibold text-primary">Yüksekokul e-posta</dt>
-            <dd>
-              <a className="text-primary underline" href="mailto:nmyo@ankara.edu.tr">
-                nmyo@ankara.edu.tr
-              </a>
-            </dd>
-          </div>
-          <div>
-            <dt className="font-semibold text-primary">Santral</dt>
-            <dd className="text-slate-700">0312 785 60 60</dd>
-          </div>
-        </dl>
-      </section>
+      <p className="rounded-md border border-slate-200 border-t-2 border-t-secondary bg-white px-4 py-3 text-sm text-slate-600">
+        Nallıhan MYO Yönetim Paneli v1.0.0
+      </p>
     </div>
   )
 }
