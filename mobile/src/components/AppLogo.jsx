@@ -57,7 +57,6 @@ export default function AppLogo({ size = 132 }) {
     </View>
   );
 }
-
 const styles = StyleSheet.create({
   shield: {
     backgroundColor: GOLD,
@@ -85,3 +84,4 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 });
+
