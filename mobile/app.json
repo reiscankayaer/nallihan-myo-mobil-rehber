@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Nallıhan MYO",
-    "slug": "mobile",
+    "name": "Nallıhan MYO Rehber",
+    "slug": "nallihan-myo-rehber",
     "scheme": "nallihanmyo",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -10,16 +10,21 @@
     "ios": {
       "supportsTablet": true
     },
+    "splash": {
+      "backgroundColor": "#12234A"
+    },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#12234A",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       }
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "themeColor": "#12234A",
+      "backgroundColor": "#12234A"
     },
     "plugins": [
       "expo-router",

@@ -14,12 +14,14 @@ yalnızca hazırlık mesajı verir.
 
 SAHA GERÇEKLİĞİ
 Çipler ulaşım, sosyal yaşam ve geziyi ayırır. Saat ve ücret kartın
-içinde, kurum sayfasına bırakılmış not olarak durur. Bu ekran canlı
-otobüs servisine bağlanmaz. Konum izni istenmez.
+içinde, kurum sayfasına bırakılmış not olarak durur. EGO ve ÖTA fiyatı
+bu listenin içinde değildir. Ulaşım ekranı o kaydı okur. Konum izni
+istenmez.
 */
 
 import { useMemo, useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import ScreenFrame from '../../src/components/ScreenFrame';
@@ -27,6 +29,46 @@ import CityHeroSlider from '../../src/components/CityHeroSlider';
 import CityPlaceCard from '../../src/components/CityPlaceCard';
 import { CITY_CATEGORIES, CITY_SLIDES, filterCityPlaces } from '../../src/data/cityData';
 import { useTheme } from '../../src/context/ThemeContext';
+
+/*
+MİMARİ AÇIKLAMA
+Ulaşım kapısı, EGO ve ÖTA kartlarının durduğu yığın ekranını açar.
+Şehir listesi durak ve kaynak metnini tutmaya devam eder. Fiyat ve
+kalkış bu kapının arkasındadır.
+
+ADMİN PANELİ ENTEGRASYONU
+Kapı transportation koleksiyonunu dinlemez. Dinleyici yalnızca ulaşım
+ekranı açıkken yaşar. Panel studentPrice, civilPrice, ankaraDeparture
+ve nallihanDeparture yazar. Bu düğme o alanların adını değiştirmez.
+
+SAHA GERÇEKLİĞİ
+Kapı yalnız ulaşım çipi seçiliyken görünür. Sosyal yaşam ve gezi
+listesine otobüs kartı karışmaz.
+*/
+function TransportDoor() {
+  const router = useRouter();
+  const { colors, scaleFont } = useTheme();
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="EGO ve ÖTA fiyatlarını aç"
+      onPress={() => router.push('/ulasim')}
+      style={[styles.door, { backgroundColor: colors.card, borderColor: colors.border }]}
+    >
+      <Ionicons name="bus" size={22} color={colors.accent} />
+      <View style={styles.doorText}>
+        <Text style={[styles.doorTitle, { color: colors.textPrimary, fontSize: scaleFont(16) }]}>
+          EGO 677 ve ÖTA 577-3
+        </Text>
+        <Text style={[styles.doorLead, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>
+          Öğrenci fiyatı, sivil fiyatı ve kalkışlar
+        </Text>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+    </Pressable>
+  );
+}
 
 /*
 MİMARİ AÇIKLAMA
@@ -134,6 +176,7 @@ export default function SehirScreen() {
         </Text>
       ) : null}
       <CategoryChips selected={category} onSelect={setCategory} />
+      {category === 'transport' ? <TransportDoor /> : null}
       {places.length === 0 ? (
         <Text style={[styles.empty, { color: colors.textSecondary, fontSize: scaleFont(15) }]}>
           Bu kategoride kayıt yok.
@@ -182,6 +225,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  door: {
+    minHeight: 64,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  doorText: {
+    flex: 1,
+    gap: 2,
+  },
+  doorTitle: {
+    fontWeight: '700',
+  },
+  doorLead: {
+    lineHeight: 18,
   },
   empty: {
     lineHeight: 22,

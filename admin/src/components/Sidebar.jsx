@@ -1,15 +1,16 @@
 /*
 MİMARİ AÇIKLAMA
-Sidebar, panelin altı işine giden menüdür. Her satır bir NavLink'tir.
+Sidebar, panelin işlerine giden menüdür. Her satır bir NavLink'tir.
 Adres eşleşince satır lacivert zemin ve beyaz yazı alır. Diğer satırlar
 açık zemin üstünde durur. Üzerine gelince açık gri olur. Menü ayrı
 bir sayfa değildir. Layout'un sol kolonudur.
 
 GÜVENLİK NOTU
 Menü satırı yetki vermez. Görünen satır, o işi yapma hakkı değildir.
-Satır, Firestore kuralının yerine geçmez. Duyuru, yemekhane ve
-ulaşım satırlarının ardında yazma formu vardır. Kural izin vermezse
-kayıt düşmez.
+Satır, Firestore kuralının yerine geçmez. Duyuru, bölüm, yemekhane,
+ulaşım, yurt, akademik takvim ve okul yönetimi satırlarının ardında
+yazma formu vardır. Takvim /akademik-takvim, yönetim /yonetim
+adresine gider. Kural izin vermezse kayıt düşmez.
 
 STATE YÖNETİMİ
 Seçili satır useState ile tutulmaz. NavLink, adres çubuğundan okur.
@@ -21,10 +22,12 @@ menü kapanır.
 import {
   Building,
   Bus,
+  CalendarDays,
   GraduationCap,
   LayoutDashboard,
   Megaphone,
   Settings,
+  Users,
   Utensils,
 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
@@ -36,6 +39,8 @@ const ITEMS = [
   { to: '/yurtlar', label: 'Yurtlar ve Pansiyonlar', icon: Building },
   { to: '/ulasim', label: 'Ulaşım ve Fiyatlar', icon: Bus },
   { to: '/bolumler', label: 'Bölümler', icon: GraduationCap },
+  { to: '/akademik-takvim', label: 'Akademik Takvim', icon: CalendarDays },
+  { to: '/yonetim', label: 'Okul Yönetimi', icon: Users },
   { to: '/ayarlar', label: 'Ayarlar', icon: Settings },
 ]
 

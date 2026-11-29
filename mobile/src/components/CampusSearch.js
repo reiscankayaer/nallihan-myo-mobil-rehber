@@ -1,46 +1,32 @@
 /*
 MİMARİ GEREKÇE
-"X Nerede?" kutusu kat rehberinin kapısıdır. Öğrenci birim adını, katı
-veya kısa adı yazar. Sonuç, kat rozetiyle aynı satırda durur. Boş kutu
-bütün binayı dökmez. Arama başlayınca liste, kutunun hemen altında açılır.
-Sayfanın geri kalanı bu listenin altbilgisidir. Dikey kaydırma tektir.
-Arama listesi ile sayfa kaydırması birbirine girmez.
+Arama kutusu sayfanın kaydırıcısı değildir. Kampüs şeridinin hemen
+altında durur. Birim, yer ve bölüm aynı kutuda aranır. Boş kutu bütün
+binayı dökmez. Sonuç, kutunun altında açılır ve sayfayla birlikte kayar.
+İkinci bir dikey liste kurulmaz.
 
 PERFORMANS NOTU
 Türkçe sadeleştirme her tuşta bütün cümleler için yeniden yapılmaz.
-Birimlerin arama anahtarı modül yüklenirken bir kez üretilir. Tuş vuruşu
-yalnızca bu hazır dizgide alt dizgi arar. On iki kayıtta sanal pencere
-kısa sürer. FlatList yine de kullanılır. Derslik sayısı artınca aynı
-bileşen pencereler. removeClippedSubviews yalnız Android'de açıktır.
-Orada ekran dışı satır yerinden sökülür.
+Katalog, birim ve bölüm sayısı kadar bir kez kurulur. Telefon değişince
+yalnızca Öğrenci İşleri satırı yenilenir. Sonuçlar düz View olarak
+basılır. FlatList, dıştaki sayfa kaydırıcısının içine girmez.
 
 NASIL ÇALIŞIR?
 normalizeTurkish harfi katlar. filterCampusUnits boş sorguda boş dizi
-döner, dolu sorguda anahtarı kapsayan birimleri bırakır. FlatList bu
-diziyi basar. X düğmesi sorguyu siler, liste kapanır.
+döner. Öğrenci İşleri satırında Ara, tel bağlantısını açar. Numara
+settings/contact belgesinden gelir. Belge yoksa yüksekokulun yayımlı
+santrali kullanılır.
 */
-
 import { useMemo, useState } from 'react';
-import {
-  FlatList,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { CAMPUS_UNITS } from '../data/campusData';
+import { PROGRAMS } from '../data/programsData';
 import { useTheme } from '../context/ThemeContext';
 
-const CATEGORY_LABEL = {
-  idari: 'İdari',
-  derslik: 'Derslik',
-  lab: 'Laboratuvar',
-  sosyal: 'Sosyal',
-};
+const PLACE_CATEGORIES = new Set(['derslik', 'lab', 'sosyal']);
 
 /*
 MİMARİ GEREKÇE
@@ -49,16 +35,12 @@ Türkçe aramada iki ayrı sorun vardır. Birincisi İ/i ve I/ı ayrımıdır.
 Böylece "ogrenci", "Öğrenci" ve "OGRENCI" aynı kapıya çıkar.
 
 PERFORMANS NOTU
-Fonksiyon kısadır ve safdır. Ağ, bellek veya çizim yapmaz. Pahalı olan
-metin birleştirme, bu fonksiyonun dışında, modül yüklenirken bir kez
-yapılır. Tuş başına yalnızca sorgu dizgisi katlanır.
+Fonksiyon kısadır ve safdır. Ağ, bellek veya çizim yapmaz.
 
 NASIL ÇALIŞIR?
 Önce büyük İ, noktası korunarak i yapılır. Sonra tr-TR küçük harfe çevrilir.
-Bu adımda büyük I, ı olur. Ardından ı ve i tek i'de birleşir. ç, ğ, ö, ş, ü
-noktasız karşılığına iner. Sonuç, karşılaştırmada kullanılan düz dizgidir.
+Ardından ı ve i tek i'de birleşir. ç, ğ, ö, ş, ü noktasız karşılığına iner.
 */
-
 export function normalizeTurkish(value) {
   return String(value ?? '')
     .replace(/İ/g, 'i')
@@ -73,190 +55,161 @@ export function normalizeTurkish(value) {
     .trim();
 }
 
-/*
-MİMARİ GEREKÇE
-Arama anahtarı, öğrencinin yazabileceği bütün yüzeyleri tek satırda toplar:
-ad, tür, kat, tarif, saat ve bilerek eklenen kısa adlar. Ekran bu satırı
-göstermez. Yalnızca süzgeç okur.
+function kindOf(unit) {
+  if (unit.id === 'ogrenci-isleri') return 'affairs';
+  if (PLACE_CATEGORIES.has(unit.category)) return 'place';
+  return 'unit';
+}
 
-PERFORMANS NOTU
-join ve normalizeTurkish, birim sayısı kadar ve bir kez çalışır. Dizi
-SEARCH_DOCUMENTS sabitidir. Render bunu yeniden kurmaz.
+function badgeOf(kind) {
+  if (kind === 'affairs') return 'Öğrenci İşleri';
+  if (kind === 'place') return 'Yer';
+  if (kind === 'program') return 'Bölüm';
+  return 'Birim';
+}
 
-NASIL ÇALIŞIR?
-listCampusUnits çıktısındaki her birime searchKey eklenir. Anahtar,
-alanların normalizeTurkish ile katlanmış birleşimidir.
-*/
-
-const SEARCH_DOCUMENTS = CAMPUS_UNITS.map((unit) => ({
-  ...unit,
-  searchKey: normalizeTurkish(
-    [unit.name, unit.category, unit.floor, unit.description, unit.workingHours, unit.keywords.join(' ')].join(
-      ' ',
-    ),
-  ),
-}));
-
-/*
-MİMARİ GEREKÇE
-Boş kutu, "henüz sormadın" demektir. Bütün katları boşken listelemek,
-arama kutusunu bir dizin sayfasına çevirir. Bu ekranın işi soruya yanıt
-vermektir.
-
-PERFORMANS NOTU
-includes, hazır anahtar üzerinde doğrusal tarar. On iki kayıtta maliyet
-bir tuşun altına sığar. Erken dönüş, boş sorguda döngüyü hiç açmaz.
-
-NASIL ÇALIŞIR?
-Sorgu da aynı katlamadan geçer. Boşsa dizi boş döner. Doluysa anahtarı
-sorguyu içeren belgeler, kaynak sırasıyla bırakılır.
-*/
+function buildCatalog(phone) {
+  const units = CAMPUS_UNITS.map((unit) => {
+    const kind = kindOf(unit);
+    return {
+      id: unit.id,
+      kind,
+      title: unit.name,
+      subtitle: `${unit.floor} · ${unit.workingHours}`,
+      description: unit.description,
+      badge: badgeOf(kind),
+      phone: kind === 'affairs' ? phone : null,
+      searchKey: normalizeTurkish(
+        [unit.name, unit.floor, unit.category, unit.description, unit.workingHours, ...(unit.keywords || [])].join(' '),
+      ),
+    };
+  });
+  const programs = PROGRAMS.map((program) => ({
+    id: program.id,
+    kind: 'program',
+    title: program.name,
+    subtitle: `${program.duration} · ÖSYM ${program.osymCode}`,
+    description: program.employment,
+    badge: 'Bölüm',
+    phone: null,
+    searchKey: normalizeTurkish([program.name, program.osymCode, program.labs, program.employment].join(' ')),
+  }));
+  return [...units, ...programs];
+}
 
 export function filterCampusUnits(rawQuery) {
   const query = normalizeTurkish(rawQuery);
-  if (!query) {
-    return [];
-  }
-  return SEARCH_DOCUMENTS.filter((unit) => unit.searchKey.includes(query));
+  if (!query) return [];
+  return buildCatalog(null).filter((item) => item.kind !== 'program' && item.searchKey.includes(query));
 }
 
-/*
-MİMARİ GEREKÇE
-Satır, bulunan birimin kimliği ve katıdır. Kat rozeti metnin yanında durur.
-Renk tek başına kat söylemez. Rozetin içinde "Zemin Kat" yazar.
-
-PERFORMANS NOTU
-Satır sadedir. Gölge ve iç içe liste yoktur. FlatList aynı türden satırı
-yeniden kullanır.
-
-NASIL ÇALIŞIR?
-Rozet floor alanını, alt satır category etiketini ve saati basar. Açıklama
-iki satırla sınırlanır. Uzun tarif kaydırılan sayfanın içinde kalır.
-*/
-
-function UnitRow({ unit }) {
+function SearchRow({ item, onOpenPrograms }) {
   const { colors, scaleFont } = useTheme();
+  const router = useRouter();
 
   return (
-    <View
-      accessibilityLabel={`${unit.name}, ${unit.floor}, ${CATEGORY_LABEL[unit.category]}`}
-      style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}
-    >
+    <View style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}>
       <View style={styles.rowTop}>
-        <Text style={[styles.rowTitle, { color: colors.textPrimary, fontSize: scaleFont(16) }]}>
-          {unit.name}
-        </Text>
+        <Text style={[styles.rowTitle, { color: colors.textPrimary, fontSize: scaleFont(16) }]}>{item.title}</Text>
         <View style={[styles.badge, { backgroundColor: colors.accent }]}>
-          <Text style={[styles.badgeText, { color: colors.primary, fontSize: scaleFont(12) }]}>
-            {unit.floor}
-          </Text>
+          <Text style={[styles.badgeText, { color: colors.primary, fontSize: scaleFont(12) }]}>{item.badge}</Text>
         </View>
       </View>
-      <Text style={[styles.meta, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>
-        {`${CATEGORY_LABEL[unit.category]} · ${unit.workingHours}`}
+      <Text style={[styles.meta, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>{item.subtitle}</Text>
+      <Text numberOfLines={2} style={[styles.description, { color: colors.textSecondary, fontSize: scaleFont(14) }]}>
+        {item.description}
       </Text>
-      <Text
-        numberOfLines={2}
-        style={[styles.description, { color: colors.textSecondary, fontSize: scaleFont(14) }]}
-      >
-        {unit.description}
-      </Text>
+      {item.phone ? (
+        <View style={styles.phoneRow}>
+          <Text style={[styles.phone, { color: colors.textPrimary, fontSize: scaleFont(14) }]}>{item.phone.display}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Öğrenci İşleri ${item.phone.display} ara`}
+            onPress={() => Linking.openURL(`tel:${item.phone.tel}`)}
+            style={[styles.call, { backgroundColor: colors.primary }]}
+          >
+            <Ionicons name="call" size={16} color={colors.onPrimary} />
+            <Text style={[styles.callLabel, { color: colors.onPrimary, fontSize: scaleFont(14) }]}>Ara</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {item.kind === 'program' ? (
+        <Pressable accessibilityRole="button" onPress={() => (onOpenPrograms ? onOpenPrograms() : router.push('/bolumler'))}>
+          <Text style={[styles.link, { color: colors.accent, fontSize: scaleFont(13) }]}>Bölümlerimiz</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
-export default function CampusSearch({ header, footer }) {
+export default function CampusSearch({ phone, onOpenPrograms }) {
   const { colors, scaleFont } = useTheme();
   const [query, setQuery] = useState('');
-  const results = useMemo(() => filterCampusUnits(query), [query]);
+  const catalog = useMemo(() => buildCatalog(phone), [phone]);
+  const results = useMemo(() => {
+    const folded = normalizeTurkish(query);
+    if (!folded) return [];
+    return catalog.filter((item) => item.searchKey.includes(folded));
+  }, [catalog, query]);
 
   return (
-    <FlatList
-      style={styles.list}
-      contentContainerStyle={styles.content}
-      data={results}
-      keyExtractor={(unit) => unit.id}
-      renderItem={({ item }) => <UnitRow unit={item} />}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-      initialNumToRender={8}
-      windowSize={5}
-      removeClippedSubviews={Platform.OS === 'android'}
-      ListHeaderComponent={
-        <View>
-          {header}
-          <Text
-            accessibilityRole="header"
-            style={[styles.section, { color: colors.textPrimary, fontSize: scaleFont(22) }]}
+    <View style={styles.wrap}>
+      <Text accessibilityRole="header" style={[styles.section, { color: colors.textPrimary, fontSize: scaleFont(22) }]}>
+        Ara
+      </Text>
+      <View style={[styles.field, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Ionicons name="search" size={20} color={colors.accent} />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Öğrenci işleri, bölüm, derslik"
+          placeholderTextColor={colors.textSecondary}
+          accessibilityLabel="Kampüste birim, bölüm veya yer ara"
+          autoCorrect={false}
+          autoCapitalize="none"
+          returnKeyType="search"
+          style={[
+            styles.input,
+            { color: colors.textPrimary, fontSize: scaleFont(16) },
+            Platform.OS === 'web' ? { outlineStyle: 'none' } : null,
+          ]}
+        />
+        {query.length > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Aramayı temizle"
+            onPress={() => setQuery('')}
+            hitSlop={8}
+            style={styles.clear}
           >
-            X Nerede?
-          </Text>
-          <Text style={[styles.sectionLead, { color: colors.textSecondary, fontSize: scaleFont(14) }]}>
-            Kampüs kat rehberi
-          </Text>
-          <View style={[styles.field, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Ionicons name="search" size={20} color={colors.accent} />
-            <TextInput
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Öğrenci işleri, lab, kantin nerede?"
-              placeholderTextColor={colors.textSecondary}
-              accessibilityLabel="Kampüste birim ara"
-              autoCorrect={false}
-              autoCapitalize="none"
-              returnKeyType="search"
-              style={[
-                styles.input,
-                { color: colors.textPrimary, fontSize: scaleFont(16) },
-                Platform.OS === 'web' ? { outlineStyle: 'none' } : null,
-              ]}
-            />
-            {query.length > 0 ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Aramayı temizle"
-                onPress={() => setQuery('')}
-                hitSlop={8}
-                style={styles.clear}
-              >
-                <Ionicons name="close" size={20} color={colors.textPrimary} />
-              </Pressable>
-            ) : null}
-          </View>
-          {query.length > 0 ? (
-            <Text style={[styles.count, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>
-              {results.length === 0
-                ? 'Bu aramayla eşleşen birim yok.'
-                : `${results.length} birim bulundu.`}
-            </Text>
-          ) : (
-            <Text style={[styles.count, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>
-              Birim adı, kat veya kısa ad yazın.
-            </Text>
-          )}
-        </View>
-      }
-      ListFooterComponent={<View style={styles.footer}>{footer}</View>}
-      ItemSeparatorComponent={() => <View style={styles.separator} />}
-    />
+            <Ionicons name="close" size={20} color={colors.textPrimary} />
+          </Pressable>
+        ) : null}
+      </View>
+      {query.length > 0 ? (
+        <Text style={[styles.count, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>
+          {results.length === 0 ? 'Bu aramayla eşleşen kayıt yok.' : `${results.length} kayıt bulundu.`}
+        </Text>
+      ) : (
+        <Text style={[styles.count, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>
+          Birim, yer veya bölüm adı yazın.
+        </Text>
+      )}
+      <View style={styles.results}>
+        {results.map((item) => (
+          <SearchRow key={`${item.kind}-${item.id}`} item={item} onOpenPrograms={onOpenPrograms} />
+        ))}
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  list: {
-    flex: 1,
-  },
-  content: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 24,
+  wrap: {
+    gap: 8,
   },
   section: {
     fontWeight: '700',
-    marginTop: 8,
-  },
-  sectionLead: {
-    marginBottom: 8,
   },
   field: {
     minHeight: 48,
@@ -279,11 +232,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   count: {
-    marginTop: 8,
-    marginBottom: 4,
+    lineHeight: 18,
   },
-  separator: {
-    height: 8,
+  results: {
+    gap: 8,
   },
   row: {
     borderWidth: 1,
@@ -315,8 +267,30 @@ const styles = StyleSheet.create({
   description: {
     lineHeight: 20,
   },
-  footer: {
-    gap: 12,
-    marginTop: 16,
+  phoneRow: {
+    marginTop: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  phone: {
+    flex: 1,
+    fontWeight: '700',
+  },
+  call: {
+    minHeight: 44,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  callLabel: {
+    fontWeight: '700',
+  },
+  link: {
+    marginTop: 4,
+    fontWeight: '700',
   },
 });

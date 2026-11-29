@@ -213,14 +213,15 @@ export const CAMPUS_SLIDES = [
 
 /*
 MİMARİ GEREKÇE
-Yemekhane, takvim ve acil numaralar arama kartı değildir. Ana sayfadaki
-kısayolun açtığı metindir. Numaralar ayrı durur ki telefon bağlantısı
-paragrafa gömülmesin. 112 ülke acil hattıdır. Santral, yüksekokulun
-sitesinde yayımlanan numaradır.
+Yemekhane, takvim ve acil numaralar arama kartı değildir. Yemekhane
+kısayolu yemekhane ekranını açar. Bu kaydın paragrafları o ekranda
+okunmaz. Takvim kısayolu hâlâ modal açar. Numaralar ayrı durur ki
+telefon bağlantısı paragrafa gömülmesin. 112 ülke acil hattıdır.
+Santral, yüksekokulun sitesinde yayımlanan numaradır.
 
 PERFORMANS NOTU
-Üç kayıt, uygulama açılırken bellekte hazırdır. Modal açılınca ağdan
-menü veya takvim istenmez.
+Üç kayıt, uygulama açılırken bellekte hazırdır. Yemekhane ekranı
+açılınca dining dinleyicisi kurulur. Takvim modalı ağdan takvim istemez.
 
 NASIL ÇALIŞIR?
 unitId doluysa modal, CAMPUS_UNITS içinden o birimin katını ve saatini
@@ -234,7 +235,7 @@ export const CAMPUS_SHORTCUTS = [
     icon: 'restaurant',
     unitId: 'yemekhane',
     paragraphs: [
-      'Günün yemek listesi idare yayınlayınca bu kartta durur. Liste henüz bu sürüme bağlanmadı. Aşağıdaki satır, yemekhanenin kat rehberindeki yeridir.',
+      'Günün yemeği ve ücretler yemekhane ekranındadır. Metin, panelin dining kaydından gelir.',
     ],
   },
   {

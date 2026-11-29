@@ -3,10 +3,12 @@ MİMARİ AÇIKLAMA
 Bu dosya uygulamanın giriş düzenidir. expo-router/entry bu dosyayı ilk
 ekran olarak açar. Eski App.js ve index.js görevini burası devralır:
 sağlayıcılar, durum çubuğu ve kök gezgin burada kurulur. Kök gezgin bir
-yığındır. Şimdilik yığında tek grup vardır, (tabs). İleride kat rehberi
-veya duyuru ayrıntısı gibi bir ekran, sekmenin üstüne itilen yeni bir
-Stack.Screen olarak bu dosyaya eklenir. Sekmeler o zaman yerinde kalır,
-geri tuşu ayrıntıdan sekmeye döner.
+yığındır. Sekme grubu (tabs) yerinde kalır. Duyurular, ulaşım,
+yemekhane, bölümler, akademik takvim ve okul yönetimi ayrıntısı
+sekmenin üstüne itilen Stack.Screen kayıtlarıdır. Geri tuşu
+ayrıntıdan sekmeye döner. Açılışta önce animasyonlu kapak oynar.
+Kapak bitince nmyo_onboarding_seen true değilse tanıtım gelir.
+Görüldüyse sekmeler açılır.
 
 NEDEN KULLANILDI?
 Expo Router dosya tabanlı gezgini önerir. Dizin adı rotadır, _layout
@@ -16,12 +18,18 @@ Kaynak: https://docs.expo.dev/router/installation/
 Kaynak: https://docs.expo.dev/router/basics/navigation-layouts/
 */
 
+import { useEffect, useState } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform, View } from 'react-native';
 import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
 
+import AnimatedSplash from '../src/components/AnimatedSplash';
+import OnboardingScreen from '../src/components/OnboardingScreen';
 import { ThemeProvider, useTheme } from '../src/context/ThemeContext';
+
+const ONBOARDING_KEY = 'nmyo_onboarding_seen';
 
 /*
 MİMARİ AÇIKLAMA
@@ -42,8 +50,59 @@ Kaynak: https://docs.expo.dev/versions/v58.0.0/sdk/status-bar/
 export default function RootLayout() {
   return (
     <ThemeProvider>
-      <ThemedShell />
+      <StartupGate />
     </ThemeProvider>
+  );
+}
+
+/*
+MİMARİ AÇIKLAMA
+StartupGate, kapağı, tanıtımı ve sekmeleri sıraya koyar. Tanıtım
+anahtarı kapakla aynı anda okunur. Kapak yaklaşık iki saniye sürer.
+Okuma bu süreden önce biter. Kapak solunca anahtar true ise kabuk,
+değilse tanıtım çizilir. Başla ve Geç anahtarı true yapar. Tema
+kaydı da bu sırada hazır olur. Kabuk, tema hazır olmadan açılmaz.
+
+NEDEN KULLANILDI?
+AsyncStorage.getItem sözü, animasyonun süresine bağlanmaz. İkisi
+paralel gider. Kapak bitmeden sekme görünmez. Böylece ilk karede
+açık palet ile lacivert kapak yarışmaz.
+*/
+
+function StartupGate() {
+  const { ready } = useTheme();
+  const [seen, setSeen] = useState(null);
+  const [splashDone, setSplashDone] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    AsyncStorage.getItem(ONBOARDING_KEY)
+      .then((value) => {
+        if (!cancelled) setSeen(value === 'true');
+      })
+      .catch(() => {
+        if (!cancelled) setSeen(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const showOnboarding = splashDone && seen === false;
+  const showApp = splashDone && seen === true && ready;
+
+  return (
+    <View style={styles.gate}>
+      {showApp ? <ThemedShell /> : null}
+      {showOnboarding ? <OnboardingScreen onDone={() => setSeen(true)} /> : null}
+      {!splashDone ? (
+        <>
+          <StatusBar style="light" animated />
+          <AnimatedSplash onFinish={() => setSplashDone(true)} />
+        </>
+      ) : null}
+      {splashDone && !showApp && !showOnboarding ? <View style={styles.hold} /> : null}
+    </View>
   );
 }
 
@@ -83,6 +142,11 @@ function ThemedShell() {
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="duyurular" options={{ headerShown: false }} />
+        <Stack.Screen name="ulasim" options={{ headerShown: false }} />
+        <Stack.Screen name="yemekhane" options={{ headerShown: false }} />
+        <Stack.Screen name="bolumler" options={{ headerShown: false }} />
+        <Stack.Screen name="takvim" options={{ headerShown: false }} />
+        <Stack.Screen name="yonetim" options={{ headerShown: false }} />
       </Stack>
     </>
   );
@@ -97,3 +161,15 @@ function ThemedShell() {
     </SafeAreaProvider>
   );
 }
+
+const styles = {
+  gate: {
+    flex: 1,
+    minHeight: 0,
+    backgroundColor: '#12234A',
+  },
+  hold: {
+    flex: 1,
+    backgroundColor: '#12234A',
+  },
+};

@@ -59,7 +59,7 @@ function indexFromOffset(offset, width, count) {
   return Math.max(0, Math.min(count - 1, raw));
 }
 
-export default function CampusSlider({ slides }) {
+export default function CampusSlider({ slides, flush = false }) {
   const { colors, scaleFont } = useTheme();
   const scrollerRef = useRef(null);
   const indexRef = useRef(0);
@@ -199,7 +199,11 @@ export default function CampusSlider({ slides }) {
             <View
               key={slide.id}
               accessibilityLabel={`${slide.title}. ${slide.caption}`}
-              style={[styles.slide, { width: width || '100%', backgroundColor: background }]}
+              style={[
+                styles.slide,
+                flush ? styles.slideFlush : null,
+                { width: width || '100%', backgroundColor: background },
+              ]}
             >
               <Ionicons name={slide.icon} size={28} color={foreground} />
               <Text style={[styles.slideTitle, { color: foreground, fontSize: scaleFont(20) }]}>
@@ -249,6 +253,9 @@ const styles = StyleSheet.create({
     padding: 16,
     justifyContent: 'flex-end',
     gap: 4,
+  },
+  slideFlush: {
+    borderRadius: 0,
   },
   slideTitle: {
     fontWeight: '700',

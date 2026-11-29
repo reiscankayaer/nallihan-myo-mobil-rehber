@@ -1,19 +1,17 @@
 /*
 MİMARİ AÇIKLAMA
-Duyurular sayfası, /duyurular adresindedir. Sol kart yeni kayıt
-yazar. Sağ kart duyurular koleksiyonunu listeler. Alanlar başlık,
-özet ve okul linkidir. Belge açılınca yayında sayılır ve hedefi
-herkestir. Link boş kalabilir. Doluysa yalnızca http veya https
-adresi yazılır.
+Duyurular sayfası, /duyurular adresindedir. Yeni duyuru kapalı
+başlıktadır. Her kayıt da kapalı başlıktır. Başlık açılınca başlık,
+özet ve link dolu gelir. Belge yayında ve hedefi herkestir. Link
+boş kalabilir. Doluysa yalnızca http veya https yazılır.
 
 REAL-TIME VERİ YÖNETİMİ
-Liste onSnapshot ile dinlenir. Ekleme ve silme, sayfa yenilenmeden
-sağ karta düşer. Dinleyici kalkınca abonelik bırakılır. Kayıt
-addDoc ile eklenir. Silme deleteDoc ile tek belgeyi kaldırır.
-Başarı yazısı bu dosyanın state'idir. Dört saniye sonra kalkar.
+Liste onSnapshot ile dinlenir. Yeni kayıt addDoc, değişiklik
+updateDoc kullanır. Silme iki adımdır. Başarı yazısı dört saniye durur.
 */
 import { useEffect, useState } from 'react'
-import { addDoc, collection, deleteDoc, doc, onSnapshot } from 'firebase/firestore'
+import { addDoc, collection, deleteDoc, doc, onSnapshot, updateDoc } from 'firebase/firestore'
+import AccordionSection from '../components/AccordionSection.jsx'
 import { db } from '../firebase.js'
 
 const FIELD =
@@ -44,6 +42,91 @@ function whenLabel(item) {
   return ''
 }
 
+function Fields({ form, onChange }) {
+  return (
+    <>
+      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+        Başlık
+        <input className={FIELD} value={form.baslik} maxLength={140} onChange={(event) => onChange('baslik', event.target.value)} />
+      </label>
+      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+        İçerik özeti
+        <textarea className={`${FIELD} min-h-28 py-2`} value={form.ozet} maxLength={600} onChange={(event) => onChange('ozet', event.target.value)} />
+      </label>
+      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+        Orijinal okul linki
+        <input className={FIELD} type="url" inputMode="url" placeholder="https://nallihanmyo.ankara.edu.tr/" value={form.link} maxLength={500} onChange={(event) => onChange('link', event.target.value)} />
+      </label>
+    </>
+  )
+}
+
+function AnnouncementRecord({ item, onNotice }) {
+  const [form, setForm] = useState({
+    baslik: item.baslik || '',
+    ozet: item.ozet || item.govde || '',
+    link: item.link || '',
+  })
+  const [saving, setSaving] = useState(false)
+  const [pendingDelete, setPendingDelete] = useState(false)
+  const [error, setError] = useState('')
+
+  async function handleSave(event) {
+    event.preventDefault()
+    const baslik = form.baslik.trim().slice(0, 140)
+    const ozet = form.ozet.trim().slice(0, 600)
+    const link = httpUrl(form.link)
+    if (!baslik || !ozet) {
+      setError('Başlık ve içerik özeti zorunludur.')
+      return
+    }
+    if (link === null) {
+      setError('Link boş kalabilir. Doluysa http veya https adresi olmalıdır.')
+      return
+    }
+    setSaving(true)
+    try {
+      await updateDoc(doc(db, 'duyurular', item.id), { baslik, ozet, govde: ozet, link })
+      onNotice('Başarıyla Güncellendi')
+      setError('')
+    } catch (err) {
+      setError(writeError(err?.code))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleDelete() {
+    if (!pendingDelete) {
+      setPendingDelete(true)
+      return
+    }
+    try {
+      await deleteDoc(doc(db, 'duyurular', item.id))
+      onNotice('Duyuru silindi')
+    } catch (err) {
+      setError(writeError(err?.code))
+    }
+  }
+
+  return (
+    <AccordionSection title={item.baslik || 'Başlıksız duyuru'} subtitle={whenLabel(item)}>
+      <form className="flex flex-col gap-4" onSubmit={handleSave}>
+        <Fields form={form} onChange={(key, value) => { setError(''); setForm((current) => ({ ...current, [key]: value })) }} />
+        {error ? <p className="text-sm font-medium text-red-700" role="alert">{error}</p> : null}
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" disabled={saving} className="h-11 rounded-md bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60">
+            {saving ? 'Kaydediliyor' : 'Değişiklikleri Kaydet'}
+          </button>
+          <button type="button" className="h-11 rounded-md bg-red-700 px-4 text-sm font-semibold text-white hover:bg-red-800 focus:outline-none focus:ring-2 focus:ring-blue-500" onClick={handleDelete}>
+            {pendingDelete ? 'Silmeyi onayla' : 'Sil'}
+          </button>
+        </div>
+      </form>
+    </AccordionSection>
+  )
+}
+
 export default function Duyurular() {
   const [form, setForm] = useState(EMPTY)
   const [items, setItems] = useState([])
@@ -51,7 +134,6 @@ export default function Duyurular() {
   const [formError, setFormError] = useState('')
   const [notice, setNotice] = useState('')
   const [saving, setSaving] = useState(false)
-  const [pendingDelete, setPendingDelete] = useState('')
 
   useEffect(() => {
     const unsubscribe = onSnapshot(
@@ -73,15 +155,10 @@ export default function Duyurular() {
     return () => window.clearTimeout(timer)
   }, [notice])
 
-  function setField(key, value) {
-    setForm((current) => ({ ...current, [key]: value }))
-    setFormError('')
-  }
-
-  async function handleSubmit(event) {
+  async function handleCreate(event) {
     event.preventDefault()
-    const baslik = form.baslik.trim()
-    const ozet = form.ozet.trim()
+    const baslik = form.baslik.trim().slice(0, 140)
+    const ozet = form.ozet.trim().slice(0, 600)
     const link = httpUrl(form.link)
     if (!baslik || !ozet) {
       setFormError('Başlık ve içerik özeti zorunludur.')
@@ -92,12 +169,11 @@ export default function Duyurular() {
       return
     }
     setSaving(true)
-    setFormError('')
     try {
       await addDoc(collection(db, 'duyurular'), {
-        baslik: baslik.slice(0, 140),
-        ozet: ozet.slice(0, 600),
-        govde: ozet.slice(0, 600),
+        baslik,
+        ozet,
+        govde: ozet,
         link,
         hedef: 'herkes',
         yayinda: true,
@@ -105,130 +181,33 @@ export default function Duyurular() {
         createdAtMs: Date.now(),
       })
       setForm(EMPTY)
-      setNotice('Başarıyla Güncellendi')
-    } catch (error) {
-      setFormError(writeError(error?.code))
+      setNotice('Başarıyla Eklendi')
+      setFormError('')
+    } catch (err) {
+      setFormError(writeError(err?.code))
     } finally {
       setSaving(false)
     }
   }
 
-  async function handleDelete(id) {
-    if (pendingDelete !== id) {
-      setPendingDelete(id)
-      return
-    }
-    setPendingDelete('')
-    try {
-      await deleteDoc(doc(db, 'duyurular', id))
-      setNotice('Duyuru silindi')
-    } catch (error) {
-      setFormError(writeError(error?.code))
-    }
-  }
-
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <h1 className="bg-primary px-4 py-3 text-base font-semibold text-white">Yeni duyuru ekle</h1>
-        <form className="flex flex-col gap-4 p-4" onSubmit={handleSubmit}>
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-            Başlık
-            <input
-              className={FIELD}
-              value={form.baslik}
-              maxLength={140}
-              required
-              onChange={(event) => setField('baslik', event.target.value)}
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-            İçerik özeti
-            <textarea
-              className={`${FIELD} min-h-28 py-2`}
-              value={form.ozet}
-              maxLength={600}
-              required
-              onChange={(event) => setField('ozet', event.target.value)}
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-            Orijinal okul linki
-            <input
-              className={FIELD}
-              type="url"
-              inputMode="url"
-              placeholder="https://nallihanmyo.ankara.edu.tr/"
-              value={form.link}
-              maxLength={500}
-              onChange={(event) => setField('link', event.target.value)}
-            />
-          </label>
-          {formError ? (
-            <p className="text-sm font-medium text-red-700" role="alert">
-              {formError}
-            </p>
-          ) : null}
-          {notice ? (
-            <p className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm font-medium text-green-800" role="status">
-              {notice}
-            </p>
-          ) : null}
-          <button
-            type="submit"
-            disabled={saving}
-            className="h-11 rounded-md bg-primary text-sm font-semibold text-white hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60"
-          >
+    <div className="mx-auto flex max-w-3xl flex-col gap-3">
+      <h1 className="text-2xl font-semibold text-primary">Duyurular</h1>
+      {notice ? <p className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm font-medium text-green-800" role="status">{notice}</p> : null}
+      {loadError ? <p className="text-sm font-medium text-red-700" role="alert">{loadError}</p> : null}
+      <AccordionSection title="+ Yeni Duyuru Ekle">
+        <form className="flex flex-col gap-4" onSubmit={handleCreate}>
+          <Fields form={form} onChange={(key, value) => { setFormError(''); setForm((current) => ({ ...current, [key]: value })) }} />
+          {formError ? <p className="text-sm font-medium text-red-700" role="alert">{formError}</p> : null}
+          <button type="submit" disabled={saving} className="h-11 rounded-md bg-primary text-sm font-semibold text-white hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60">
             {saving ? 'Kaydediliyor' : 'Duyuruyu kaydet'}
           </button>
         </form>
-      </section>
-
-      <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <h2 className="bg-primary px-4 py-3 text-base font-semibold text-white">Aktif duyurular</h2>
-        <div className="flex flex-col gap-3 p-4">
-          {loadError ? (
-            <p className="text-sm font-medium text-red-700" role="alert">
-              {loadError}
-            </p>
-          ) : null}
-          {items.length === 0 && !loadError ? (
-            <p className="text-sm text-slate-600">Henüz duyuru yok.</p>
-          ) : null}
-          <ul className="flex flex-col gap-3">
-            {items.map((item) => (
-              <li key={item.id} className="rounded-md border border-slate-200 p-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-semibold text-primary">{item.baslik}</p>
-                    <p className="mt-1 text-sm text-slate-700">{item.ozet || item.govde}</p>
-                    {httpUrl(item.link || '') ? (
-                      <a
-                        className="mt-2 block truncate text-sm text-primary underline"
-                        href={httpUrl(item.link)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        {item.link}
-                      </a>
-                    ) : null}
-                    {whenLabel(item) ? (
-                      <p className="mt-2 text-xs text-slate-500">{whenLabel(item)}</p>
-                    ) : null}
-                  </div>
-                  <button
-                    type="button"
-                    className="h-11 shrink-0 rounded-md bg-red-700 px-3 text-sm font-semibold text-white hover:bg-red-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    onClick={() => handleDelete(item.id)}
-                  >
-                    {pendingDelete === item.id ? 'Silmeyi onayla' : 'Sil'}
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
+      </AccordionSection>
+      {items.length === 0 && !loadError ? <p className="text-sm text-slate-600">Henüz duyuru yok.</p> : null}
+      {items.map((item) => (
+        <AnnouncementRecord key={item.id} item={item} onNotice={setNotice} />
+      ))}
     </div>
   )
 }
