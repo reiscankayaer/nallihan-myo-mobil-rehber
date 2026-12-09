@@ -1,0 +1,90 @@
+/*
+================================================================================
+DOSYA: firestore.rules
+NE YAPAR?
+  Firebase Firestore veritabanının güvenlik duvarıdır. Hangi koleksiyonu
+  kimin okuyabileceğini ve kimin değiştirebileceğini belirler.
+
+TEMEL MANTIK:
+  - Mobil uygulama (öğrenciler): Giriş yapmadan tüm kampüs verilerini
+    yalnızca OKUYABİLİR (`allow read: if true`).
+  - Yönetim Paneli (yönetici): Firebase Authentication ile giriş yaptıktan
+    sonra (`isAdmin()`) verileri EKLEYİP GÜNCELLEYEBİLİR (`allow write`).
+  - Vercel Serverless API (`/api/sync-places`): Sunucu tarafında
+    `firebase-admin` kullandığı için bu kuralları otomatik atlar.
+  - Güvenlik Kilidi: En alttaki `/{document=**}` kuralı, yukarıda açıkça
+    izin verilmeyen tüm koleksiyonları tamamen erişime kapatır.
+================================================================================
+*/
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Kullanıcının Firebase Authentication ile oturum açıp açmadığını denetler
+    function isAdmin() {
+      return request.auth != null;
+    }
+
+    // Okul duyuruları (Acil ve normal duyuru kayıtları)
+    match /duyurular/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Yüksekokulun 4 bölümü ve öne çıkan özellikleri
+    match /departments/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // KYK yurtları, Kız Öğrenci Lojmanı ve pansiyon kayıtları
+    match /dormitories/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Okul Yönetimi ve Akademisyenler kadrosu
+    match /staff/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // EGO 677 ve ÖTA 577-3 ulaşım ücretleri ve kalkış saatleri
+    match /transportation/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Yemekhane ücret tarifesi (dining/info) ve aylık menüler (dining/menu_YYYY-MM)
+    match /dining/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Akademik takvim görseli (academicCalendar/current)
+    match /academicCalendar/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Genel okul iletişim ve uygulama ayarları (settings/contact)
+    match /settings/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // YENİ EKLENEN AYAR: Gezilecek Yerler (OSM + Wikipedia + Admin düzenlemeleri)
+    // Mobil uygulama tüm görünür mekanları okur, yalnızca yönetici panelden düzenler
+    match /places/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Varsayılan güvenlik kilidi: Yukarıda listelenmeyen her belgeye erişimi reddet
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

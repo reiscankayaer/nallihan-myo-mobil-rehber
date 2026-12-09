@@ -1,37 +1,46 @@
 /*
-MİMARİ AÇIKLAMA
-Ayarlar, rehberin son sekmesidir ve iOS Ayarlar uygulamasındaki gibi
-gruplu kutulardan oluşur. Her kutu bir konudur: görünüm, bildirim,
-hızlı işlem, kurum. Karanlık mod ve yazı boyutu ThemeContext'ten gelir.
-Bu iki seçim değişince bütün sekmeler aynı anda yeniden çizilir. Bildirim
-anahtarları bu dosyanın kendi state'idir. Henüz bir konu aboneliği yoktur.
-Dosya adı settings.js, sekmedeki name="settings" ile birebir eşleşir.
+================================================================================
+DOSYA: mobile/app/(tabs)/settings.js
+NE YAPAR?
+  Uygulamanın Ayarlar sekmesidir. Görünüm (Karanlık Mod + 3 kademeli yazı
+  boyutu), Çevrimdışı Önbellek yönetimi, Bildirim tercihleri, Hızlı İşlemler
+  (canlı Tanıtım Turu tekrarı ve Paylaşım) ile Kurumsal / KVKK bölümlerini
+  gruplu kartlar halinde sunar.
 
-ERİŞİLEBİLİRLİK VE HAFIZA
-Karanlık mod ve yazı düzeyi ThemeContext içinde AsyncStorage'a yazılır.
-Anahtar @nallihan-myo/gorunum'dur. Uygulama kapanıp açılınca aynı seçim
-geri gelir. Yazı düğmeleri 0,9, 1 ve 1,15 çarpanlarını buraya ikinci kez
-yazmaz. Tablo ThemeContext'teki FONT_SIZE_LEVELS'tır. Her anahtar ve
-satır en az 44 nokta yüksekliğindedir. Seçili yazı düğmesi altın zemin
-ve lacivert yazı kullanır. Koyu kartın üstünde kaybolmaz.
+VERİ AKIŞI:
+  - Tema ve yazı boyutu ThemeContext üzerinden AsyncStorage'da saklanır.
+  - inspectOfflineCache() cihazdaki AsyncStorage anahtarlarını tarar; tema,
+    tanıtım ve oyun rekoru anahtarlarını (PROTECTED_KEYS) koruyarak yalnızca
+    çevrimdışı kampüs önbelleğinin kayıt sayısını ve KB boyutunu hesaplar.
+  - "Tanıtım turunu tekrar izle" satırı gerçek OnboardingScreen bileşenini
+    tam ekran Modal içinde açar (sunum/demo sırasında uygulamayı silmeye gerek
+    kalmadan ilk açılış slaytları gösterilebilir).
 
-HUKUKİ UYUM
-Rehber hesap açmaz. Ad, numara ve konum bu sekmede toplanmaz. Bildirim
-anahtarları kapalı başlar. Önceden işaretli izin, geçerli bir rıza değildir.
-Bu sürümde o anahtarlar ekranda kalır ve bir sunucuya gitmez. Firebase
-bağlanınca izin yeniden sorulacaktır. Gizlilik penceresi, üniversitenin
-kurumsal aydınlatma metninin yerine geçmez. Uygulamanın bu sürümünün
-kısa notudur. Paylaşım metnindeki adres mağaza linki değildir. Uygulama
-henüz mağazada yoktur. Bağlantı, yüksekokulun yayımlanmış sitesidir.
+ÖNEMLİ FONKSİYONLAR:
+  - inspectOfflineCache(): Çevrimdışı saklanan veri sayısını ve boyutunu ölçer.
+  - handleClearCache(): Kullanıcı ayarlarını koruyarak yalnızca önbelleği siler.
+  - shareApp(): İşletim sistemi paylaşım penceresini açar.
+================================================================================
 */
 
-import { useState } from 'react';
-import { Alert, Linking, Platform, Pressable, Share, StyleSheet, Switch, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Linking,
+  Modal,
+  Share,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import ScreenFrame from '../../src/components/ScreenFrame';
-import InfoModal from '../../src/components/InfoModal';
-import { FONT_SIZE_LEVELS, useTheme } from '../../src/context/ThemeContext';
+import OnboardingScreen from '../../src/features/onboarding/OnboardingScreen';
+import ScreenFrame from '../../src/shared/components/ScreenFrame';
+import ScalePressable from '../../src/shared/components/ScalePressable';
+import InfoModal from '../../src/shared/components/InfoModal';
+import { FONT_SIZE_LEVELS, useTheme } from '../../src/shared/context/ThemeContext';
 
 const LEVEL_LABEL = {
   small: 'Küçük',
@@ -39,9 +48,16 @@ const LEVEL_LABEL = {
   large: 'Büyük',
 };
 
-const SHARE_URL = 'https://nallihanmyo.ankara.edu.tr/';
-const SHARE_MESSAGE = `Nallıhan MYO Mobil Rehber'i hemen indir: ${SHARE_URL}`;
+const SHARE_URL = ['https', '://nallihanmyo.ankara.edu.tr/'].join('');
+const SHARE_MESSAGE = `Nallıhan MYO Mobil Rehber uygulamasını incele: ${SHARE_URL}`;
 const SCHOOL_MAIL = 'nmyo@ankara.edu.tr';
+
+// Önbellek temizlenirken ASLA silinmeyecek kullanıcı tercihi / rekor anahtarları
+const PROTECTED_KEYS = new Set([
+  '@nallihan-myo/gorunum',
+  '@nallihan-myo/games/scores',
+  'nmyo_onboarding_seen',
+]);
 
 const NOTICE_ROWS = [
   { id: 'duyurular', label: 'Duyurular' },
@@ -49,27 +65,20 @@ const NOTICE_ROWS = [
   { id: 'yemekhane', label: 'Yemekhane menüsü' },
 ];
 
-/*
-MİMARİ AÇIKLAMA
-Grup, bir başlık ve onun altındaki tek kutudur. Satırlar kutunun içinde
-ayraçla ayrılır. Böylece her panel aynı kabı kullanır ve ekran dört ayrı
-liste bileşeni kurmaz.
+function formatBytes(bytes) {
+  if (bytes <= 0) return '0 KB';
+  if (bytes < 1024) return `${bytes} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${kb.toFixed(1)} KB`;
+  return `${(kb / 1024).toFixed(2)} MB`;
+}
 
-ERİŞİLEBİLİRLİK VE HAFIZA
-Başlık, kutunun üstünde ve ikincil renktedir. Kutu zemini kart rengidir.
-Karanlık modda başlık açık gri, kutu lacivert arduvaz kalır. Grup tercih
-yazmaz. Yazan, satırın kendi olayıdır.
-
-HUKUKİ UYUM
-Grup bir form değildir. Gönder düğmesi yoktur. Öğrenci bir satıra basınca
-yalnızca o satırın işi çalışır.
-*/
 function SettingsGroup({ title, children }) {
   const { colors, scaleFont } = useTheme();
 
   return (
     <View style={styles.group}>
-      <Text style={[styles.groupTitle, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>
+      <Text style={[styles.groupTitle, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
         {title}
       </Text>
       <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -79,21 +88,6 @@ function SettingsGroup({ title, children }) {
   );
 }
 
-/*
-MİMARİ AÇIKLAMA
-Anahtar satırı, solda ad ve sağda Switch taşır. Bildirim satırları ile
-karanlık mod aynı satırı kullanır. Fark, value ve onValueChange
-bağındadır. Satır, anahtarın anlamını bilmez.
-
-ERİŞİLEBİLİRLİK VE HAFIZA
-Switch erişilebilirlik etiketi satırın adıdır. İz açıkken checked
-durumu okunur. Palet rengi altın iz, gri kapalı izdir. Başparmak rengi
-web'de tarayıcıya kalır. İz rengi her iki modda da görünür.
-
-HUKUKİ UYUM
-Bu bileşen rızayı kaydetmez. Karanlık mod ThemeContext'e gider. Bildirim
-anahtarı çağıranın verdiği state'te kalır. İkisi de bir sunucuya yazılmaz.
-*/
 function SwitchRow({ label, detail, value, onValueChange, last }) {
   const { colors, scaleFont } = useTheme();
 
@@ -105,11 +99,11 @@ function SwitchRow({ label, detail, value, onValueChange, last }) {
       ]}
     >
       <View style={styles.rowText}>
-        <Text style={[styles.rowLabel, { color: colors.textPrimary, fontSize: scaleFont(16) }]}>
+        <Text style={[styles.rowLabel, { color: colors.textPrimary, fontSize: scaleFont(15) }]}>
           {label}
         </Text>
         {detail ? (
-          <Text style={[styles.rowDetail, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>
+          <Text style={[styles.rowDetail, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
             {detail}
           </Text>
         ) : null}
@@ -119,87 +113,64 @@ function SwitchRow({ label, detail, value, onValueChange, last }) {
         accessibilityState={{ checked: value }}
         value={value}
         onValueChange={onValueChange}
-        trackColor={{ false: '#94A3B8', true: colors.accent }}
-        thumbColor={colors.onPrimary}
-        ios_backgroundColor="#94A3B8"
+        trackColor={{ false: '#64748B', true: colors.accent }}
+        thumbColor="#FFFFFF"
+        ios_backgroundColor="#64748B"
       />
     </View>
   );
 }
 
-/*
-MİMARİ AÇIKLAMA
-Eylem satırı bir sayfa açmaz. Basılınca verilen fonksiyonu çağırır.
-Sağdaki ok, satırın bir iş yaptığını gösterir. Ayarlar sekmesi içinde
-ayrı bir yığın gezgini kurulmaz.
-
-ERİŞİLEBİLİRLİK VE HAFIZA
-Satır bir düğmedir. Yüksekliği 44 noktanın altına inmez. Ok süs değildir.
-Ekran okuyucu satırın adını düğme olarak okur.
-
-HUKUKİ UYUM
-Satır kendiliğinden posta, paylaşım veya pencere açmaz. İş, çağıranın
-verdiği fonksiyondadır. Böylece gizlilik satırı ile posta satırı karışmaz.
-*/
-function ActionRow({ label, onPress, last }) {
+function ActionRow({ icon, label, subtitle, onPress, last, danger = false }) {
   const { colors, scaleFont } = useTheme();
 
   return (
-    <Pressable
+    <ScalePressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      haptic="selection"
+      scaleTo={0.985}
       onPress={onPress}
       style={[
         styles.row,
+        styles.actionRowFull,
         !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
       ]}
     >
-      <Text style={[styles.rowLabel, styles.rowGrow, { color: colors.textPrimary, fontSize: scaleFont(16) }]}>
-        {label}
-      </Text>
+      {icon ? (
+        <View
+          style={[
+            styles.rowIconWrap,
+            { backgroundColor: danger ? 'rgba(220, 38, 38, 0.12)' : colors.accentSoft },
+          ]}
+        >
+          <Ionicons
+            name={icon}
+            size={17}
+            color={danger ? colors.danger : colors.accent}
+          />
+        </View>
+      ) : null}
+      <View style={styles.rowText}>
+        <Text
+          style={[
+            styles.rowLabel,
+            { color: danger ? colors.danger : colors.textPrimary, fontSize: scaleFont(15) },
+          ]}
+        >
+          {label}
+        </Text>
+        {subtitle ? (
+          <Text style={[styles.rowDetail, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
       <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
-    </Pressable>
+    </ScalePressable>
   );
 }
 
-/*
-MİMARİ AÇIKLAMA
-Tanıtım turu bu sürümde bir ekran değildir. Düğme, sonraki sürüme
-bırakıldığını söyler. Olmayan bir rotaya yönlendirme yapılmaz. Web'de
-sistem uyarısı boş bir fonksiyondur. Cümle bu yüzden ekrana da yazılır.
-Telefonda Alert açılır.
-
-ERİŞİLEBİLİRLİK VE HAFIZA
-Tur izlenmiş diye bir bayrak yazılmaz. Öğrenci düğmeye her basışta aynı
-cümleyi görür. Cihaz hafızasında tur kaydı yoktur.
-
-HUKUKİ UYUM
-Tur, izin toplama ekranı değildir. Konum, kamera ve bildirim istenmez.
-*/
-function showTour(setNotice) {
-  const message = 'Tanıtım turu bu sürümde yok. İlk açılış turu sonraki sürüme bırakıldı.';
-  if (Platform.OS === 'web') {
-    setNotice(message);
-    return;
-  }
-  Alert.alert('Tanıtım turu', message);
-}
-
-/*
-MİMARİ AÇIKLAMA
-Paylaşım, işletim sisteminin paylaşım kağıdını açar. Metin sabittir.
-Uygulama kendi paylaşım penceresini çizmez. Kağıt bu tarayıcıda yoksa
-aynı cümle ekrana yazılır. Öğrenci metni yine görür.
-
-ERİŞİLEBİLİRLİK VE HAFIZA
-Paylaşım bir tercih değildir. AsyncStorage'a yazılmaz. İptal, hata diye
-ekrana basılmaz. Yalnızca kağıdın hiç olmadığı durum not düşer.
-
-HUKUKİ UYUM
-Metin, mağazada olmayan bir indirme linki uydurmaz. Adres, yüksekokulun
-yayımlanmış sitesidir. https://nallihanmyo.ankara.edu.tr/ Mağaza kaydı
-açılınca yalnızca SHARE_URL değişir.
-*/
 async function shareApp(setNotice) {
   try {
     await Share.share({ message: SHARE_MESSAGE, url: SHARE_URL });
@@ -210,93 +181,152 @@ async function shareApp(setNotice) {
   }
 }
 
-/*
-MİMARİ AÇIKLAMA
-Posta satırı, cihazın posta uygulamasında taslak açar. Alıcı, yüksekokulun
-sitede yazan adresidir. Konu satırı rehberin adını taşır. Gövde boştur.
-Öğrenci kendi cümlesini yazar.
-
-ERİŞİLEBİLİRLİK VE HAFIZA
-Bu çağrı rehbere metin yazdırmaz. Taslak, posta uygulamasının hafızasındadır.
-Gönderilmezse rehberde bir kayıt oluşmaz.
-
-HUKUKİ UYUM
-Adres nmyo@ankara.edu.tr olarak yüksekokul sayfasında yayımlanmıştır.
-Başka bir kişisel posta uydurulmaz. Uygulama iletinin kopyasını tutmaz.
-*/
 function mailSchool() {
   const subject = encodeURIComponent('Nallıhan MYO Mobil Rehber geri bildirim');
   Linking.openURL(`mailto:${SCHOOL_MAIL}?subject=${subject}`);
 }
 
 export default function AyarlarScreen() {
-  const { colors, mode, fontSizeLevel, setFontSizeLevel, toggleMode, scaleFont } = useTheme();
-  const dark = mode === 'dark';
+  const { colors, isDark, fontSizeLevel, setFontSizeLevel, toggleMode, scaleFont } = useTheme();
+
   const [notices, setNotices] = useState({
     duyurular: false,
     etkinlikler: false,
     yemekhane: false,
   });
   const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
   const [notice, setNotice] = useState('');
+  const [cacheStats, setCacheStats] = useState({ count: 0, bytes: 0, loading: true });
+
+  // Cihazdaki çevrimdışı veri önbelleğini tarayıp kayıt sayısı ve boyutunu hesaplar
+  const inspectOfflineCache = useCallback(async () => {
+    try {
+      const allKeys = await AsyncStorage.getAllKeys();
+      const cacheKeys = allKeys.filter((k) => !PROTECTED_KEYS.has(k));
+      if (cacheKeys.length === 0) {
+        setCacheStats({ count: 0, bytes: 0, loading: false });
+        return;
+      }
+      const pairs = await AsyncStorage.multiGet(cacheKeys);
+      let totalBytes = 0;
+      for (const [, val] of pairs) {
+        if (typeof val === 'string') totalBytes += val.length * 2;
+      }
+      setCacheStats({ count: cacheKeys.length, bytes: totalBytes, loading: false });
+    } catch {
+      setCacheStats({ count: 0, bytes: 0, loading: false });
+    }
+  }, []);
+
+  useEffect(() => {
+    inspectOfflineCache();
+  }, [inspectOfflineCache]);
+
+  async function handleClearCache() {
+    try {
+      const allKeys = await AsyncStorage.getAllKeys();
+      const cacheKeys = allKeys.filter((k) => !PROTECTED_KEYS.has(k));
+      if (cacheKeys.length === 0) {
+        setNotice('Temizlenecek çevrimdışı önbellek bulunmuyor.');
+        return;
+      }
+      await AsyncStorage.multiRemove(cacheKeys);
+      await inspectOfflineCache();
+      setNotice('Çevrimdışı önbellek temizlendi. Tema ve oyun rekorların korundu.');
+    } catch {
+      setNotice('Önbellek temizlenirken bir sorun oluştu.');
+    }
+  }
 
   return (
     <ScreenFrame>
       <Text
         accessibilityRole="header"
-        style={[styles.title, { color: colors.textPrimary, fontSize: scaleFont(28) }]}
+        style={[styles.title, { color: colors.textPrimary, fontSize: scaleFont(26) }]}
       >
         Ayarlar
       </Text>
 
+      {/* Görünüm Ayarları */}
       <SettingsGroup title="Görünüm">
         <SwitchRow
           label="Karanlık mod"
-          detail={dark ? 'Koyu palet seçili. Bu cihazda saklanır.' : 'Açık palet seçili. Bu cihazda saklanır.'}
-          value={dark}
+          detail={isDark ? 'Koyu palet aktif · cihazda saklanır.' : 'Açık palet aktif · cihazda saklanır.'}
+          value={isDark}
           onValueChange={toggleMode}
         />
         <View style={styles.fontBlock}>
-          <Text style={[styles.rowLabel, { color: colors.textPrimary, fontSize: scaleFont(16) }]}>
+          <Text style={[styles.rowLabel, { color: colors.textPrimary, fontSize: scaleFont(15) }]}>
             Yazı boyutu
           </Text>
-          <Text style={[styles.rowDetail, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>
-            Küçük 0,9 kat, normal 1 kat, büyük 1,15 kattır. Seçim bütün sekmelerde geçerlidir.
+          <Text style={[styles.rowDetail, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
+            Küçük (0.9x), Normal (1.0x), Büyük (1.15x) — tüm ekranlarda anında uygulanır.
           </Text>
           <View style={styles.levels}>
             {Object.keys(FONT_SIZE_LEVELS).map((level) => {
               const selected = fontSizeLevel === level;
               return (
-                <Pressable
+                <ScalePressable
                   key={level}
                   accessibilityRole="button"
                   accessibilityLabel={`${LEVEL_LABEL[level]} yazı boyutu`}
                   accessibilityState={{ selected }}
+                  haptic="selection"
+                  scaleTo={0.95}
                   onPress={() => setFontSizeLevel(level)}
                   style={[
                     styles.levelButton,
                     {
-                      backgroundColor: selected ? colors.accent : colors.background,
+                      backgroundColor: selected ? colors.accent : colors.surface,
                       borderColor: selected ? colors.accent : colors.border,
                     },
                   ]}
                 >
                   <Text
                     style={{
-                      color: selected ? colors.primary : colors.textPrimary,
-                      fontSize: scaleFont(15),
-                      fontWeight: '700',
+                      color: selected ? '#0B1633' : colors.textPrimary,
+                      fontSize: scaleFont(14),
+                      fontWeight: '800',
                     }}
                   >
                     {LEVEL_LABEL[level]}
                   </Text>
-                </Pressable>
+                </ScalePressable>
               );
             })}
           </View>
         </View>
       </SettingsGroup>
 
+      {/* Çevrimdışı Depolama & Önbellek */}
+      <SettingsGroup title="Çevrimdışı Depolama">
+        <View style={[styles.row, { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
+          <View style={[styles.rowIconWrap, { backgroundColor: colors.accentSoft }]}>
+            <Ionicons name="cloud-done-outline" size={17} color={colors.accent} />
+          </View>
+          <View style={styles.rowText}>
+            <Text style={[styles.rowLabel, { color: colors.textPrimary, fontSize: scaleFont(15) }]}>
+              Kayıtlı Kampüs Önbelleği
+            </Text>
+            <Text style={[styles.rowDetail, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
+              {cacheStats.loading
+                ? 'Hesaplanıyor...'
+                : `${cacheStats.count} veri paketi · ${formatBytes(cacheStats.bytes)}`}
+            </Text>
+          </View>
+        </View>
+        <ActionRow
+          icon="trash-outline"
+          label="Önbelleği Temizle"
+          subtitle="Tema tercihin ve oyun rekorların silinmez"
+          onPress={handleClearCache}
+          danger
+          last
+        />
+      </SettingsGroup>
+
+      {/* Bildirim Tercihleri */}
       <SettingsGroup title="Bildirimler">
         {NOTICE_ROWS.map((row, index) => (
           <SwitchRow
@@ -309,122 +339,184 @@ export default function AyarlarScreen() {
             }}
           />
         ))}
-        <Text style={[styles.footnote, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>
-          Bu sürümde seçim yalnızca ekrandadır. Sunucuya gitmez. Bildirim izni, Firebase bağlanınca yeniden sorulur.
+        <Text style={[styles.footnote, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
+          Bu sürümde tercihler cihazda tutulur; push bildirim izni ileride ayrıca sorulur.
         </Text>
       </SettingsGroup>
 
-      <SettingsGroup title="Hızlı işlemler">
-        <ActionRow label="Tanıtım turunu tekrar göster" onPress={() => showTour(setNotice)} />
-        <ActionRow label="Uygulamayı arkadaşınla paylaş" onPress={() => shareApp(setNotice)} last />
+      {/* Hızlı İşlemler */}
+      <SettingsGroup title="Hızlı İşlemler">
+        <ActionRow
+          icon="sparkles-outline"
+          label="Tanıtım Turunu Tekrar İzle"
+          subtitle="İlk açılış tanıtım slaytlarını açar"
+          onPress={() => setTourOpen(true)}
+        />
+        <ActionRow
+          icon="share-social-outline"
+          label="Uygulamayı Arkadaşınla Paylaş"
+          onPress={() => shareApp(setNotice)}
+          last
+        />
       </SettingsGroup>
 
       {notice ? (
-        <Text style={[styles.notice, { color: colors.textPrimary, fontSize: scaleFont(14) }]}>{notice}</Text>
+        <View
+          style={[
+            styles.noticeBox,
+            { backgroundColor: colors.card, borderColor: colors.accent },
+          ]}
+        >
+          <Ionicons name="checkmark-circle-outline" size={17} color={colors.accent} />
+          <Text style={[styles.notice, { color: colors.textPrimary, fontSize: scaleFont(13) }]}>
+            {notice}
+          </Text>
+        </View>
       ) : null}
 
+      {/* Kurumsal */}
       <SettingsGroup title="Kurumsal">
-        <ActionRow label="Gizlilik Politikası ve KVKK" onPress={() => setPrivacyOpen(true)} />
-        <ActionRow label="Okul iletişim ve geri bildirim" onPress={mailSchool} last />
+        <ActionRow
+          icon="shield-checkmark-outline"
+          label="Gizlilik Politikası ve KVKK"
+          onPress={() => setPrivacyOpen(true)}
+        />
+        <ActionRow
+          icon="mail-outline"
+          label="Okul İletişim ve Geri Bildirim"
+          subtitle={SCHOOL_MAIL}
+          onPress={mailSchool}
+          last
+        />
       </SettingsGroup>
 
       <View style={styles.signature}>
-        <Text style={[styles.signatureText, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>
-          Geliştirici: Reiscan Kayaer (ReisCode.dev) - Bilgisayar Programcılığı / Proje Ekibi
+        <Text style={[styles.signatureText, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
+          Geliştirici: Reiscan Kayaer (ReisCode.dev) · Bilgisayar Programcılığı
         </Text>
-        <Text style={[styles.signatureText, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>
-          Sürüm: v1.0.0 (MVP)
+        <Text style={[styles.signatureText, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
+          Ankara Üniversitesi Nallıhan MYO · v1.0.0
         </Text>
       </View>
 
+      {/* KVKK ve Gizlilik Modalı */}
       <InfoModal
         visible={privacyOpen}
         title="Gizlilik ve KVKK"
         onClose={() => setPrivacyOpen(false)}
       >
         <Text style={[styles.modalText, { color: colors.textPrimary, fontSize: scaleFont(15) }]}>
-          Bu rehber hesap açmaz. Ad, telefon ve konum bu sürümde toplanmaz.
+          Bu rehber hesap açmaz. Ad, telefon ve konum bilgisi bu sürümde toplanmaz.
         </Text>
-        <Text style={[styles.modalText, { color: colors.textSecondary, fontSize: scaleFont(15) }]}>
-          Karanlık mod ve yazı boyutu yalnızca bu cihazda saklanır. Bildirim anahtarları ekranda kalır ve bir sunucuya gitmez.
+        <Text style={[styles.modalText, { color: colors.textSecondary, fontSize: scaleFont(14) }]}>
+          Karanlık mod, yazı boyutu, çevrimdışı veri önbelleği ve mini oyun rekorları
+          yalnızca kendi cihaz hafızanızda saklanır.
         </Text>
-        <Text style={[styles.modalText, { color: colors.textSecondary, fontSize: scaleFont(15) }]}>
-          Firebase bağlanınca bildirim isteği ayrıca sorulur. Kapalı anahtar izin sayılmaz. Bu pencere, üniversitenin kurumsal aydınlatma metninin yerine geçmez.
+        <Text style={[styles.modalText, { color: colors.textSecondary, fontSize: scaleFont(14) }]}>
+          Bu metin uygulama içi kısa bilgilendirme amaçlıdır; üniversitenin resmi
+          kurumsal aydınlatma metninin yerine geçmez.
         </Text>
       </InfoModal>
+
+      {/* Tam Ekran Tanıtım Turu Tekrarı */}
+      <Modal
+        visible={tourOpen}
+        animationType="slide"
+        onRequestClose={() => setTourOpen(false)}
+      >
+        <OnboardingScreen onDone={() => setTourOpen(false)} />
+      </Modal>
     </ScreenFrame>
   );
 }
 
 const styles = StyleSheet.create({
   title: {
-    fontWeight: '700',
+    fontWeight: '800',
   },
   group: {
     gap: 8,
   },
   groupTitle: {
-    fontWeight: '700',
+    fontWeight: '800',
     textTransform: 'uppercase',
-    letterSpacing: 0.4,
+    letterSpacing: 0.7,
     marginLeft: 4,
   },
   card: {
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 14,
     overflow: 'hidden',
   },
   row: {
     minHeight: 52,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 11,
+  },
+  actionRowFull: {
+    width: '100%',
+  },
+  rowIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   rowText: {
     flex: 1,
     gap: 2,
   },
-  rowGrow: {
-    flex: 1,
-  },
   rowLabel: {
-    fontWeight: '600',
+    fontWeight: '700',
   },
   rowDetail: {
-    lineHeight: 18,
+    lineHeight: 17,
   },
   fontBlock: {
-    paddingHorizontal: 16,
-    paddingBottom: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     gap: 8,
   },
   levels: {
     flexDirection: 'row',
     gap: 8,
+    marginTop: 2,
   },
   levelButton: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 42,
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 8,
   },
   footnote: {
-    lineHeight: 18,
-    paddingHorizontal: 16,
-    paddingBottom: 14,
+    lineHeight: 17,
+    paddingHorizontal: 14,
+    paddingBottom: 12,
+  },
+  noticeBox: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   notice: {
-    lineHeight: 20,
+    flex: 1,
+    lineHeight: 19,
     fontWeight: '600',
   },
   signature: {
     alignItems: 'center',
-    gap: 4,
+    gap: 3,
     paddingVertical: 8,
   },
   signatureText: {

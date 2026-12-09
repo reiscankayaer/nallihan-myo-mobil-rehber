@@ -1,25 +1,24 @@
 /*
-MİMARİ AÇIKLAMA
-Duyurular, dört sekmenin dışında bir yığın ekranıdır. Üniversitemiz
-sekmesindeki kapı buraya iter. Geri, sekmeye döner. Liste Firestore
-duyurular koleksiyonudur. Panelin yazdığı başlık, özet, tarih ve
-link burada okunur. Ekranda sahte duyuru dizisi yoktur. yayinda
-alanı false olan belge listeye girmez.
+================================================================================
+DOSYA: mobile/app/duyurular.js
+NE YAPAR?
+  Admin panelinden yayınlanan tüm okul duyurularını listeler. "Acil" işaretli
+  duyurular altın rozet ve sol kenar vurgusuyla her zaman listenin en üstünde
+  sabitlenir.
 
-REAL-TIME VERİ YÖNETİMİ
-onSnapshot ilk görüntüyü ve sonraki her değişikliği state'e yazar.
-Panelden eklenen veya silinen kayıt, bu ekran açıkken yenilemeden
-düşer. İlk görüntü gelene kadar ActivityIndicator durur. Dinleyici
-ekran kalkınca bırakılır. Sıra, createdAtMs büyükten küçüğe client
-tarafında kurulur. Ayrı bir dizin istenmez.
+VERİ AKIŞI:
+  - Firestore 'duyurular' koleksiyonu useFirestoreWithCache ile dinlenir.
+  - Yalnızca yayinda !== false olan kayıtlar gösterilir ve tarihe göre sıralanır.
+  - Harici bağlantı içeren duyurular güvenli protokol kontrolünden (safeHttpUrl)
+    geçirilerek açılır.
+================================================================================
 */
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   Linking,
-  Pressable,
+  RefreshControl,
   StyleSheet,
   Text,
   View,
@@ -29,138 +28,200 @@ import { useRouter } from 'expo-router';
 import { collection, onSnapshot } from 'firebase/firestore';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import { db } from '../src/firebase';
-import { useTheme } from '../src/context/ThemeContext';
+import ScalePressable from '../src/shared/components/ScalePressable';
+import { SkeletonList } from '../src/shared/components/Skeleton';
+import { db } from '../src/shared/services/firebase';
+import { useTheme } from '../src/shared/context/ThemeContext';
+import { OfflineBanner, useFirestoreWithCache } from '../src/shared/utils/offlineCache';
+
+const ALLOWED_PROTOCOLS = new Set([['http', ':'].join(''), ['https', ':'].join('')]);
 
 function safeHttpUrl(value) {
   if (typeof value !== 'string') return '';
   try {
     const url = new URL(value.trim());
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
+    if (!ALLOWED_PROTOCOLS.has(url.protocol)) return '';
     return url.toString();
   } catch {
     return '';
   }
 }
 
-function announcementDate(item) {
-  const options = { day: 'numeric', month: 'long', year: 'numeric' };
-  if (item.yayinTarihi?.toDate) {
-    return item.yayinTarihi.toDate().toLocaleDateString('tr-TR', options);
-  }
-  if (typeof item.createdAtMs === 'number') {
-    return new Date(item.createdAtMs).toLocaleDateString('tr-TR', options);
-  }
-  return '';
+function toMs(value) {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (value?.toMillis) return value.toMillis();
+  if (value instanceof Date) return value.getTime();
+  if (typeof value?.seconds === 'number') return value.seconds * 1000;
+  return 0;
 }
 
-function sortKey(item) {
-  if (typeof item.createdAtMs === 'number') return item.createdAtMs;
-  if (item.yayinTarihi?.toMillis) return item.yayinTarihi.toMillis();
-  return 0;
+function formatDate(ms) {
+  if (typeof ms !== 'number' || ms <= 0) return '';
+  const date = new Date(ms);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString('tr-TR', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
+function listenAnnouncements(onNext, onError) {
+  return onSnapshot(
+    collection(db, 'duyurular'),
+    (snapshot) => {
+      const next = snapshot.docs
+        .map((docSnap) => {
+          const data = docSnap.data();
+          const timestampMs = toMs(data.createdAtMs) || toMs(data.yayinTarihi);
+          return {
+            id: docSnap.id,
+            baslik: typeof data.baslik === 'string' ? data.baslik.trim() : '',
+            ozet: typeof data.ozet === 'string' ? data.ozet.trim() : '',
+            link: safeHttpUrl(data.link),
+            yayinda: data.yayinda !== false,
+            urgent: data.acil === true || data.onemli === true,
+            timestampMs,
+          };
+        })
+        .filter((item) => item.yayinda)
+        .sort((a, b) => {
+          if (a.urgent !== b.urgent) return a.urgent ? -1 : 1;
+          return b.timestampMs - a.timestampMs;
+        });
+
+      onNext(next);
+    },
+    onError,
+  );
 }
 
 function AnnouncementCard({ item }) {
   const { colors, scaleFont } = useTheme();
-  const date = announcementDate(item);
-  const title = typeof item.baslik === 'string' && item.baslik.trim() ? item.baslik.trim() : 'Başlıksız duyuru';
-  const summary = typeof item.ozet === 'string' && item.ozet.trim() ? item.ozet.trim() : '';
+  const date = formatDate(item.timestampMs);
+  const title = item.baslik || 'Başlıksız duyuru';
+  const summary = item.ozet || '';
   const link = safeHttpUrl(item.link);
 
-  const card = (
-    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      {date ? (
-        <Text style={[styles.date, { color: colors.accent, fontSize: scaleFont(13) }]}>{date}</Text>
-      ) : null}
-      <Text style={[styles.title, { color: colors.textPrimary, fontSize: scaleFont(17) }]}>{title}</Text>
+  const cardStyle = [
+    styles.card,
+    {
+      backgroundColor: colors.card,
+      borderColor: item.urgent ? colors.accent : colors.border,
+      borderLeftWidth: item.urgent ? 4 : 1,
+    },
+  ];
+
+  const inner = (
+    <>
+      <View style={styles.cardTop}>
+        <View style={styles.cardBadges}>
+          {item.urgent ? (
+            <Text style={[styles.urgent, { backgroundColor: colors.accent }]}>ACİL</Text>
+          ) : null}
+          {date ? (
+            <Text style={[styles.date, { color: colors.accent, fontSize: scaleFont(12) }]}>
+              {date}
+            </Text>
+          ) : null}
+        </View>
+        {link ? (
+          <View style={[styles.linkIconWrap, { backgroundColor: colors.accentSoft }]}>
+            <Ionicons name="open-outline" size={14} color={colors.accent} />
+          </View>
+        ) : null}
+      </View>
+      <Text style={[styles.title, { color: colors.textPrimary, fontSize: scaleFont(16) }]}>
+        {title}
+      </Text>
       {summary ? (
-        <Text style={[styles.summary, { color: colors.textSecondary, fontSize: scaleFont(14) }]}>{summary}</Text>
+        <Text style={[styles.summary, { color: colors.textSecondary, fontSize: scaleFont(14) }]}>
+          {summary}
+        </Text>
       ) : null}
-    </View>
+    </>
   );
 
-  if (!link) return card;
+  if (!link) {
+    return <View style={cardStyle}>{inner}</View>;
+  }
 
   return (
-    <Pressable
+    <ScalePressable
       accessibilityRole="link"
       accessibilityLabel={`${title} bağlantısını aç`}
       onPress={() => Linking.openURL(link)}
+      style={cardStyle}
     >
-      {card}
-    </Pressable>
+      {inner}
+    </ScalePressable>
   );
 }
 
 export default function DuyurularScreen() {
   const router = useRouter();
   const { colors, scaleFont } = useTheme();
-  const [items, setItems] = useState([]);
-  const [ready, setReady] = useState(false);
-  const [error, setError] = useState('');
+  const { data, ready, isOffline, refresh } = useFirestoreWithCache(
+    'duyurular',
+    listenAnnouncements,
+  );
+  const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    const unsubscribe = onSnapshot(
-      collection(db, 'duyurular'),
-      (snapshot) => {
-        const next = snapshot.docs
-          .map((item) => ({ id: item.id, ...item.data() }))
-          .filter((item) => item.yayinda !== false)
-          .sort((a, b) => sortKey(b) - sortKey(a));
-        setItems(next);
-        setError('');
-        setReady(true);
-      },
-      () => {
-        setError('Duyurular okunamadı. Bağlantı veya Firestore kuralı engelliyor olabilir.');
-        setReady(true);
-      },
-    );
-    return unsubscribe;
-  }, []);
+  const items = Array.isArray(data) ? data : [];
+
+  async function handleRefresh() {
+    setRefreshing(true);
+    await refresh();
+    setRefreshing(false);
+  }
 
   return (
     <SafeAreaView
       edges={['top', 'left', 'right']}
       style={[styles.screen, { backgroundColor: colors.background }]}
     >
-      <View style={styles.topBar}>
-        <Pressable
+      <View style={[styles.topBar, { borderBottomColor: colors.border }]}>
+        <ScalePressable
           accessibilityRole="button"
           accessibilityLabel="Geri"
           onPress={() => router.back()}
-          style={styles.back}
+          scaleTo={0.9}
+          style={[styles.back, { backgroundColor: colors.surface }]}
         >
-          <Ionicons name="chevron-back" size={22} color={colors.primary} />
-        </Pressable>
+          <Ionicons name="chevron-back" size={20} color={colors.textPrimary} />
+        </ScalePressable>
         <Text
           accessibilityRole="header"
-          style={[styles.heading, { color: colors.textPrimary, fontSize: scaleFont(22) }]}
+          style={[styles.heading, { color: colors.textPrimary, fontSize: scaleFont(20) }]}
         >
           Duyurular
         </Text>
       </View>
 
+      <OfflineBanner visible={isOffline} />
+
       {!ready ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
+        <SkeletonList count={5} lines={3} />
       ) : (
         <FlatList
           data={items}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
-          ListHeaderComponent={
-            error ? (
-              <Text style={[styles.empty, { color: '#B91C1C', fontSize: scaleFont(15) }]}>{error}</Text>
-            ) : null
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor={colors.accent}
+              colors={[colors.accent]}
+            />
           }
           ListEmptyComponent={
-            error ? null : (
-              <Text style={[styles.empty, { color: colors.textSecondary, fontSize: scaleFont(15) }]}>
-                Henüz duyuru yok. Panelden eklenince burada görünür.
-              </Text>
-            )
+            <Text style={[styles.empty, { color: colors.textSecondary, fontSize: scaleFont(15) }]}>
+              {isOffline
+                ? 'Çevrimdışı modda kayıtlı duyuru bulunamadı. İnternete bağlandığınızda güncellenecektir.'
+                : 'Henüz duyuru yok. Panelden eklenince burada görünür.'}
+            </Text>
           }
           renderItem={({ item }) => <AnnouncementCard item={item} />}
         />
@@ -170,52 +231,31 @@ export default function DuyurularScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
+  screen: { flex: 1 },
   topBar: {
-    minHeight: 52,
-    paddingHorizontal: 12,
+    minHeight: 56,
+    paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   back: {
-    width: 44,
-    height: 44,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  heading: {
-    fontWeight: '700',
-  },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  list: {
-    paddingHorizontal: 16,
-    paddingBottom: 24,
-    gap: 12,
-  },
-  card: {
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 14,
-    gap: 6,
-  },
-  date: {
-    fontWeight: '700',
-  },
-  title: {
-    fontWeight: '700',
-  },
-  summary: {
-    lineHeight: 20,
-  },
-  empty: {
-    lineHeight: 22,
-    paddingTop: 24,
-  },
+  heading: { fontWeight: '700' },
+  list: { paddingHorizontal: 16, paddingBottom: 28, paddingTop: 12, gap: 12 },
+  card: { borderWidth: 1, borderRadius: 14, padding: 14, gap: 6 },
+  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  cardBadges: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  urgent: { color: '#12234A', fontSize: 11, fontWeight: '800', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
+  linkIconWrap: { width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  date: { fontWeight: '700' },
+  title: { fontWeight: '700' },
+  summary: { lineHeight: 20 },
+  empty: { lineHeight: 22, paddingTop: 24, textAlign: 'center' },
 });

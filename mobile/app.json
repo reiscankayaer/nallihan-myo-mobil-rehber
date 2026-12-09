@@ -11,6 +11,8 @@
       "supportsTablet": true
     },
     "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
       "backgroundColor": "#12234A"
     },
     "android": {

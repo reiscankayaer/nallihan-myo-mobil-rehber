@@ -1,104 +1,184 @@
 /*
-MİMARİ AÇIKLAMA
-Yemekhane, dört sekmenin dışında bir yığın ekranıdır. Üniversitemiz
-sekmesindeki kısayol buraya iter. Geri, sekmeye döner. En üstte kampüs
-şeridi kayar. Hemen altında günün yemeği vardır. Metin, dining
-koleksiyonundaki info belgesinin dailyMeal alanıdır. Ücretler kapalı
-durur. "Yemek Listesi Menüsü" düğmesi listeyi aşağı açar. Boş alana
-fiyat yazılmaz.
+================================================================================
+DOSYA: mobile/app/yemekhane.js
+NE YAPAR?
+  Ana sayfadaki "Yemek Listesi" butonundan açılan tam Yemekhane detay ekranıdır.
+  MonthlyMenuWidget bileşenine ek olarak açılır-kapanır tam Yemek Ücret Tarifesi
+  tablosunu ve SKS kalori bilgilendirme notunu barındırır.
 
-REAL-TIME VERİ YÖNETİMİ
-dining koleksiyonu onSnapshot ile dinlenir. Panel metni veya ücreti
-değiştirince ekran açıkken yenilenir. İlk görüntü gelene kadar yemek
-alanında ActivityIndicator durur. Şerit yereldir, dinleyiciyi beklemez.
-Dinleyici ekran kalkınca bırakılır. Okunan belge info'dur.
+VERİ AKIŞI:
+  - 'dining/info' (ücretler) ve 'dining/menu_YYYY-MM' (aylık menü) belgeleri
+    useFirestoreWithCache ile paralel dinlenir ve aşağı çekerek yenilenebilir.
+  - Uzak ay verisi yoksa DECEMBER_2026_MENU yerel yedeği kullanılır.
+================================================================================
 */
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { useState } from 'react';
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { doc, onSnapshot } from 'firebase/firestore';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import CampusSlider from '../src/components/CampusSlider';
-import { CAMPUS_SLIDES } from '../src/data/campusData';
-import { db } from '../src/firebase';
-import { useTheme } from '../src/context/ThemeContext';
+import MonthlyMenuWidget from '../src/features/dining/MonthlyMenuWidget';
+import { DECEMBER_2026_MENU } from '../src/features/dining/december2026Menu';
+import { db } from '../src/shared/services/firebase';
+import { useTheme } from '../src/shared/context/ThemeContext';
+import { OfflineBanner, useFirestoreWithCache } from '../src/shared/utils/offlineCache';
 
 const PRICES = [
-  { key: 'studentLunchPrice', label: 'Öğrenci (Öğle)' },
-  { key: 'studentDinnerPrice', label: 'Öğrenci (Akşam)' },
-  { key: 'facultyPrice', label: 'Öğretim Üyesi' },
-  { key: 'academicStaffPrice', label: 'Diğer Akademik Personel' },
-  { key: 'staffPrice', label: 'Memur, Hizmetli' },
-  { key: 'guestPrice', label: 'Misafir' },
+  { key: 'studentLunch', legacy: 'studentLunchPrice', label: 'Öğrenci (Öğle)' },
+  { key: 'studentDinner', legacy: 'studentDinnerPrice', label: 'Öğrenci (Akşam)' },
+  { key: 'facultyMember', legacy: 'facultyPrice', label: 'Öğretim Üyesi' },
+  { key: 'otherAcademic', legacy: 'academicStaffPrice', label: 'Diğer Akademik Personel' },
+  { key: 'civilServant', legacy: 'staffPrice', label: 'Memur, Hizmetli' },
+  { key: 'worker', legacy: '', label: 'İşçi, Sürekli İşçi' },
+  { key: 'guest', legacy: 'guestPrice', label: 'Misafir' },
 ];
+
+function getCurrentMonthKey() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
 
 function readText(value) {
   return typeof value === 'string' && value.trim() ? value.trim() : '';
 }
 
+function listenDiningInfo(onNext, onError) {
+  return onSnapshot(
+    doc(db, 'dining', 'info'),
+    (snapshot) => {
+      if (!snapshot.exists()) {
+        onNext({});
+        return;
+      }
+      const raw = snapshot.data();
+      const normalized = {};
+      for (const p of PRICES) {
+        normalized[p.key] = readText(raw[p.key]) || (p.legacy ? readText(raw[p.legacy]) : '');
+      }
+      onNext(normalized);
+    },
+    onError,
+  );
+}
+
+function createMonthlyMenuListener(monthKey) {
+  return (onNext, onError) =>
+    onSnapshot(
+      doc(db, 'dining', `menu_${monthKey}`),
+      (snapshot) => {
+        if (!snapshot.exists()) {
+          onNext(null);
+          return;
+        }
+        onNext(snapshot.data());
+      },
+      onError,
+    );
+}
+
 export default function YemekhaneScreen() {
   const router = useRouter();
   const { colors, scaleFont } = useTheme();
-  const [info, setInfo] = useState(null);
-  const [open, setOpen] = useState(false);
-  const [ready, setReady] = useState(false);
-  const [error, setError] = useState('');
+  const monthKey = getCurrentMonthKey();
 
-  useEffect(() => {
-    const unsubscribe = onSnapshot(
-      collection(db, 'dining'),
-      (snapshot) => {
-        const document = snapshot.docs.find((item) => item.id === 'info');
-        setInfo(document ? document.data() : null);
-        setError('');
-        setReady(true);
-      },
-      () => {
-        setError('Yemekhane kaydı okunamadı. Bağlantı veya Firestore kuralı engelliyor olabilir.');
-        setReady(true);
-      },
-    );
-    return unsubscribe;
-  }, []);
+  const {
+    data: info,
+    isOffline: infoOffline,
+    refresh: refreshInfo,
+  } = useFirestoreWithCache('dining_info', listenDiningInfo);
 
-  const dailyMeal = readText(info?.dailyMeal);
+  const {
+    data: remoteMenu,
+    isOffline: menuOffline,
+    refresh: refreshMenu,
+  } = useFirestoreWithCache(
+    `dining_menu_${monthKey}`,
+    createMonthlyMenuListener(monthKey),
+  );
+
+  const [pricesOpen, setPricesOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const activeMenu = remoteMenu?.days ? remoteMenu : DECEMBER_2026_MENU;
+  const isOffline = infoOffline || menuOffline;
+
+  async function handleRefresh() {
+    setRefreshing(true);
+    await Promise.all([refreshInfo(), refreshMenu()]);
+    setRefreshing(false);
+  }
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.screen, { backgroundColor: colors.background }]}>
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      style={[styles.screen, { backgroundColor: colors.background }]}
+    >
       <View style={styles.topBar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Geri" onPress={() => router.back()} style={styles.back}>
-          <Ionicons name="chevron-back" size={22} color={colors.primary} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Geri"
+          onPress={() => router.back()}
+          style={styles.back}
+        >
+          <Ionicons name="chevron-back" size={22} color={colors.textPrimary} />
         </Pressable>
-        <Text accessibilityRole="header" style={[styles.heading, { color: colors.textPrimary, fontSize: scaleFont(22) }]}>
+        <Text
+          accessibilityRole="header"
+          style={[styles.heading, { color: colors.textPrimary, fontSize: scaleFont(22) }]}
+        >
           Yemekhane
         </Text>
       </View>
-      <ScrollView contentContainerStyle={styles.content}>
-        <CampusSlider slides={CAMPUS_SLIDES} />
-        <View style={[styles.meal, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.mealTitle, { color: colors.textPrimary, fontSize: scaleFont(18) }]}>Günün Yemeği</Text>
-          {!ready ? (
-            <ActivityIndicator color={colors.primary} />
-          ) : (
-            <Text style={[styles.mealBody, { color: colors.textPrimary, fontSize: scaleFont(16) }]}>
-              {dailyMeal || 'Bugünün yemeği henüz yazılmadı.'}
-            </Text>
-          )}
-        </View>
-        {error ? <Text style={[styles.error, { fontSize: scaleFont(15) }]}>{error}</Text> : null}
+
+      <OfflineBanner visible={isOffline} />
+
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor={colors.accent}
+            colors={[colors.accent]}
+          />
+        }
+      >
+        <MonthlyMenuWidget menu={activeMenu} />
+
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ expanded: open }}
-          accessibilityLabel="Yemek Listesi Menüsü"
-          onPress={() => setOpen((current) => !current)}
-          style={[styles.menuButton, { backgroundColor: colors.primary }]}
+          accessibilityState={{ expanded: pricesOpen }}
+          accessibilityLabel="Yemek Ücret Tarifesi"
+          onPress={() => setPricesOpen((current) => !current)}
+          style={[
+            styles.menuButton,
+            { backgroundColor: '#12234A', borderColor: 'rgba(192, 160, 88, 0.55)' },
+          ]}
         >
-          <Text style={[styles.menuLabel, { color: colors.onPrimary, fontSize: scaleFont(16) }]}>Yemek Listesi Menüsü</Text>
-          <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={20} color={colors.onPrimary} />
+          <View style={styles.menuButtonLeft}>
+            <Ionicons name="wallet-outline" size={18} color="#DFC070" />
+            <Text style={[styles.menuLabel, { color: '#FFFFFF', fontSize: scaleFont(15) }]}>
+              Yemek Ücret Tarifesi
+            </Text>
+          </View>
+          <Ionicons
+            name={pricesOpen ? 'chevron-up' : 'chevron-down'}
+            size={20}
+            color="#DFC070"
+          />
         </Pressable>
-        {open ? (
+
+        {pricesOpen ? (
           <View style={[styles.prices, { backgroundColor: colors.card, borderColor: colors.border }]}>
             {PRICES.map((price, index) => {
               const value = readText(info?.[price.key]);
@@ -111,90 +191,38 @@ export default function YemekhaneScreen() {
                     index === PRICES.length - 1 ? { borderBottomWidth: 0 } : null,
                   ]}
                 >
-                  <Text style={[styles.priceLabel, { color: colors.textPrimary, fontSize: scaleFont(15) }]}>
+                  <Text style={[styles.priceLabel, { color: colors.textPrimary, fontSize: scaleFont(14) }]}>
                     {price.label}
                   </Text>
-                  <Text style={[styles.priceValue, { color: colors.textSecondary, fontSize: scaleFont(15) }]}>
-                    {value || 'Henüz yazılmadı'}
+                  <Text style={[styles.priceValue, { color: colors.textSecondary, fontSize: scaleFont(14) }]}>
+                    {value ? `${value} ₺` : 'Henüz yazılmadı'}
                   </Text>
                 </View>
               );
             })}
           </View>
         ) : null}
+
+        <Text style={[styles.footnote, { color: colors.textSecondary, fontSize: scaleFont(11) }]}>
+          * Menü enerji (kkal) değerleri Ankara Üniversitesi SKS Diyetisyenleri tarafından yayınlanan yaklaşık değerlerdir.
+        </Text>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
-  topBar: {
-    minHeight: 52,
-    paddingHorizontal: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  back: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heading: {
-    fontWeight: '700',
-  },
-  content: {
-    paddingHorizontal: 16,
-    paddingBottom: 24,
-    gap: 12,
-  },
-  meal: {
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 14,
-    gap: 8,
-  },
-  mealTitle: {
-    fontWeight: '700',
-  },
-  mealBody: {
-    lineHeight: 24,
-  },
-  error: {
-    color: '#B91C1C',
-    lineHeight: 22,
-  },
-  menuButton: {
-    minHeight: 48,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  menuLabel: {
-    fontWeight: '700',
-  },
-  prices: {
-    borderWidth: 1,
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  priceRow: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: 4,
-  },
-  priceLabel: {
-    fontWeight: '700',
-  },
-  priceValue: {
-    lineHeight: 22,
-  },
+  screen: { flex: 1 },
+  topBar: { minHeight: 52, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  heading: { fontWeight: '700' },
+  content: { paddingHorizontal: 16, paddingBottom: 28, paddingTop: 4, gap: 14 },
+  menuButton: { minHeight: 48, borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  menuButtonLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  menuLabel: { fontWeight: '700' },
+  prices: { borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
+  priceRow: { paddingHorizontal: 14, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  priceLabel: { fontWeight: '700' },
+  priceValue: { fontWeight: '600' },
+  footnote: { textAlign: 'center', lineHeight: 16, paddingHorizontal: 8 },
 });

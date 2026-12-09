@@ -1,23 +1,15 @@
 /*
-MİMARİ AÇIKLAMA
-App, panelin sayfa haritasıdır. /login AdminLayout'un dışındadır.
-Giriş ekranında sol menü yoktur. Diğer adresler ProtectedRoute
-içindeki AdminLayout'tadır. Layout üst çubuğu ve Outlet'i bir kez
-çizer. Her menü kendi dosyasına gider.
+================================================================================
+DOSYA: admin/src/App.jsx
+NE YAPAR?
+  Yönetim panelinin React Router sayfa haritasıdır. /login haricindeki tüm
+  yönetim sayfalarını ProtectedRoute ve AdminLayout içine alır.
 
-GÜVENLİK NOTU
-AdminLayout, ProtectedRoute ile sarılıdır. currentUser yoksa bu
-adresler açılmaz. /login bu kalkanın dışındadır. Oturum AuthProvider
-içinden okunur. Duyuru, bölüm, ulaşım, yemekhane, yurt, akademik
-takvim ve okul yönetimi sayfaları Firestore'a yazar. Yurtlar
-/yurtlar, takvim /akademik-takvim, yönetim /yonetim adresindedir.
-Şifre değişimi Authentication üzerindedir. Yazmanın kilidi istemci
-değil, Firestore kuralı ve oturumdur.
-
-STATE YÖNETİMİ
-App seçili menüyü state ile tutmaz. Seçili satır, adresin kendisidir.
-Menünün telefon görünümünde açık olup olmadığı AdminLayout'tadır.
-Sayfalar arası veri taşınmaz.
+VERİ AKIŞI:
+  - Gezilecek Yerler sayfası `/gezilecek-yerler` rotasıyla panele bağlıdır.
+  - Oturum kontrolü AuthProvider üzerinden yapılır; yazma güvenliği Firestore
+    kurallarıyla (`firestore.rules`) garanti edilir.
+================================================================================
 */
 import { Route, Routes } from 'react-router-dom'
 import AdminLayout from './components/AdminLayout.jsx'
@@ -27,6 +19,7 @@ import Ayarlar from './pages/Ayarlar.jsx'
 import Bolumler from './pages/Bolumler.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Duyurular from './pages/Duyurular.jsx'
+import GezilecekYerler from './pages/GezilecekYerler.jsx'
 import Login from './pages/Login.jsx'
 import Ulasim from './pages/Ulasim.jsx'
 import Yemekhane from './pages/Yemekhane.jsx'
@@ -49,6 +42,7 @@ export default function App() {
         <Route path="yemekhane" element={<Yemekhane />} />
         <Route path="yurtlar" element={<Yurtlar />} />
         <Route path="ulasim" element={<Ulasim />} />
+        <Route path="gezilecek-yerler" element={<GezilecekYerler />} />
         <Route path="bolumler" element={<Bolumler />} />
         <Route path="akademik-takvim" element={<AkademikTakvim />} />
         <Route path="yonetim" element={<Yonetim />} />

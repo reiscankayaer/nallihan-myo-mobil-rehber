@@ -1,79 +1,59 @@
 /*
-MİMARİ AÇIKLAMA
-Bu dosya uygulamanın giriş düzenidir. expo-router/entry bu dosyayı ilk
-ekran olarak açar. Eski App.js ve index.js görevini burası devralır:
-sağlayıcılar, durum çubuğu ve kök gezgin burada kurulur. Kök gezgin bir
-yığındır. Sekme grubu (tabs) yerinde kalır. Duyurular, ulaşım,
-yemekhane, bölümler, akademik takvim ve okul yönetimi ayrıntısı
-sekmenin üstüne itilen Stack.Screen kayıtlarıdır. Geri tuşu
-ayrıntıdan sekmeye döner. Açılışta önce animasyonlu kapak oynar.
-Kapak bitince nmyo_onboarding_seen true değilse tanıtım gelir.
-Görüldüyse sekmeler açılır.
+================================================================================
+DOSYA: mobile/app/_layout.js
+NE YAPAR?
+  Uygulamanın kök (en dış) düzen ve açılış kapısıdır. Tüm ekranlar buradan
+  geçerek açılır. Açılış sırasını yönetir:
+    1) ErrorBoundary (beklenmeyen hatalarda uygulamanın çökmesini engeller)
+    2) AnimatedSplash (gradyanlı kurumsal açılış ekranı)
+    3) İlk kurulumsa OnboardingScreen (tanıtım slaytları)
+    4) ThemedShell (ana navigasyon yığını + global çevrimdışı uyarı modalı)
 
-NEDEN KULLANILDI?
-Expo Router dosya tabanlı gezgini önerir. Dizin adı rotadır, _layout
-o dizindeki sayfaların nasıl dizileceğini söyler. Stack, React Navigation
-yığınının Expo Router karşılığıdır ve ayrı bir gezgin paketi gerektirmez.
-Kaynak: https://docs.expo.dev/router/installation/
-Kaynak: https://docs.expo.dev/router/basics/navigation-layouts/
+VERİ AKIŞI:
+  - ThemeProvider tüm uygulamaya açık/koyu renk paleti ve yazı boyutunu dağıtır.
+  - AsyncStorage üzerinden 'nmyo_onboarding_seen' anahtarı okunarak kullanıcının
+    tanıtım ekranını daha önce görüp görmediği belirlenir.
+  - OfflineNoticeModal, ThemedShell içinde durduğu için hangi ekranda olunursa
+    olunsun internet koptuğunda otomatik devreye girer.
+
+ÖNEMLİ BİLEŞENLER:
+  - RootLayout: En dış sarmalayıcı (ErrorBoundary + ThemeProvider).
+  - StartupGate: Splash -> Onboarding -> Ana Uygulama geçiş kontrolü.
+  - ThemedShell: Expo Router Stack navigasyonu + OfflineNoticeModal.
+================================================================================
 */
 
 import { useEffect, useState } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
 
-import AnimatedSplash from '../src/components/AnimatedSplash';
-import OnboardingScreen from '../src/components/OnboardingScreen';
-import { ThemeProvider, useTheme } from '../src/context/ThemeContext';
+import AnimatedSplash from '../src/features/onboarding/AnimatedSplash';
+import OnboardingScreen from '../src/features/onboarding/OnboardingScreen';
+import ErrorBoundary from '../src/shared/components/ErrorBoundary';
+import OfflineNoticeModal from '../src/shared/components/OfflineNoticeModal';
+import { ThemeProvider, useTheme } from '../src/shared/context/ThemeContext';
 
 const ONBOARDING_KEY = 'nmyo_onboarding_seen';
 
-/*
-MİMARİ AÇIKLAMA
-RootLayout yalnızca ThemeProvider'ı kurar. Asıl ağaç ThemedShell içindedir
-çünkü durum çubuğu ve yığın, paleti okuyabilmek için sağlayıcının altında
-olmak zorundadır. Kayıt diske inene kadar kabuk çizilmez. Böylece koyu
-mod, ilk karede açık paletin üstüne binmez.
-
-NEDEN KULLANILDI?
-expo-status-bar, durum çubuğu yazısının rengini bildirim olarak değiştirir.
-style="auto" işletim sisteminin görünümünü izler. Bu uygulamada görünüm,
-ayarlardan seçilip cihaza yazılan tercihtir. İkisi ayrışmasın diye koyu
-modda açık yazı (light), açık modda koyu yazı (dark) verilir. animated,
-belgelenmiş geçiş bayrağıdır.
-Kaynak: https://docs.expo.dev/versions/v58.0.0/sdk/status-bar/
-*/
-
 export default function RootLayout() {
   return (
-    <ThemeProvider>
-      <StartupGate />
-    </ThemeProvider>
+    <ErrorBoundary>
+      <ThemeProvider>
+        <StartupGate />
+      </ThemeProvider>
+    </ErrorBoundary>
   );
 }
-
-/*
-MİMARİ AÇIKLAMA
-StartupGate, kapağı, tanıtımı ve sekmeleri sıraya koyar. Tanıtım
-anahtarı kapakla aynı anda okunur. Kapak yaklaşık iki saniye sürer.
-Okuma bu süreden önce biter. Kapak solunca anahtar true ise kabuk,
-değilse tanıtım çizilir. Başla ve Geç anahtarı true yapar. Tema
-kaydı da bu sırada hazır olur. Kabuk, tema hazır olmadan açılmaz.
-
-NEDEN KULLANILDI?
-AsyncStorage.getItem sözü, animasyonun süresine bağlanmaz. İkisi
-paralel gider. Kapak bitmeden sekme görünmez. Böylece ilk karede
-açık palet ile lacivert kapak yarışmaz.
-*/
 
 function StartupGate() {
   const { ready } = useTheme();
   const [seen, setSeen] = useState(null);
   const [splashDone, setSplashDone] = useState(false);
 
+  // Kullanıcının tanıtım ekranını daha önce tamamlayıp tamamlamadığını oku
   useEffect(() => {
     let cancelled = false;
     AsyncStorage.getItem(ONBOARDING_KEY)
@@ -93,39 +73,24 @@ function StartupGate() {
 
   return (
     <View style={styles.gate}>
-      {showApp ? <ThemedShell /> : null}
-      {showOnboarding ? <OnboardingScreen onDone={() => setSeen(true)} /> : null}
       {!splashDone ? (
         <>
           <StatusBar style="light" animated />
           <AnimatedSplash onFinish={() => setSplashDone(true)} />
         </>
-      ) : null}
-      {splashDone && !showApp && !showOnboarding ? <View style={styles.hold} /> : null}
+      ) : showApp ? (
+        <ThemedShell />
+      ) : showOnboarding ? (
+        <OnboardingScreen onDone={() => setSeen(true)} />
+      ) : (
+        <View style={styles.hold} />
+      )}
     </View>
   );
 }
 
-/*
-MİMARİ AÇIKLAMA
-ThemedShell, kayıt okunduktan sonra yığını çizer. SafeAreaProvider bu
-kabuğun içinde, yalnızca iOS ve Android'de durur. Web'de Expo Router'ın
-kendi sağlayıcısı yeterlidir. İkinci sağlayıcı, SDK 58'de akan sayfanın
-hidrasyonunu keser. initialWindowMetrics, çentik ölçüsünü ilk karede
-hazır verir. Ölçü gelene kadar sıfır pay ile başlayıp içeriğin zıplaması
-bu yüzden olmaz.
-
-NEDEN KULLANILDI?
-react-native-safe-area-context, Expo'nun güvenli alan kütüphanesidir.
-Belge, Expo Router kullanırken sağlayıcının normalde ayrıca eklenmediğini
-söyler. Yerel cihazlarda ilk kare ölçüsünü sabitlemek için belgedeki
-initialMetrics örneği burada uygulanır. Web bu örneğin dışındadır.
-Kaynak: https://docs.expo.dev/versions/v58.0.0/sdk/safe-area-context/
-Kaynak: https://docs.expo.dev/develop/user-interface/safe-areas/
-*/
-
 function ThemedShell() {
-  const { ready, mode, colors } = useTheme();
+  const { ready, isDark, colors } = useTheme();
 
   if (!ready) {
     return <View style={{ flex: 1, backgroundColor: colors.background }} />;
@@ -133,10 +98,13 @@ function ThemedShell() {
 
   const navigation = (
     <>
-      <StatusBar style={mode === 'dark' ? 'light' : 'dark'} animated />
+      <StatusBar style={isDark ? 'light' : 'dark'} animated />
+
+      {/* Tüm ekranları yöneten Expo Router yığın (Stack) navigasyonu */}
       <Stack
         screenOptions={{
           headerShown: false,
+          animation: Platform.OS === 'web' ? 'fade' : 'slide_from_right',
           contentStyle: { backgroundColor: colors.background },
         }}
       >
@@ -147,10 +115,15 @@ function ThemedShell() {
         <Stack.Screen name="bolumler" options={{ headerShown: false }} />
         <Stack.Screen name="takvim" options={{ headerShown: false }} />
         <Stack.Screen name="yonetim" options={{ headerShown: false }} />
+        <Stack.Screen name="oyunlar" options={{ headerShown: false }} />
       </Stack>
+
+      {/* Global Çevrimdışı Uyarı Modalı: tüm ekranların üstünde çalışır */}
+      <OfflineNoticeModal />
     </>
   );
 
+  // Web ortamında SafeAreaProvider gerekmediği için doğrudan döndürülür
   if (Platform.OS === 'web') {
     return navigation;
   }
@@ -162,14 +135,17 @@ function ThemedShell() {
   );
 }
 
-const styles = {
+const styles = StyleSheet.create({
   gate: {
     flex: 1,
-    minHeight: 0,
-    backgroundColor: '#12234A',
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#0B1633',
   },
   hold: {
     flex: 1,
-    backgroundColor: '#12234A',
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#0B1633',
   },
-};
+});

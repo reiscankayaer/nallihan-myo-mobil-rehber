@@ -1,144 +1,153 @@
 /*
-MİMARİ AÇIKLAMA
-Şehrimiz sekmesi, ilçe rehberinin tek dikey sayfasıdır. En üstte beş
-saniyelik şehir şeridi durur. Altında sanal tur düğmesi, sonra üç
-kategori çipi, en altta seçilen kategorinin kartları gelir. İkinci bir
-dikey liste açılmaz. Şerit yatay kayar. Sayfa dikey kayar. Dosya adı
-city.js, sekmedeki name="city" ile birebir eşleşir.
+================================================================================
+DOSYA: mobile/app/(tabs)/city.js
+NE YAPAR?
+  Şehrimiz ana sekmesidir. En üstte Nallıhan fotoğraf şeridi (CityHeroSlider),
+  hemen altında tek satırda 3 eşit bölmeli kategori çubuğu (Ulaşım & Otogar,
+  Sosyal Yaşam & Spor, Gezilecek Yerler), ortada seçili kategoriye ait mekan
+  kartları ve en altta 360° Sanal Tur bilgilendirme kartı yer alır.
 
-ADMİN PANELİ ENTEGRASYONU
-Ekran veri uydurmaz. filterCityPlaces, seçilen kategori kodunu kataloga
-sorar. Panel sehir koleksiyonunu doldurunca aynı kodlar aynı çiplere
-düşer. Sanal tur düğmesi bir yayın değildir. Modül yazılana kadar
-yalnızca hazırlık mesajı verir.
+VERİ AKIŞI:
+  - CITY_CATEGORIES, CITY_SLIDES ve filterCityPlaces() (cityData.js) üzerinden
+    tamamen çevrimdışı çalışabilir.
+  - Ulaşım bölmesi seçiliyken üstte çıkan TransportDoor kartı, canlı EGO 677
+    ve ÖTA 577-3 saat/ücret ekranına (/ulasim) geçiş yapar.
 
-SAHA GERÇEKLİĞİ
-Çipler ulaşım, sosyal yaşam ve geziyi ayırır. Saat ve ücret kartın
-içinde, kurum sayfasına bırakılmış not olarak durur. EGO ve ÖTA fiyatı
-bu listenin içinde değildir. Ulaşım ekranı o kaydı okur. Konum izni
-istenmez.
+ÖNEMLİ BİLEŞENLER:
+  - CategorySegments: Fotoğrafın hemen altında 3 eşit genişlikli (flex: 1) ve
+    eşit yükseklikli ikonlu bölme çubuğu; dar ekranda alt satıra sarkmaz.
+  - TransportDoor: /ulasim detay ekranına yönlendiren canlı otobüs kapısı.
+  - iconForCategory(category): Ulaşım için otobüs, Sosyal Yaşam için insan grubu,
+    Gezilecek Yerler için dağ (image-filter-hdr) ikonunu döner.
+================================================================================
 */
 
 import { useMemo, useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 
-import ScreenFrame from '../../src/components/ScreenFrame';
-import CityHeroSlider from '../../src/components/CityHeroSlider';
-import CityPlaceCard from '../../src/components/CityPlaceCard';
-import { CITY_CATEGORIES, CITY_SLIDES, filterCityPlaces } from '../../src/data/cityData';
-import { useTheme } from '../../src/context/ThemeContext';
+import ScreenFrame from '../../src/shared/components/ScreenFrame';
+import ScalePressable from '../../src/shared/components/ScalePressable';
+import CityHeroSlider from '../../src/features/city/CityHeroSlider';
+import CityPlaceCard from '../../src/features/city/CityPlaceCard';
+import {
+  CITY_CATEGORIES,
+  CITY_SLIDES,
+  filterCityPlaces,
+} from '../../src/features/city/cityData';
+import { useTheme } from '../../src/shared/context/ThemeContext';
 
-/*
-MİMARİ AÇIKLAMA
-Ulaşım kapısı, EGO ve ÖTA kartlarının durduğu yığın ekranını açar.
-Şehir listesi durak ve kaynak metnini tutmaya devam eder. Fiyat ve
-kalkış bu kapının arkasındadır.
+// Kategori kimliğine göre MaterialCommunityIcons adını belirler
+function iconForCategory(category) {
+  const key = `${category.id || ''} ${category.label || ''}`.toLocaleLowerCase('tr');
+  if (key.includes('transport') || key.includes('ulaş') || key.includes('otogar')) {
+    return 'bus';
+  }
+  if (key.includes('social') || key.includes('sosyal') || key.includes('spor')) {
+    return 'account-group';
+  }
+  return 'image-filter-hdr';
+}
 
-ADMİN PANELİ ENTEGRASYONU
-Kapı transportation koleksiyonunu dinlemez. Dinleyici yalnızca ulaşım
-ekranı açıkken yaşar. Panel studentPrice, civilPrice, ankaraDeparture
-ve nallihanDeparture yazar. Bu düğme o alanların adını değiştirmez.
-
-SAHA GERÇEKLİĞİ
-Kapı yalnız ulaşım çipi seçiliyken görünür. Sosyal yaşam ve gezi
-listesine otobüs kartı karışmaz.
-*/
 function TransportDoor() {
   const router = useRouter();
   const { colors, scaleFont } = useTheme();
 
   return (
-    <Pressable
+    <ScalePressable
       accessibilityRole="button"
       accessibilityLabel="EGO ve ÖTA fiyatlarını aç"
       onPress={() => router.push('/ulasim')}
-      style={[styles.door, { backgroundColor: colors.card, borderColor: colors.border }]}
+      style={[styles.door, { backgroundColor: colors.card, borderColor: colors.accent }]}
     >
-      <Ionicons name="bus" size={22} color={colors.accent} />
+      <View style={styles.doorIconWrap}>
+        <Ionicons name="bus" size={20} color="#DFC070" />
+      </View>
       <View style={styles.doorText}>
-        <Text style={[styles.doorTitle, { color: colors.textPrimary, fontSize: scaleFont(16) }]}>
+        <Text style={[styles.doorTitle, { color: colors.textPrimary, fontSize: scaleFont(15) }]}>
           EGO 677 ve ÖTA 577-3
         </Text>
-        <Text style={[styles.doorLead, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>
-          Öğrenci fiyatı, sivil fiyatı ve kalkışlar
+        <Text style={[styles.doorLead, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
+          Canlı sıradaki sefer, ücret ve kalkış saatleri
         </Text>
       </View>
-      <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
-    </Pressable>
+      <Ionicons name="chevron-forward" size={18} color={colors.accent} />
+    </ScalePressable>
   );
 }
 
-/*
-MİMARİ AÇIKLAMA
-Sanal tur düğmesi büyük ve tek başına durur. Jüri bu düğmeyi görür.
-Basılınca tur açılmaz. Sistem uyarısı, modülün henüz yazılmadığını söyler.
-Böylece boş bir WebView veya kırık panorama bağlanmaz.
-
-ADMİN PANELİ ENTEGRASYONU
-Tur adresi panelde yoktur. Modül gelince bu fonksiyonun içindeki uyarı,
-gerçek tur adresine bırakılır. Düğmenin yeri ve metni kalır.
-
-SAHA GERÇEKLİĞİ
-Uyarı metni "Sanal tur modülü hazırlanıyor" cümlesidir. İlçenin
-çekilmiş bir 360 turu varmış gibi davranılmaz. Konum ve kamera açılmaz.
-Web'de React Native Alert boş bir fonksiyondur. Bu yüzden aynı cümle
-düğmenin altında da yazılır. Telefonda sistem uyarısı açılır.
-*/
 function showTourMessage(onWeb) {
   if (Platform.OS === 'web') {
     onWeb();
     return;
   }
-  Alert.alert('Sanal tur', 'Sanal tur modülü hazırlanıyor.');
+  Alert.alert('360° Sanal Tur', 'Kampüs ve çarşı sanal tur modülü hazırlanıyor.');
 }
 
 /*
-MİMARİ AÇIKLAMA
-Üç çip tek seçimdir. Biri doluyken ötekiler boşalır. Seçili çip altın
-zemin ve lacivert yazı kullanır. Koyu kartın üstünde lacivert üstüne
-lacivert yazı kalmaz. Boş çip, kart zemini ve çerçeve ile durur.
-
-ADMİN PANELİ ENTEGRASYONU
-Çip kimliği CITY_CATEGORIES kaydındaki id değeridir. Panel yeni kategori
-eklerse bu diziye bir satır eklenir. Ekran etiket metnini kendisi yazmaz.
-
-SAHA GERÇEKLİĞİ
-Basış, dokunmatik hedeftir. Yükseklik 44 noktanın altına inmez.
-Süzgeç sensör okumaz. Yalnızca bellekteki diziyi keser.
+  Fotoğraf şeridinin hemen altında duran 3 eşit bölmeli (Segmented) çubuk.
+  Her bölme flex: 1 ile eşit genişlik, dinamik segmentHeight ile eşit yükseklik
+  alır; böylece metin 1 veya 2 satır olsa da bölmeler hizalı kalır.
 */
-function CategoryChips({ selected, onSelect }) {
+function CategorySegments({ selected, onSelect }) {
   const { colors, scaleFont } = useTheme();
+  const segmentHeight = Math.max(64, Math.round(scaleFont(68)));
 
   return (
-    <View style={styles.chips}>
-      {CITY_CATEGORIES.map((category) => {
+    <View
+      style={[
+        styles.segmentBar,
+        { backgroundColor: colors.card, borderColor: colors.border },
+      ]}
+    >
+      {CITY_CATEGORIES.map((category, index) => {
         const active = category.id === selected;
+        const showDivider =
+          index > 0 && !active && CITY_CATEGORIES[index - 1]?.id !== selected;
+
         return (
-          <Pressable
-            key={category.id}
-            accessibilityRole="button"
-            accessibilityState={{ selected: active }}
-            onPress={() => onSelect(category.id)}
-            style={[
-              styles.chip,
-              {
-                backgroundColor: active ? colors.accent : colors.card,
-                borderColor: active ? colors.accent : colors.border,
-              },
-            ]}
-          >
-            <Text
-              style={{
-                color: active ? colors.primary : colors.textPrimary,
-                fontSize: scaleFont(13),
-                fontWeight: '700',
-              }}
+          <View key={category.id} style={styles.segmentSlot}>
+            {showDivider ? (
+              <View style={[styles.divider, { backgroundColor: colors.border }]} />
+            ) : null}
+
+            <ScalePressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              haptic="selection"
+              scaleTo={0.96}
+              onPress={() => onSelect(category.id)}
+              style={[
+                styles.segmentBtn,
+                {
+                  height: segmentHeight,
+                  backgroundColor: active ? colors.accent : 'transparent',
+                },
+              ]}
             >
-              {category.label}
-            </Text>
-          </Pressable>
+              <MaterialCommunityIcons
+                name={iconForCategory(category)}
+                size={22}
+                color={active ? '#0B1633' : colors.accent}
+              />
+              <Text
+                numberOfLines={2}
+                style={[
+                  styles.segmentLabel,
+                  {
+                    color: active ? '#0B1633' : colors.textPrimary,
+                    fontSize: scaleFont(11),
+                    lineHeight: scaleFont(14),
+                  },
+                ]}
+              >
+                {category.label}
+              </Text>
+            </ScalePressable>
+          </View>
         );
       })}
     </View>
@@ -153,30 +162,15 @@ export default function SehirScreen() {
 
   return (
     <ScreenFrame>
+      {/* 1) Nallıhan Fotoğraf Şeridi */}
       <CityHeroSlider slides={CITY_SLIDES} />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Kampüs ve çarşı 360 derece sanal tur, yakında"
-        onPress={() => showTourMessage(() => setTourNote(true))}
-        style={[styles.tour, { backgroundColor: colors.primary, borderColor: colors.accent }]}
-      >
-        <Ionicons name="scan-outline" size={28} color={colors.accent} />
-        <View style={styles.tourText}>
-          <Text style={[styles.tourTitle, { color: colors.onPrimary, fontSize: scaleFont(16) }]}>
-            Kampüs & Çarşı 360° Sanal Tur (Yakında)
-          </Text>
-          <Text style={[styles.tourLead, { color: colors.onPrimary, fontSize: scaleFont(13) }]}>
-            Modül hazır olunca bu düğme turu açacak.
-          </Text>
-        </View>
-      </Pressable>
-      {tourNote ? (
-        <Text style={[styles.tourNote, { color: colors.textPrimary, fontSize: scaleFont(14) }]}>
-          Sanal tur modülü hazırlanıyor.
-        </Text>
-      ) : null}
-      <CategoryChips selected={category} onSelect={setCategory} />
+
+      {/* 2) Fotoğrafın Hemen Altında 3 Eşit Bölmeli Kategori Çubuğu */}
+      <CategorySegments selected={category} onSelect={setCategory} />
+
+      {/* 3) Seçili Kategori İçeriği */}
       {category === 'transport' ? <TransportDoor /> : null}
+
       {places.length === 0 ? (
         <Text style={[styles.empty, { color: colors.textSecondary, fontSize: scaleFont(15) }]}>
           Bu kategoride kayıt yok.
@@ -184,67 +178,169 @@ export default function SehirScreen() {
       ) : (
         places.map((place) => <CityPlaceCard key={place.id} place={place} />)
       )}
+
+      {/* 4) Alt Bölümde 360° Sanal Tur (Yakında) Kartı */}
+      <ScalePressable
+        accessibilityRole="button"
+        accessibilityLabel="Kampüs ve çarşı 360 derece sanal tur, yakında"
+        onPress={() => showTourMessage(() => setTourNote((v) => !v))}
+        scaleTo={0.98}
+        style={styles.tourWrap}
+      >
+        <LinearGradient
+          colors={['#0E1C3D', '#162C5B', '#1E3A73']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.tour}
+        >
+          <View style={styles.tourIconBox}>
+            <Ionicons name="scan-outline" size={24} color="#DFC070" />
+          </View>
+          <View style={styles.tourText}>
+            <Text style={styles.tourEyebrow}>YAKINDA</Text>
+            <Text style={[styles.tourTitle, { fontSize: scaleFont(15) }]}>
+              Kampüs & Çarşı 360° Sanal Tur
+            </Text>
+            <Text style={[styles.tourLead, { fontSize: scaleFont(12) }]}>
+              360° çekimler tamamlandığında buradan gezilebilecek.
+            </Text>
+          </View>
+        </LinearGradient>
+      </ScalePressable>
+
+      {tourNote ? (
+        <View
+          style={[
+            styles.tourNoteBox,
+            { backgroundColor: colors.card, borderColor: colors.accent },
+          ]}
+        >
+          <Ionicons name="information-circle-outline" size={16} color={colors.accent} />
+          <Text style={[styles.tourNote, { color: colors.textPrimary, fontSize: scaleFont(13) }]}>
+            Sanal tur modülü hazırlanıyor.
+          </Text>
+        </View>
+      ) : null}
     </ScreenFrame>
   );
 }
 
 const styles = StyleSheet.create({
-  tour: {
-    minHeight: 76,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+  segmentBar: {
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-  },
-  tourText: {
-    flex: 1,
-    gap: 4,
-  },
-  tourTitle: {
-    fontWeight: '700',
-  },
-  tourLead: {
-    lineHeight: 18,
-    opacity: 0.9,
-  },
-  tourNote: {
-    fontWeight: '700',
-  },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  chip: {
-    minHeight: 44,
     borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 14,
+    borderRadius: 14,
+    padding: 4,
+  },
+  segmentSlot: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  divider: {
+    width: 1,
+    height: '58%',
+    opacity: 0.7,
+  },
+  segmentBtn: {
+    flex: 1,
+    borderRadius: 10,
+    paddingHorizontal: 6,
+    paddingVertical: 6,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 4,
+  },
+  segmentLabel: {
+    fontWeight: '800',
+    textAlign: 'center',
   },
   door: {
-    minHeight: 64,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    width: '100%',
+    minHeight: 66,
+    borderWidth: 1.5,
+    borderRadius: 14,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+  },
+  doorIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 11,
+    backgroundColor: '#12234A',
+    borderWidth: 1,
+    borderColor: 'rgba(223, 192, 112, 0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   doorText: {
     flex: 1,
     gap: 2,
   },
   doorTitle: {
-    fontWeight: '700',
+    fontWeight: '800',
   },
   doorLead: {
-    lineHeight: 18,
+    lineHeight: 17,
+  },
+  tourWrap: {
+    width: '100%',
+  },
+  tour: {
+    minHeight: 76,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: 'rgba(223, 192, 112, 0.5)',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  tourIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: 'rgba(223, 192, 112, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(223, 192, 112, 0.4)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tourText: {
+    flex: 1,
+    gap: 2,
+  },
+  tourEyebrow: {
+    color: '#DFC070',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.3,
+  },
+  tourTitle: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
+  tourLead: {
+    color: 'rgba(248, 250, 252, 0.82)',
+    lineHeight: 17,
+  },
+  tourNoteBox: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  tourNote: {
+    fontWeight: '700',
   },
   empty: {
     lineHeight: 22,

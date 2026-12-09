@@ -1,23 +1,10 @@
 /*
-MİMARİ AÇIKLAMA
-Sidebar, panelin işlerine giden menüdür. Her satır bir NavLink'tir.
-Adres eşleşince satır lacivert zemin ve beyaz yazı alır. Diğer satırlar
-açık zemin üstünde durur. Üzerine gelince açık gri olur. Menü ayrı
-bir sayfa değildir. Layout'un sol kolonudur.
-
-GÜVENLİK NOTU
-Menü satırı yetki vermez. Görünen satır, o işi yapma hakkı değildir.
-Satır, Firestore kuralının yerine geçmez. Duyuru, bölüm, yemekhane,
-ulaşım, yurt, akademik takvim ve okul yönetimi satırlarının ardında
-yazma formu vardır. Takvim /akademik-takvim, yönetim /yonetim
-adresine gider. Kural izin vermezse kayıt düşmez.
-
-STATE YÖNETİMİ
-Seçili satır useState ile tutulmaz. NavLink, adres çubuğundan okur.
-Dashboard satırında end vardır. Böylece yalnızca kök adres onu seçer.
-Dar ekranda menünün kayması open değerinden gelir. Bu değer
-AdminLayout'ta durur. Satıra basılınca onNavigate çağrılır ve
-menü kapanır.
+================================================================================
+DOSYA: admin/src/components/Sidebar.jsx
+NE YAPAR?
+  Yönetim panelinin sol gezinme menüsüdür. Aktif rotayı NavLink üzerinden
+  otomatik vurgular. Gezilecek Yerler (/gezilecek-yerler) bağlantısı eklidir.
+================================================================================
 */
 import {
   Building,
@@ -25,6 +12,7 @@ import {
   CalendarDays,
   GraduationCap,
   LayoutDashboard,
+  MapPin,
   Megaphone,
   Settings,
   Users,
@@ -38,6 +26,7 @@ const ITEMS = [
   { to: '/yemekhane', label: 'Yemekhane', icon: Utensils },
   { to: '/yurtlar', label: 'Yurtlar ve Pansiyonlar', icon: Building },
   { to: '/ulasim', label: 'Ulaşım ve Fiyatlar', icon: Bus },
+  { to: '/gezilecek-yerler', label: 'Gezilecek Yerler', icon: MapPin },
   { to: '/bolumler', label: 'Bölümler', icon: GraduationCap },
   { to: '/akademik-takvim', label: 'Akademik Takvim', icon: CalendarDays },
   { to: '/yonetim', label: 'Okul Yönetimi', icon: Users },

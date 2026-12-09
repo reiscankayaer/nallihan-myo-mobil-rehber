@@ -1,57 +1,67 @@
 /*
-MİMARİ AÇIKLAMA
-Yurtlarımız sekmesi, barınma kayıtlarının listesidir. Üstte başlık ve
-uyarı kutusu durur. Altında dört süzgeç çipi, sonra yurt kartları gelir.
-Kartın içindeki şerit yatay kayar. Sayfanın kendisi dikey kayar. İki
-kaydırma ekseni ayrıdır. İkinci bir dikey liste açılmaz. Üç kart
-sanal listeye konmaz. Sanal liste, bu kadar kısa bir katalogda kartı
-kaydırırken yeniden kurar.
+================================================================================
+DOSYA: mobile/app/(tabs)/dorms.js
+NE YAPAR?
+  Yurtlarımız ana sekmesidir. Üstte başlık ve kız KYK yurdu durumuna dair
+  bilgilendirme kutusunu, hemen altında tek satırda eşit bölmeli yurt türü
+  seçici çubuğunu (FilterSegments) ve seçilen süzgece göre yurt/lojman
+  kartlarını (DormCard) listeler.
 
-SAHA GERÇEKLİĞİ
-Uyarı kutusunun ilk cümlesi kesindir: ilçede kız KYK yurdu yoktur.
-İkinci cümle, yüksekokulun kendi kız öğrenci lojmanını söyler. Özel
-pansiyon cümlesi ekrana basılmaz. Çünkü okul sayfası kız barınmasını
-32 kişilik lojman diye duyurur. Süzgeçteki "Kız Lojmanı" çipi bu kaydın
-türüdür. "Özel Kız" çipi, doğrulanmamış bir işletme varmış gibi
-gösterilmez.
+VERİ AKIŞI:
+  - DORM_FILTERS ve filterDorms() (dormsData.js) üzerinden seçilen türe göre
+    bellekte anlık filtreleme yapılır; çevrimdışı ortamda da eksiksiz çalışır.
+  - ScreenFrame bileşeni ortak güvenli alan (SafeAreaView) ve arka plandaki
+    yarım şeffaf Ankara Üniversitesi logosunu (LogoWatermark) sağlar.
 
-DONANIM ENTEGRASYONU
-Bu ekran haritayı ve çeviriciyi kendisi açmaz. O iş karttaki düğmelerdedir.
-Süzgeç bir sensör değildir. Seçilen tür, bellekteki diziyi keser.
-Dosya adı dorms.js, sekme adıyla birebir eşleşir.
+ÖNEMLİ BİLEŞENLER VE FONKSİYONLAR:
+  - iconForFilter(filter): Filtre kimliğine göre MaterialCommunityIcons ikonu
+    döner (Tümü: ızgara, Erkek/Özel: erkek yan profili, Kız: kız yan profili).
+  - FilterSegments: Alt satıra sarkmayan, eşit genişlikli (flex: 1) ve eşit
+    yükseklikli tek satır bölme çubuğu.
+  - Callout: Kız KYK yurdu durumu ve kız öğrenci lojmanı başvuru notu.
+================================================================================
 */
 
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 
-import ScreenFrame from '../../src/components/ScreenFrame';
-import DormCard from '../../src/components/DormCard';
-import { DORM_FILTERS, filterDorms } from '../../src/data/dormsData';
-import { useTheme } from '../../src/context/ThemeContext';
+import ScreenFrame from '../../src/shared/components/ScreenFrame';
+import ScalePressable from '../../src/shared/components/ScalePressable';
+import DormCard from '../../src/features/dorms/DormCard';
+import { DORM_FILTERS, filterDorms } from '../../src/features/dorms/dormsData';
+import { useTheme } from '../../src/shared/context/ThemeContext';
 
-/*
-MİMARİ AÇIKLAMA
-Uyarı kutusu listenin üstünde, süzgeçten önce durur. Öğrenci kartlara
-inmeden kız KYK olmadığını okur. Kutu bir modal değildir. Sayfayla
-birlikte kayar.
+// Filtre kimliğine veya etiketine göre MaterialCommunityIcons adını belirler
+function iconForFilter(filter) {
+  const key = `${filter.id || ''} ${filter.label || ''}`.toLocaleLowerCase('tr');
+  if (key.includes('all') || key.includes('tüm') || key.includes('hepsi')) {
+    return 'view-grid-outline';
+  }
+  if (key.includes('kız') || key.includes('lojman')) {
+    return 'face-woman-profile';
+  }
+  if (key.includes('erkek') || key.includes('kyk') || key.includes('özel')) {
+    return 'face-man-profile';
+  }
+  return 'face-man-profile';
+}
 
-SAHA GERÇEKLİĞİ
-Metin, bakanlık listesinde Nallıhan kız KYK kaydı olmamasına ve
-yüksekokulun lojman duyurusuna dayanır. Özel pansiyon önerisi yazılmaz.
-
-DONANIM ENTEGRASYONU
-Kutu konum istemez, arama başlatmaz. Yalnızca ikon ve iki cümle çizer.
-*/
 function Callout() {
   const { colors, scaleFont } = useTheme();
 
   return (
-    <View style={[styles.callout, { backgroundColor: colors.card, borderColor: colors.accent }]}>
+    <View
+      style={[
+        styles.callout,
+        { backgroundColor: colors.card, borderColor: colors.accent },
+      ]}
+    >
       <Ionicons name="alert-circle" size={22} color={colors.accent} />
-      <Text style={[styles.calloutText, { color: colors.textPrimary, fontSize: scaleFont(14) }]}>
+      <Text style={[styles.calloutText, { color: colors.textPrimary, fontSize: scaleFont(13) }]}>
         Önemli not: Nallıhan ilçesinde kız KYK yurdu bulunmamaktadır. Kız öğrenciler,
-        yüksekokulun 32 kişilik kız öğrenci lojmanına öğrenci işleri üzerinden başvurur.
+        yüksekokulun 80 kişilik kız öğrenci lojmanına öğrenci işleri üzerinden başvurur.
         Başvuru bu uygulamada toplanmaz.
       </Text>
     </View>
@@ -59,50 +69,69 @@ function Callout() {
 }
 
 /*
-MİMARİ AÇIKLAMA
-Çipler tek seçimdir. Biri doluyken öteki boşalır. Seçili çip altın zemin
-ve lacivert yazı kullanır. Koyu kartın üstünde lacivert üstüne lacivert
-yazı kalmaz. Boş çip, kart zemini ve çerçeve ile durur.
-
-SAHA GERÇEKLİĞİ
-Çip kimlikleri veri dosyasındaki type değerleridir. Etiket değişse de
-süzgeç aynı kodu keser.
-
-DONANIM ENTEGRASYONU
-Basış, dokunmatik hedeftir. Yükseklik 44 noktanın altına inmez.
-Konum veya rehber izni istenmez.
+  Tek satır eşit bölmeli (Segmented) filtre çubuğu.
+  - 4 veya daha fazla seçenek varsa yatay boşluk ve punto hafifçe sıkıştırılır
+    ki dar telefon ekranında (346px) ve Büyük yazı modunda taşma olmasın.
+  - Seçili bölmenin iki yanındaki dikey ayırıcı çizgiler gizlenir.
 */
-function FilterChips({ selected, onSelect }) {
+function FilterSegments({ selected, onSelect }) {
   const { colors, scaleFont } = useTheme();
+  const isDense = DORM_FILTERS.length >= 4;
+  const segmentHeight = Math.max(62, Math.round(scaleFont(isDense ? 66 : 64)));
 
   return (
-    <View style={styles.chips}>
-      {DORM_FILTERS.map((filter) => {
+    <View
+      style={[
+        styles.segmentBar,
+        { backgroundColor: colors.card, borderColor: colors.border },
+      ]}
+    >
+      {DORM_FILTERS.map((filter, index) => {
         const active = filter.id === selected;
+        const showDivider =
+          index > 0 && !active && DORM_FILTERS[index - 1]?.id !== selected;
+
         return (
-          <Pressable
-            key={filter.id}
-            accessibilityRole="button"
-            accessibilityState={{ selected: active }}
-            onPress={() => onSelect(filter.id)}
-            style={[
-              styles.chip,
-              {
-                backgroundColor: active ? colors.accent : colors.card,
-                borderColor: active ? colors.accent : colors.border,
-              },
-            ]}
-          >
-            <Text
-              style={{
-                color: active ? colors.primary : colors.textPrimary,
-                fontSize: scaleFont(13),
-                fontWeight: '700',
-              }}
+          <View key={filter.id} style={styles.segmentSlot}>
+            {showDivider ? (
+              <View style={[styles.divider, { backgroundColor: colors.border }]} />
+            ) : null}
+
+            <ScalePressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              haptic="selection"
+              scaleTo={0.96}
+              onPress={() => onSelect(filter.id)}
+              style={[
+                styles.segmentBtn,
+                {
+                  height: segmentHeight,
+                  paddingHorizontal: isDense ? 4 : 6,
+                  backgroundColor: active ? colors.accent : 'transparent',
+                },
+              ]}
             >
-              {filter.label}
-            </Text>
-          </Pressable>
+              <MaterialCommunityIcons
+                name={iconForFilter(filter)}
+                size={isDense ? 20 : 22}
+                color={active ? '#0B1633' : colors.accent}
+              />
+              <Text
+                numberOfLines={2}
+                style={[
+                  styles.segmentLabel,
+                  {
+                    color: active ? '#0B1633' : colors.textPrimary,
+                    fontSize: scaleFont(isDense ? 10.5 : 11.5),
+                    lineHeight: scaleFont(isDense ? 13 : 14),
+                  },
+                ]}
+              >
+                {filter.label}
+              </Text>
+            </ScalePressable>
+          </View>
         );
       })}
     </View>
@@ -116,14 +145,25 @@ export default function YurtlarScreen() {
 
   return (
     <ScreenFrame>
-      <Text
-        accessibilityRole="header"
-        style={[styles.title, { color: colors.textPrimary, fontSize: scaleFont(28) }]}
-      >
-        Yurtlarımız
-      </Text>
+      <View style={styles.headerRow}>
+        <Text
+          accessibilityRole="header"
+          style={[styles.title, { color: colors.textPrimary, fontSize: scaleFont(26) }]}
+        >
+          Yurtlarımız
+        </Text>
+        <View style={[styles.countPill, { backgroundColor: colors.accentSoft }]}>
+          <Text style={[styles.countText, { color: colors.accent, fontSize: scaleFont(12) }]}>
+            {dorms.length} Kayıt
+          </Text>
+        </View>
+      </View>
+
       <Callout />
-      <FilterChips selected={filter} onSelect={setFilter} />
+
+      {/* Tek satırda eşit bölmeli yurt türü seçici */}
+      <FilterSegments selected={filter} onSelect={setFilter} />
+
       {dorms.length === 0 ? (
         <Text style={[styles.empty, { color: colors.textSecondary, fontSize: scaleFont(15) }]}>
           Bu süzgeçte kayıt yok.
@@ -136,13 +176,27 @@ export default function YurtlarScreen() {
 }
 
 const styles = StyleSheet.create({
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   title: {
+    fontWeight: '800',
+  },
+  countPill: {
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  countText: {
     fontWeight: '700',
   },
   callout: {
     borderWidth: 1,
     borderLeftWidth: 4,
-    borderRadius: 12,
+    borderRadius: 14,
     padding: 12,
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -150,20 +204,37 @@ const styles = StyleSheet.create({
   },
   calloutText: {
     flex: 1,
-    lineHeight: 21,
+    lineHeight: 20,
   },
-  chips: {
+  segmentBar: {
+    width: '100%',
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  chip: {
-    minHeight: 44,
+    alignItems: 'center',
     borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 14,
+    borderRadius: 14,
+    padding: 4,
+  },
+  segmentSlot: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  divider: {
+    width: 1,
+    height: '58%',
+    opacity: 0.7,
+  },
+  segmentBtn: {
+    flex: 1,
+    borderRadius: 10,
+    paddingVertical: 6,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 4,
+  },
+  segmentLabel: {
+    fontWeight: '800',
+    textAlign: 'center',
   },
   empty: {
     lineHeight: 22,
