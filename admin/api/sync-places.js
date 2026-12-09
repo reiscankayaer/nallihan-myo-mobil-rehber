@@ -48,7 +48,10 @@ const USER_AGENT = 'NallihanMYORehber/1.0 (nmyo@ankara.edu.tr)'
 
 // Ana Overpass sunucusu yoğun olursa otomatik yedek aynaya geçilir
 const OVERPASS_ENDPOINTS = [
-  ['https', '://overpass-api.de/api/interpreter'].join(''),
+  ["https", "://overpass-api.de/api/interpreter"].join(""),
+  ["https", "://overpass.private.coffee/api/interpreter"].join(""),
+  ["https", "://maps.mail.ru/osm/tools/overpass/api/interpreter"].join(""),
+].join(''),
   ['https', '://overpass.kumi.systems/api/interpreter'].join(''),
 ]
 
@@ -190,8 +193,9 @@ async function fetchOverpassPlaces() {
         {
           method: 'POST',
           headers: {
-            'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
-            'User-Agent': USER_AGENT,
+            "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+            "Accept": "application/json",
+            "User-Agent": USER_AGENT,
           },
           body: `data=${encodeURIComponent(query)}`,
         },
@@ -201,7 +205,12 @@ async function fetchOverpassPlaces() {
         lastError = new Error(`Overpass HTTP ${res.status}`)
         continue
       }
-      data = await res.json()
+      const text = await res.text()
+      if (!text.trim().startsWith("{")) {
+        lastError = new Error("Overpass JSON yerine XML/HTML döndü (" + endpoint + ")")
+        continue
+      }
+      data = JSON.parse(text)
       break
     } catch (err) {
       lastError = err
