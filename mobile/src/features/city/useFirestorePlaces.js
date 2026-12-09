@@ -3,13 +3,16 @@ import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../../shared/services/firebase';
 
 const DEFAULT_PLACE_PHOTO =
-  'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1200&h=750&q=80';
+  'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1200&h=750&q=80'\;
 
 function mapFirestoreDocToCityPlace(docSnap) {
   const data = docSnap.data() || {};
   const customImg = typeof data.customImage === 'string' ? data.customImage.trim() : '';
   const wikiImg = typeof data.wikiImage === 'string' ? data.wikiImage.trim() : '';
-  const photoUrl = customImg || wikiImg || DEFAULT_PLACE_PHOTO;
+  const rawPhoto = customImg || wikiImg || DEFAULT_PLACE_PHOTO;
+  const photoUrl = rawPhoto.startsWith('http://')
+    ? rawPhoto.replace(/^http:\/\//, 'https://')
+    : rawPhoto;
 
   const customDesc =
     typeof data.customDescription === 'string' ? data.customDescription.trim() : '';
@@ -24,15 +27,15 @@ function mapFirestoreDocToCityPlace(docSnap) {
     customDesc ||
     (wikiExtract ? `${wikiExtract.slice(0, 115).trim()}...` : `${categoryLabel} · Nallıhan`);
 
-  const detailText =
+  const baseDetail =
     customDesc && wikiExtract
       ? `${customDesc}\n\n${wikiExtract}`
       : customDesc || wikiExtract || `${data.name || 'Nallıhan'} noktası rehber kaydı.`;
 
-  const features = [];
-  if (typeof data.studentTip === 'string' && data.studentTip.trim()) {
-    features.push(`Öğrenci Tavsiyesi: ${data.studentTip.trim()}`);
-  }
+  const tipText =
+    typeof data.studentTip === 'string' && data.studentTip.trim()
+      ? `\n\nÖğrenci Tavsiyesi: ${data.studentTip.trim()}`
+      : '';
 
   const lat = typeof data.latitude === 'number' ? data.latitude : null;
   const lon = typeof data.longitude === 'number' ? data.longitude : null;
@@ -43,9 +46,9 @@ function mapFirestoreDocToCityPlace(docSnap) {
     name: typeof data.name === 'string' && data.name.trim() ? data.name.trim() : 'İsimsiz Yer',
     locationTag: categoryLabel,
     summary: summaryText,
-    detail: detailText,
-    photos: [photoUrl],
-    features: features.length > 0 ? features : null,
+    detail: `${baseDetail}${tipText}`,
+    photos: [{ id: `${docSnap.id}-0`, url: photoUrl }],
+    features: null,
     latitude: lat,
     longitude: lon,
     mapQuery:

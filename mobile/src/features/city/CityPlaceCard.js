@@ -406,6 +406,7 @@ export default function CityPlaceCard({ place }) {
             </Text>
           </ScalePressable>
 
+          {canCall ? (
           <ScalePressable
             accessibilityRole="button"
             accessibilityLabel={canCall ? 'Ara' : 'Ara. Telefon henüz yazılmadı.'}
@@ -422,6 +423,7 @@ export default function CityPlaceCard({ place }) {
               Ara
             </Text>
           </ScalePressable>
+          ) : null}
         </View>
 
         <ScalePressable
