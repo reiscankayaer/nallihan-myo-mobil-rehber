@@ -3,7 +3,7 @@ import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../../shared/services/firebase';
 
 const DEFAULT_PLACE_PHOTO =
-  'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1200&h=750&q=80'\;
+  'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1200&h=750&q=80';
 
 function mapFirestoreDocToCityPlace(docSnap) {
   const data = docSnap.data() || {};
