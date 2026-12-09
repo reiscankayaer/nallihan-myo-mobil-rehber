@@ -33,6 +33,7 @@ import ScreenFrame from '../../src/shared/components/ScreenFrame';
 import ScalePressable from '../../src/shared/components/ScalePressable';
 import CityHeroSlider from '../../src/features/city/CityHeroSlider';
 import CityPlaceCard from '../../src/features/city/CityPlaceCard';
+import { useFirestoreCityPlaces } from '../../src/features/city/useFirestorePlaces';
 import {
   CITY_CATEGORIES,
   CITY_SLIDES,
@@ -158,7 +159,13 @@ export default function SehirScreen() {
   const { colors, scaleFont } = useTheme();
   const [category, setCategory] = useState('transport');
   const [tourNote, setTourNote] = useState(false);
-  const places = useMemo(() => filterCityPlaces(category), [category]);
+  const remotePlaces = useFirestoreCityPlaces();
+  const places = useMemo(() => {
+    if (category === 'tourism' && remotePlaces.length > 0) {
+      return remotePlaces;
+    }
+    return filterCityPlaces(category);
+  }, [category, remotePlaces]);
 
   return (
     <ScreenFrame>
