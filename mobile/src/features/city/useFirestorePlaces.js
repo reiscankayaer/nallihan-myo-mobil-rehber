@@ -2,17 +2,39 @@ import { useEffect, useState } from 'react';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../../shared/services/firebase';
 
-const DEFAULT_PLACE_PHOTO =
-  'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1200&h=750&q=80';
+const CATEGORY_PHOTOS = {
+  doga: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1200&h=750&q=80',
+  tarihi: 'https://images.unsplash.com/photo-1555881400-74d7acaacd8b?auto=format&fit=crop&w=1200&h=750&q=80',
+  park: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=1200&h=750&q=80',
+  genel: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&h=750&q=80',
+};
+
+function cleanImageUrl(raw, categoryKey) {
+  let url = typeof raw === 'string' ? raw.trim() : '';
+  if (url.includes('google.') && url.includes('imgurl=')) {
+    try {
+      const parsed = new URL(url);
+      const inner = parsed.searchParams.get('imgurl');
+      if (inner) url = decodeURIComponent(inner).trim();
+    } catch (_) {}
+  }
+  if (!url) {
+    return CATEGORY_PHOTOS[categoryKey] || CATEGORY_PHOTOS.genel;
+  }
+  if (url.startsWith('http://')) {
+    return 'https://' + url.slice(7);
+  }
+  return url;
+}
 
 function mapFirestoreDocToCityPlace(docSnap) {
   const data = docSnap.data() || {};
-  const customImg = typeof data.customImage === 'string' ? data.customImage.trim() : '';
-  const wikiImg = typeof data.wikiImage === 'string' ? data.wikiImage.trim() : '';
-  const rawPhoto = customImg || wikiImg || DEFAULT_PLACE_PHOTO;
-  const photoUrl = rawPhoto.startsWith('http://')
-    ? rawPhoto.replace(/^http:\/\//, 'https://')
-    : rawPhoto;
+  const categoryKey = typeof data.categoryKey === 'string' ? data.categoryKey : 'genel';
+  const rawPhoto =
+    (typeof data.customImage === 'string' && data.customImage.trim()) ||
+    (typeof data.wikiImage === 'string' && data.wikiImage.trim()) ||
+    '';
+  const photoUrl = cleanImageUrl(rawPhoto, categoryKey);
 
   const customDesc =
     typeof data.customDescription === 'string' ? data.customDescription.trim() : '';

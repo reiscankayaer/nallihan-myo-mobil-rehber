@@ -72,6 +72,36 @@ function labelForCategory(key) {
   return CATEGORY_OPTIONS.find((c) => c.key === key)?.label || 'Turistik Nokta'
 }
 
+function normalizeImageUrl(raw) {
+  let url = typeof raw === 'string' ? raw.trim() : ''
+  if (!url) return ''
+  if (url.includes('google.') && url.includes('imgurl=')) {
+    try {
+      const u = new URL(url)
+      const inner = u.searchParams.get('imgurl')
+      if (inner) url = decodeURIComponent(inner).trim()
+    } catch (_) {}
+  }
+  const wikiMatch = url.match(/commons\.wikimedia\.org\/wiki\/(File:[^?#]+)/i)
+  if (wikiMatch) {
+    url = `https://commons.wikimedia.org/wiki/Special:FilePath/${wikiMatch[1]}?width=1200`
+  }
+  return url
+}
+
+async function compressPlaceImage(file) {
+  const bitmap = await createImageBitmap(file)
+  const scale = Math.min(1, 960 / Math.max(bitmap.width, 1))
+  const width = Math.max(1, Math.round(bitmap.width * scale))
+  const height = Math.max(1, Math.round(bitmap.height * scale))
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, width, height)
+  bitmap.close()
+  return canvas.toDataURL('image/jpeg', 0.78)
+}
+
 function PlaceRecord({ item, onNotice }) {
   const [form, setForm] = useState(() => ({
     name: item.name || '',
@@ -85,7 +115,7 @@ function PlaceRecord({ item, onNotice }) {
   const [pendingDelete, setPendingDelete] = useState(false)
   const [error, setError] = useState('')
 
-  const previewImg = form.customImage.trim() || item.wikiImage || ''
+  const previewImg = normalizeImageUrl(form.customImage) || item.wikiImage || ''
   const isVisible = item.isVisible !== false
 
   function setField(key, value) {
@@ -120,7 +150,7 @@ function PlaceRecord({ item, onNotice }) {
         categoryLabel: labelForCategory(form.categoryKey),
         isVisible: Boolean(form.isVisible),
         customDescription: form.customDescription.trim().slice(0, 1200),
-        customImage: form.customImage.trim().slice(0, 500),
+        customImage: normalizeImageUrl(form.customImage).slice(0, 250000),
         studentTip: form.studentTip.trim().slice(0, 400),
       })
       onNotice('Mekan bilgileri güncellendi (haftalık senkron bu alanları ezmez).')
@@ -254,7 +284,7 @@ function PlaceRecord({ item, onNotice }) {
           <input
             className={FIELD}
             value={form.customImage}
-            maxLength={500}
+            maxLength={250000}
             placeholder="https://..."
             onChange={(e) => setField('customImage', e.target.value)}
           />
@@ -411,7 +441,7 @@ export default function GezilecekYerler() {
         latitude: lat,
         longitude: lon,
         customDescription: manual.customDescription.trim().slice(0, 1200),
-        customImage: manual.customImage.trim().slice(0, 500),
+        customImage: normalizeImageUrl(manual.customImage).slice(0, 250000),
         studentTip: manual.studentTip.trim().slice(0, 400),
         wikiTitle: '',
         wikiExtract: '',
