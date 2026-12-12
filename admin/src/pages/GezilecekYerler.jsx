@@ -664,6 +664,252 @@ function PlaceRecord({ item, onNotice }) {
   )
 }
 
+
+async function compressSlideImage(file) {
+  const bitmap = await createImageBitmap(file)
+  const scale = Math.min(1, 1100 / Math.max(bitmap.width, 1))
+  const width = Math.max(1, Math.round(bitmap.width * scale))
+  const height = Math.max(1, Math.round(bitmap.height * scale))
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, width, height)
+  bitmap.close()
+  return canvas.toDataURL('image/jpeg', 0.72)
+}
+
+function CitySlidesManager({ onNotice }) {
+  const [open, setOpen] = useState(false)
+  const [slides, setSlides] = useState([])
+  const [saving, setSaving] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [newUrl, setNewUrl] = useState('')
+
+  useEffect(() => {
+    const unsub = onSnapshot(doc(db, 'settings', 'citySlides'), (snap) => {
+      const data = snap.exists() ? snap.data() : null
+      setSlides(Array.isArray(data?.slides) ? data.slides : [])
+    })
+    return () => unsub()
+  }, [])
+
+  function totalSize(list) {
+    return list.reduce((sum, s) => sum + String(s.url || '').length, 0)
+  }
+
+  async function handleFiles(event) {
+    const files = Array.from(event.target.files || [])
+    event.target.value = ''
+    if (!files.length) return
+    setBusy(true)
+    setError('')
+    try {
+      const next = [...slides]
+      for (const file of files) {
+        const dataUrl = await compressSlideImage(file)
+        if (totalSize([...next, { url: dataUrl }]) > 850000) {
+          setError('En fazla ~5-6 sıkıştırılmış kapak görseli eklenebilir.')
+          break
+        }
+        next.push({
+          id: `slide-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          title: 'Nallıhan',
+          caption: '',
+          url: dataUrl,
+        })
+      }
+      setSlides(next)
+    } catch (_) {
+      setError('Görsel işlenemedi; JPG, PNG veya WebP seçin.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function handleAddUrl() {
+    const clean = normalizeImageUrl(newUrl)
+    if (!clean) return
+    setError('')
+    setSlides((cur) => [
+      ...cur,
+      {
+        id: `slide-${Date.now()}`,
+        title: 'Nallıhan',
+        caption: '',
+        url: clean,
+      },
+    ])
+    setNewUrl('')
+  }
+
+  function updateSlide(idx, key, value) {
+    setSlides((cur) => cur.map((s, i) => (i === idx ? { ...s, [key]: value } : s)))
+  }
+
+  function removeSlide(idx) {
+    setSlides((cur) => cur.filter((_, i) => i !== idx))
+  }
+
+  function moveFirst(idx) {
+    if (idx === 0) return
+    setSlides((cur) => {
+      const next = [...cur]
+      const [picked] = next.splice(idx, 1)
+      next.unshift(picked)
+      return next
+    })
+  }
+
+  async function handleSave() {
+    setSaving(true)
+    setError('')
+    try {
+      const cleaned = slides
+        .filter((s) => typeof s.url === 'string' && s.url.trim())
+        .map((s, i) => ({
+          id: s.id || `slide-${i}`,
+          title: String(s.title || '').trim().slice(0, 80),
+          caption: String(s.caption || '').trim().slice(0, 140),
+          url: s.url.trim(),
+        }))
+      await setDoc(doc(db, 'settings', 'citySlides'), {
+        slides: cleaned,
+        updatedAt: serverTimestamp(),
+      })
+      onNotice(`Şehrimiz kapak slider görselleri güncellendi (${cleaned.length} fotoğraf).`)
+    } catch (err) {
+      setError(`Kaydedilemedi: ${err?.message || 'bilinmiyor'}`)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-amber-300 bg-amber-50/60 shadow-sm">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-bold text-amber-950 hover:bg-amber-50"
+      >
+        <span>Şehrimiz Üst Kapak Görselleri (Slider) — {slides.length} fotoğraf</span>
+        <span className="text-amber-800">{open ? '▲' : '▼'}</span>
+      </button>
+
+      {open ? (
+        <div className="flex flex-col gap-4 border-t border-amber-200 bg-white p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-slate-600">
+              Mobildeki Şehrimiz sekmesinin en üstünde 5 saniyede bir dönen Nallıhan kapak fotoğrafları. Yüklediğinizde "Örnek görsel" yazısı otomatik kalkar.
+            </p>
+            <label className="cursor-pointer rounded-lg bg-amber-900 px-3 py-1.5 text-xs font-semibold text-amber-50 hover:bg-amber-800">
+              {busy ? 'Yükleniyor...' : '+ Kapak Fotoğrafı Seç'}
+              <input
+                type="file"
+                multiple
+                accept="image/png, image/jpeg, image/webp"
+                className="hidden"
+                disabled={busy}
+                onChange={handleFiles}
+              />
+            </label>
+          </div>
+
+          <div className="flex gap-2">
+            <input
+              className={FIELD}
+              value={newUrl}
+              placeholder="veya doğrudan görsel bağlantısı yapıştırın"
+              onChange={(e) => setNewUrl(e.target.value)}
+            />
+            <button
+              type="button"
+              onClick={handleAddUrl}
+              className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+            >
+              URL Ekle
+            </button>
+          </div>
+
+          {slides.length > 0 ? (
+            <div className="flex flex-col gap-3">
+              {slides.map((slide, idx) => (
+                <div
+                  key={slide.id || idx}
+                  className="grid grid-cols-1 items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 md:grid-cols-[120px_1fr_auto]"
+                >
+                  <img
+                    src={slide.url}
+                    alt={slide.title || `Kapak ${idx + 1}`}
+                    className="h-20 w-full rounded-md border border-slate-300 object-cover md:w-28"
+                  />
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <input
+                      className={FIELD}
+                      value={slide.title || ''}
+                      placeholder="Başlık (Örn: Nallıhan Kuş Cenneti)"
+                      onChange={(e) => updateSlide(idx, 'title', e.target.value)}
+                    />
+                    <input
+                      className={FIELD}
+                      value={slide.caption || ''}
+                      placeholder="Kısa alt yazı (Örn: İlçenin simge noktası)"
+                      onChange={(e) => updateSlide(idx, 'caption', e.target.value)}
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {idx > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => moveFirst(idx)}
+                        className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                      >
+                        1. Yap
+                      </button>
+                    ) : (
+                      <span className="rounded-md bg-amber-100 px-2 py-1 text-xs font-bold text-amber-900">
+                        İlk Kare
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => removeSlide(idx)}
+                      className="rounded-md border border-red-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+                    >
+                      Sil
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-slate-500">
+              Henüz özel kapak fotoğrafı yüklenmedi; mobil uygulama şimdilik örnek görselleri gösteriyor.
+            </p>
+          )}
+
+          {error ? (
+            <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+              {error}
+            </p>
+          ) : null}
+
+          <div className="flex justify-end">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleSave}
+              className="rounded-lg bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+            >
+              {saving ? 'Kaydediliyor...' : 'Kapak Görsellerini Kaydet'}
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 export default function GezilecekYerler() {
   const [items, setItems] = useState([])
   const [query, setQuery] = useState('')
@@ -827,6 +1073,8 @@ export default function GezilecekYerler() {
           {notice}
         </div>
       ) : null}
+
+      <CitySlidesManager onNotice={setNotice} />
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <button

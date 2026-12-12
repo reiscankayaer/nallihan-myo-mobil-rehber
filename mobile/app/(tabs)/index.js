@@ -197,6 +197,14 @@ function announcementSort(item) {
   return 0;
 }
 
+function safeImage(value) {
+  if (typeof value !== "string") return "";
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  if (trimmed.startsWith("data:image/")) return trimmed;
+  return safeHttp(trimmed);
+}
+
 function listenAnnouncements(onNext, onError) {
   return onSnapshot(
     collection(db, "duyurular"),
@@ -211,6 +219,7 @@ function listenAnnouncements(onNext, onError) {
             ozet: readText(data.ozet),
             govde: readText(data.govde),
             link: safeHttp(data.link),
+            gorsel: safeImage(data.gorsel || data.imageUrl || data.imageData),
             yayinda: data.yayinda !== false,
             urgent: data.acil === true || data.onemli === true,
             createdAtMs:
@@ -292,6 +301,19 @@ function AnnouncementCards({ items, ready, onOpen, onSeeAll }) {
               },
             ]}
           >
+            {item.gorsel ? (
+              <Image
+                source={{ uri: item.gorsel }}
+                resizeMode="cover"
+                style={{
+                  width: "100%",
+                  height: 145,
+                  borderRadius: 10,
+                  marginBottom: 8,
+                  backgroundColor: colors.surface,
+                }}
+              />
+            ) : null}
             <View style={styles.newsTopRow}>
               {item.urgent ? (
                 <Text
@@ -581,6 +603,18 @@ export default function UniversitemizScreen() {
         ) : null}
         {sheet?.type === "announcement" ? (
           <View style={styles.modalBody}>
+            {sheet.item.gorsel ? (
+              <Image
+                source={{ uri: sheet.item.gorsel }}
+                resizeMode="contain"
+                style={{
+                  width: "100%",
+                  height: 260,
+                  borderRadius: 10,
+                  backgroundColor: colors.surface,
+                }}
+              />
+            ) : null}
             <Text
               style={[
                 styles.modalLine,
