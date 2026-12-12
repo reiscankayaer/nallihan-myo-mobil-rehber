@@ -23,7 +23,7 @@ VERİ AKIŞI:
 */
 
 import { useMemo, useState } from 'react';
-import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
+import {Alert, Platform, StyleSheet, Text, View, ScrollView} from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -33,7 +33,10 @@ import ScreenFrame from '../../src/shared/components/ScreenFrame';
 import ScalePressable from '../../src/shared/components/ScalePressable';
 import CityHeroSlider from '../../src/features/city/CityHeroSlider';
 import CityPlaceCard from '../../src/features/city/CityPlaceCard';
-import { useFirestoreCityPlaces } from '../../src/features/city/useFirestorePlaces';
+import TourismPlaceCard from '../../src/features/city/TourismPlaceCard';
+import TransportRouteCard from '../../src/features/city/TransportRouteCard';
+import { TRANSPORT_CITIES, useFirestoreTransportRoutes } from '../../src/features/city/useFirestoreTransport';
+import { TOURISM_FILTERS, useFirestoreCityPlaces } from '../../src/features/city/useFirestorePlaces';
 import {
   CITY_CATEGORIES,
   CITY_SLIDES,
@@ -159,18 +162,32 @@ export default function SehirScreen() {
   const { colors, scaleFont } = useTheme();
   const [category, setCategory] = useState('transport');
   const [tourNote, setTourNote] = useState(false);
+  const [tourismFilter, setTourismFilter] = useState('all');
+  const [transportCity, setTransportCity] = useState('all');
+  const remoteTransportRoutes = useFirestoreTransportRoutes();
+  const filteredTransportRoutes = useMemo(() => {
+    if (transportCity === 'all') return remoteTransportRoutes;
+    return remoteTransportRoutes.filter((r) => r.cityKey === transportCity);
+  }, [remoteTransportRoutes, transportCity]);
   const remotePlaces = useFirestoreCityPlaces();
   const places = useMemo(() => {
-    if (category === 'tourism' && remotePlaces.length > 0) {
-      return remotePlaces;
+    if (category === 'tourism') {
+      if (tourismFilter === 'all') return remotePlaces;
+      return remotePlaces.filter((item) => item.categoryKey === tourismFilter);
     }
     return filterCityPlaces(category);
-  }, [category, remotePlaces]);
+  }, [category, remotePlaces, tourismFilter]);
 
   return (
     <ScreenFrame>
       {/* 1) Nallıhan Fotoğraf Şeridi */}
       <CityHeroSlider slides={CITY_SLIDES} />
+      <LinearGradient
+        colors={['#3B2212', '#8C5930', '#C48D4F', '#8C5930', '#3B2212']}
+        start={{ x: 0, y: 0.5 }}
+        end={{ x: 1, y: 0.5 }}
+        style={{ height: 4, borderRadius: 2, marginTop: -4, marginBottom: 10 }}
+      />
 
       {/* 2) Fotoğrafın Hemen Altında 3 Eşit Bölmeli Kategori Çubuğu */}
       <CategorySegments selected={category} onSelect={setCategory} />
@@ -178,10 +195,105 @@ export default function SehirScreen() {
       {/* 3) Seçili Kategori İçeriği */}
       {category === 'transport' ? <TransportDoor /> : null}
 
-      {places.length === 0 ? (
+      {category === 'tourism' ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 8, paddingBottom: 12 }}
+        >
+          {TOURISM_FILTERS.map((f) => {
+            const active = tourismFilter === f.id;
+            return (
+              <ScalePressable
+                key={f.id}
+                onPress={() => setTourismFilter(f.id)}
+                style={{
+                  paddingHorizontal: 14,
+                  paddingVertical: 8,
+                  borderRadius: 999,
+                  borderWidth: 1,
+                  backgroundColor: active ? '#4A2C19' : 'rgba(42, 26, 16, 0.45)',
+                  borderColor: active ? '#DFC070' : 'rgba(205, 162, 92, 0.35)',
+                }}
+              >
+                <Text
+                  style={{
+                    color: active ? '#FDF6E9' : '#D4C2AE',
+                    fontSize: scaleFont(12.5),
+                    fontWeight: active ? '700' : '600',
+                  }}
+                >
+                  {f.label}
+                </Text>
+              </ScalePressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
+
+      {category === 'transport' ? (
+        <View style={{ gap: 10 }}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 8, paddingBottom: 4 }}
+          >
+            {TRANSPORT_CITIES.map((c) => {
+              const active = transportCity === c.id;
+              return (
+                <ScalePressable
+                  key={c.id}
+                  onPress={() => setTransportCity(c.id)}
+                  style={{
+                    paddingHorizontal: 14,
+                    paddingVertical: 8,
+                    borderRadius: 999,
+                    borderWidth: 1,
+                    backgroundColor: active ? '#4A2C19' : 'rgba(42, 26, 16, 0.45)',
+                    borderColor: active ? '#DFC070' : 'rgba(205, 162, 92, 0.35)',
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: active ? '#FDF6E9' : '#D4C2AE',
+                      fontSize: scaleFont(12.5),
+                      fontWeight: active ? '700' : '600',
+                    }}
+                  >
+                    {c.label}
+                  </Text>
+                </ScalePressable>
+              );
+            })}
+          </ScrollView>
+
+          {transportCity !== 'all' && transportCity !== 'ankara' ? (
+            <View
+              style={{
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: 'rgba(223, 192, 112, 0.32)',
+                backgroundColor: 'rgba(74, 44, 25, 0.35)',
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+              }}
+            >
+              <Text style={{ color: '#E8D5BA', fontSize: scaleFont(12) }}>
+                Bu hatta EGO otobüsü bulunmaz; yalnızca özel seyahat firmaları hizmet verir.
+              </Text>
+            </View>
+          ) : null}
+
+          {filteredTransportRoutes.map((route) => (
+            <TransportRouteCard key={route.id} route={route} />
+          ))}
+        </View>
+      ) : places.length === 0 ? (
         <Text style={[styles.empty, { color: colors.textSecondary, fontSize: scaleFont(15) }]}>
-          Bu kategoride kayıt yok.
+          Bu filtrede kayıt bulunamadı.
         </Text>
+      ) : category === 'tourism' ? (
+        places.map((place) => <TourismPlaceCard key={place.id} place={place} />)
       ) : (
         places.map((place) => <CityPlaceCard key={place.id} place={place} />)
       )}

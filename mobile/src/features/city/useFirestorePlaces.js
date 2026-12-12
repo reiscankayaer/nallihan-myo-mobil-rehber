@@ -2,62 +2,129 @@ import { useEffect, useState } from 'react';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../../shared/services/firebase';
 
-const CATEGORY_PHOTOS = {
-  doga: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1200&h=750&q=80',
-  tarihi: 'https://images.unsplash.com/photo-1555881400-74d7acaacd8b?auto=format&fit=crop&w=1200&h=750&q=80',
-  park: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=1200&h=750&q=80',
-  genel: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&h=750&q=80',
-};
+export const TOURISM_FILTERS = [
+  { id: 'all', label: 'Tümü' },
+  { id: 'gezi', label: 'Gezi & Tarih' },
+  { id: 'piknik', label: 'Piknik & Mangal' },
+  { id: 'kamp', label: 'Kamp & Doğa' },
+];
 
-function cleanImageUrl(raw, categoryKey) {
+const FALLBACK_CATALOG = [
+  {
+    id: 'kocahan',
+    name: 'Kocahan (Nasuh Paşa Hanı)',
+    categoryKey: 'gezi',
+    categoryLabel: 'Gezi & Tarih',
+    distanceLabel: 'İlçe Merkezinde',
+    tags: ['Gezilecek Yer', 'Tarihi Mekan', 'Kafe & Çay'],
+    latitude: 40.1864,
+    longitude: 31.3519,
+    description:
+      '1599 yılında Nasuh Paşa tarafından yaptırılan tarihi Osmanlı hanı. Restore edilmiş taş avlusu ve ahşap dokusuyla ilçenin kalbinde nefes alınabilecek en otantik mekanlardan biridir.',
+    studentTip:
+      'Ders aralarında veya akşamüstü avlusunda çay-kahve içmek için birebir; merkeze yürüme mesafesinde.',
+    photos: [],
+  },
+  {
+    id: 'tarihi-nallihan-evleri',
+    name: 'Tarihi Nallıhan Evleri & Nasuh Paşa Camii',
+    categoryKey: 'gezi',
+    categoryLabel: 'Gezi & Tarih',
+    distanceLabel: 'İlçe Merkezinde',
+    tags: ['Gezilecek Yer', 'Tarihi Mekan', 'Fotoğraf Noktası'],
+    latitude: 40.1869,
+    longitude: 31.3526,
+    description:
+      '18. ve 19. yüzyıldan kalma cumbalı, ahşap oymalı geleneksel Osmanlı konakları ve hemen yanındaki kesme taş mimarili 1599 tarihli Nasuh Paşa Camii.',
+    studentTip:
+      'Gün batımından hemen önce sokaklarda yürüyüş ve fotoğraf çekimi için harika ışık verir.',
+    photos: [],
+  },
+  {
+    id: 'hosebe-mesire',
+    name: 'Hoşebe Mesire Alanı',
+    categoryKey: 'piknik',
+    categoryLabel: 'Piknik & Mangal',
+    distanceLabel: 'Merkeze ~3 km',
+    tags: ['Piknik Alanı', 'Mangal Serbest', 'Ücretsiz Giriş'],
+    latitude: 40.2058,
+    longitude: 31.3392,
+    description:
+      'Çam ormanlarının içinde, temiz havası ve hazır kamelyalarıyla hafta sonları mangal ve piknik yapmak için ilçe merkezine en yakın mesire alanı.',
+    studentTip:
+      'Sınıfça veya arkadaş grubuyla mangala gitmek için en pratik yer; merkeze çok yakın olduğu için ulaşımı kolay.',
+    photos: [],
+  },
+  {
+    id: 'kus-cenneti',
+    name: 'Nallıhan Kuş Cenneti (Davutoğlan)',
+    categoryKey: 'gezi',
+    categoryLabel: 'Gezi & Tarih',
+    distanceLabel: 'Merkeze ~28 km',
+    tags: ['Gezilecek Yer', 'Fotoğraf Noktası', 'Ateş Yakılmaz'],
+    latitude: 40.1145,
+    longitude: 31.6082,
+    description:
+      'Aladağ Çayı’nın Sarıyar Barajı’na döküldüğü noktada yer alan, yaklaşık 179 kuş türüne ev sahipliği yapan koruma altındaki sulak alan ve gözlem kuleleri.',
+    studentTip:
+      'Koruma alanı olduğu için ateş ve mangal yasaktır. Sabah erken saatlerde gitmek gözlem için en iyisidir.',
+    photos: [],
+  },
+  {
+    id: 'uyuzsuyu-selalesi',
+    name: 'Uyuzsuyu (Ilıca) Şelalesi',
+    categoryKey: 'kamp',
+    categoryLabel: 'Kamp & Doğa',
+    distanceLabel: 'Merkeze ~30 km',
+    tags: ['Piknik Alanı', 'Kamp Uygun', 'Kontrollü Ateş', 'Doğa Yürüyüşü'],
+    latitude: 40.2642,
+    longitude: 31.5471,
+    description:
+      'Sarıçalı Dağı eteklerinde yaklaşık 50 metre yükseklikten dökülen şelale ve ormanlık vadi. Serin havası, yürüyüş parkuru ve kamp imkanıyla doğaseverlerin gözdesidir.',
+    studentTip:
+      'Bahar sonunda su debisi en yüksek halindedir. Orman içi patika için rahat spor ayakkabı giy.',
+    photos: [],
+  },
+];
+
+function cleanUrl(raw) {
   let url = typeof raw === 'string' ? raw.trim() : '';
-  if (url.includes('google.') && url.includes('imgurl=')) {
-    try {
-      const parsed = new URL(url);
-      const inner = parsed.searchParams.get('imgurl');
-      if (inner) url = decodeURIComponent(inner).trim();
-    } catch (_) {}
-  }
-  if (!url) {
-    return CATEGORY_PHOTOS[categoryKey] || CATEGORY_PHOTOS.genel;
-  }
+  if (!url) return '';
   if (url.startsWith('http://')) {
-    return 'https://' + url.slice(7);
+    url = 'https://' + url.slice(7);
   }
   return url;
 }
 
-function mapFirestoreDocToCityPlace(docSnap) {
+function normalizeCategoryKey(key) {
+  if (key === 'gezi' || key === 'piknik' || key === 'kamp') return key;
+  if (key === 'park') return 'piknik';
+  if (key === 'doga') return 'kamp';
+  return 'gezi';
+}
+
+function mapDoc(docSnap) {
   const data = docSnap.data() || {};
-  const categoryKey = typeof data.categoryKey === 'string' ? data.categoryKey : 'genel';
-  const rawPhoto =
-    (typeof data.customImage === 'string' && data.customImage.trim()) ||
-    (typeof data.wikiImage === 'string' && data.wikiImage.trim()) ||
-    '';
-  const photoUrl = cleanImageUrl(rawPhoto, categoryKey);
+  const rawList = Array.isArray(data.photos) && data.photos.length > 0
+    ? data.photos
+    : data.customImage
+      ? [data.customImage]
+      : [];
 
-  const customDesc =
-    typeof data.customDescription === 'string' ? data.customDescription.trim() : '';
-  const wikiExtract =
-    typeof data.wikiExtract === 'string' ? data.wikiExtract.trim() : '';
+  const photos = rawList
+    .map((u, idx) => {
+      const cleaned = cleanUrl(typeof u === 'string' ? u : u?.url);
+      return cleaned ? { id: `${docSnap.id}-${idx}`, url: cleaned } : null;
+    })
+    .filter(Boolean);
+
+  const categoryKey = normalizeCategoryKey(data.categoryKey);
   const categoryLabel =
-    typeof data.categoryLabel === 'string' && data.categoryLabel.trim()
-      ? data.categoryLabel.trim()
-      : 'Gezilecek Yer';
-
-  const summaryText =
-    customDesc ||
-    (wikiExtract ? `${wikiExtract.slice(0, 115).trim()}...` : `${categoryLabel} · Nallıhan`);
-
-  const baseDetail =
-    customDesc && wikiExtract
-      ? `${customDesc}\n\n${wikiExtract}`
-      : customDesc || wikiExtract || `${data.name || 'Nallıhan'} noktası rehber kaydı.`;
-
-  const tipText =
-    typeof data.studentTip === 'string' && data.studentTip.trim()
-      ? `\n\nÖğrenci Tavsiyesi: ${data.studentTip.trim()}`
-      : '';
+    categoryKey === 'piknik'
+      ? 'Piknik & Mangal'
+      : categoryKey === 'kamp'
+        ? 'Kamp & Doğa'
+        : 'Gezi & Tarih';
 
   const lat = typeof data.latitude === 'number' ? data.latitude : null;
   const lon = typeof data.longitude === 'number' ? data.longitude : null;
@@ -65,43 +132,25 @@ function mapFirestoreDocToCityPlace(docSnap) {
   return {
     id: docSnap.id,
     category: 'tourism',
-    name: typeof data.name === 'string' && data.name.trim() ? data.name.trim() : 'İsimsiz Yer',
-    locationTag: categoryLabel,
-    summary: summaryText,
-    detail: `${baseDetail}${tipText}`,
-    photos: [{ id: `${docSnap.id}-0`, url: photoUrl }],
-    features: null,
+    categoryKey,
+    categoryLabel,
+    name: typeof data.name === 'string' && data.name.trim() ? data.name.trim() : 'Nallıhan Noktası',
+    distanceLabel: typeof data.distanceLabel === 'string' ? data.distanceLabel.trim() : '',
+    tags: Array.isArray(data.tags) && data.tags.length > 0 ? data.tags : ['Gezilecek Yer'],
+    description:
+      (typeof data.customDescription === 'string' && data.customDescription.trim()) ||
+      (typeof data.wikiExtract === 'string' && data.wikiExtract.trim()) ||
+      '',
+    studentTip: typeof data.studentTip === 'string' ? data.studentTip.trim() : '',
+    photos,
     latitude: lat,
     longitude: lon,
-    mapQuery:
-      lat !== null && lon !== null
-        ? `${lat},${lon}`
-        : `${data.name || ''} Nallıhan Ankara`,
-    isDynamic: true,
-    draft: false,
-    hours: null,
-    hoursNote: null,
-    fare: null,
-    fareNote: null,
-    stops: null,
-    stopsNote: null,
-    amenities: null,
-    amenityNote: null,
-    destinations: null,
-    address: 'Nallıhan, Ankara',
-    phoneDisplay: null,
-    phoneTel: null,
-    rating: null,
-    priceRange: null,
-    sourceUrl: data.wikiTitle
-      ? `https://tr.wikipedia.org/wiki/${encodeURIComponent(String(data.wikiTitle).replace(/ /g, '_'))}`
-      : null,
-    sourceLabel: data.wikiTitle ? 'Türkçe Vikipedi' : null,
+    mapQuery: lat !== null && lon !== null ? `${lat},${lon}` : `${data.name || ''} Nallıhan Ankara`,
   };
 }
 
 export function useFirestoreCityPlaces() {
-  const [firestorePlaces, setFirestorePlaces] = useState([]);
+  const [places, setPlaces] = useState(FALLBACK_CATALOG);
 
   useEffect(() => {
     if (!db) return undefined;
@@ -111,17 +160,18 @@ export function useFirestoreCityPlaces() {
       (snapshot) => {
         const items = snapshot.docs
           .filter((d) => d.data()?.isVisible !== false)
-          .map(mapFirestoreDocToCityPlace)
+          .map(mapDoc)
           .sort((a, b) => a.name.localeCompare(b.name, 'tr'));
-        setFirestorePlaces(items);
+
+        setPlaces(items.length > 0 ? items : FALLBACK_CATALOG);
       },
       () => {
-        setFirestorePlaces([]);
+        setPlaces(FALLBACK_CATALOG);
       },
     );
 
     return () => unsubscribe();
   }, []);
 
-  return firestorePlaces;
+  return places;
 }
