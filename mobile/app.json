@@ -20,7 +20,7 @@
       "package": "com.reiscan.nallihanmyorehber"
     },
     "web": {
-      "favicon": "./assets/icon.png",
+      "favicon": "./assets/ankara-logo.png",
       "themeColor": "#12234A",
       "backgroundColor": "#12234A"
     },

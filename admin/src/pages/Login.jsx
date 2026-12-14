@@ -33,18 +33,18 @@ const MOBILE_WEB_URL = 'https://nallihan-myo-mobil-rehber-mobile.vercel.app'
 const HIGHLIGHTS = [
   {
     icon: Radio,
-    title: 'Anlık Mobil Senkronizasyon',
-    desc: 'Duyuru, yemekhane, sefer saatleri ve akademik takvim değişiklikleri öğrenci uygulamasına saniyeler içinde yansır.',
+    title: 'Anlık Yayın ve Senkronizasyon',
+    desc: 'Panelde yapılan güncellemeler öğrenci mobil ve web uygulamasına anında yansır.',
   },
   {
     icon: SlidersHorizontal,
-    title: 'Tek Merkezden İçerik Yönetimi',
-    desc: 'Excel menü aktarımı, PDF/Word akademik takvim ayrıştırma ve afişten OCR saat tarama araçları dahildir.',
+    title: 'Merkezi İçerik Yönetimi',
+    desc: 'Duyuru, yemekhane, ulaşım, akademik takvim ve kurumsal bilgileri düzenli biçimde yönetin.',
   },
   {
     icon: ShieldCheck,
-    title: 'Rol Tabanlı Yetkili Erişim',
-    desc: 'Yalnızca yönetici yetkisi (custom claim) tanımlı okul personeli veritabanında değişiklik yapabilir.',
+    title: 'Yetkili Erişim Güvenliği',
+    desc: 'Veri güncelleme işlemleri yalnızca tanımlı yönetici hesaplarıyla gerçekleştirilir.',
   },
 ]
 
@@ -75,9 +75,11 @@ export default function Login() {
     return (
       <div className="grid min-h-screen place-items-center bg-primary px-4 text-white" role="status">
         <div className="flex flex-col items-center gap-3">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-white/95 p-2 shadow-lg ring-2 ring-secondary/70">
-            <img src="/ankara-logo.png" alt="Ankara Üniversitesi" className="h-full w-full object-contain" />
-          </div>
+          <img
+            src="/ankara-logo.png?v=3"
+            alt="Ankara Üniversitesi"
+            className="h-16 w-16 object-contain drop-shadow-md"
+          />
           <p className="text-sm font-medium tracking-wide text-white/90">Oturum kontrol ediliyor...</p>
         </div>
       </div>
@@ -129,20 +131,18 @@ export default function Login() {
       <section className="relative flex flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0B1733] via-primary to-[#193064] px-6 py-8 text-white lg:col-span-7 lg:px-14 lg:py-12">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-24 -bottom-24 h-[28rem] w-[28rem] select-none opacity-[0.08]"
+          className="pointer-events-none absolute -right-24 -bottom-24 h-[26rem] w-[26rem] select-none opacity-[0.06]"
         >
-          <img src="/ankara-logo.png" alt="" className="h-full w-full object-contain brightness-0 invert" />
+          <img src="/ankara-logo.png?v=3" alt="" className="h-full w-full object-contain" />
         </div>
 
         <div className="relative z-10">
           <div className="flex items-center gap-4">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-white p-2 shadow-xl ring-2 ring-secondary/80 lg:h-20 lg:w-20">
-              <img
-                src="/ankara-logo.png"
-                alt="Ankara Üniversitesi Logosu"
-                className="h-full w-full object-contain"
-              />
-            </div>
+            <img
+              src="/ankara-logo.png?v=3"
+              alt="Ankara Üniversitesi Logosu"
+              className="h-16 w-16 shrink-0 object-contain drop-shadow-[0_4px_14px_rgba(0,0,0,0.45)] lg:h-20 lg:w-20"
+            />
             <div>
               <p className="text-xs font-bold tracking-[0.18em] text-secondary uppercase">
                 T.C. Ankara Üniversitesi
@@ -160,8 +160,8 @@ export default function Login() {
 
           <div className="mt-7 hidden space-y-5 lg:block">
             <p className="max-w-xl text-sm leading-relaxed text-slate-200">
-              Kampüs duyuruları, aylık yemekhane listesi, EGO 677 &amp; ÖTA 577-3 sefer saatleri,
-              yurt rehberi, akademik takvim ve okul kadrosunu tek panelden güncelleyin.
+              Yüksekokulun tüm öğrenci bilgilendirme ve kampüs rehberi içeriklerini tek merkezden
+              güvenli biçimde yönetin.
             </p>
 
             <div className="grid gap-3.5 pt-2">
