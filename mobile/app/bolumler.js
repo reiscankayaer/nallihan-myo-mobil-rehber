@@ -2,16 +2,13 @@
 ================================================================================
 DOSYA: mobile/app/bolumler.js
 NE YAPAR?
-  Nallıhan MYO'nun 4 önlisans programını kurumsal tanıtım kartları ve detaylı
-  inceleme penceresi (Modal) ile sunar. Her bölüm kendine özgü ikon, kısa özet,
-  3+1 / kontenjan rozetleri, laboratuvar bilgileri ve DGS geçiş alanlarıyla
-  gösterilir.
+  Yüksekokulun önlisans programlarını tek ve sade kurumsal tasarımla listeler;
+  seçilen bölümün ayrıntılarını temiz bir detay penceresinde sunar.
 
 VERİ AKIŞI:
 - Firestore 'departments' koleksiyonu useFirestoreWithCache ile canlı dinlenir.
-- Firestore verisi programsData.js içindeki ÖSYM kodu, kontenjan ve laboratuvar
-  bilgileriyle eşleştirilerek zenginleştirilir.
-- Firestore boşsa veya çevrimdışı ilk açılışsa FALLBACK_DEPARTMENTS devreye girer.
+- Firestore boşsa veya çevrimdışı ilk açılışta FALLBACK_DEPARTMENTS devreye girer.
+- Ek bilgiler programsData.js ile eşleştirilir.
 ================================================================================
 */
 
@@ -51,46 +48,31 @@ const FALLBACK_DEPARTMENTS = PROGRAMS.map((program) => ({
   ].filter(Boolean),
 }));
 
-const DEPARTMENT_META = [
+const DGS_BY_KEY = [
   {
     match: 'bilgisayar',
-    icon: 'code-slash-outline',
-    tint: '#38BDF8',
-    tag: 'Yazılım & Bilişim',
     dgs: ['Bilgisayar Mühendisliği', 'Yazılım Mühendisliği', 'Yönetim Bilişim Sistemleri', 'Bilişim Sistemleri Mühendisliği'],
   },
   {
     match: 'elektrik',
-    icon: 'flash-outline',
-    tint: '#F59E0B',
-    tag: 'Enerji & Şebeke',
     dgs: ['Elektrik Mühendisliği', 'Elektrik-Elektronik Mühendisliği', 'Enerji Sistemleri Mühendisliği', 'Kontrol ve Otomasyon Mühendisliği'],
   },
   {
     match: 'elektronik',
-    icon: 'hardware-chip-outline',
-    tint: '#34D399',
-    tag: 'Donanım & Otomasyon',
     dgs: ['Elektrik-Elektronik Mühendisliği', 'Elektronik ve Haberleşme Mühendisliği', 'Mekatronik Mühendisliği', 'Biyomedikal Mühendisliği'],
   },
   {
     match: 'yenilenebilir',
-    icon: 'sunny-outline',
-    tint: '#A3E635',
-    tag: 'Temiz Enerji',
     dgs: ['Enerji Sistemleri Mühendisliği', 'Elektrik-Elektronik Mühendisliği', 'Makine Mühendisliği', 'Çevre Mühendisliği'],
   },
 ];
 
-function getVisualMeta(name) {
+function getDgsList(name) {
   const key = normalizeTurkish(name);
   return (
-    DEPARTMENT_META.find((item) => key.includes(item.match)) || {
-      icon: 'school-outline',
-      tint: '#DFC070',
-      tag: 'Önlisans Programı',
-      dgs: ['İlgili 4 Yıllık Lisans / Mühendislik Programları'],
-    }
+    DGS_BY_KEY.find((item) => key.includes(item.match))?.dgs || [
+      'İlgili 4 Yıllık Lisans ve Mühendislik Programları',
+    ]
   );
 }
 
@@ -145,20 +127,19 @@ function listenDepartments(onNext, onError) {
 
 function DepartmentCard({ item, onPress }) {
   const { colors, scaleFont } = useTheme();
-  const meta = getVisualMeta(item.name);
   const program = findStaticProgram(item.name);
   const summary =
     item.shortDesc ||
     program?.employment ||
-    'Uygulamalı mesleki eğitim ve sektör odaklı 3+1 müfredat programı.';
+    'Önlisans eğitim programı ve 3+1 işletmede mesleki eğitim uygulaması.';
 
   return (
     <ScalePressable
       accessibilityRole="button"
-      accessibilityLabel={`${item.name || 'Bölüm'} detaylarını incele`}
+      accessibilityLabel={`${item.name || 'Bölüm'} detaylarını aç`}
       onPress={onPress}
       haptic="selection"
-      scaleTo={0.985}
+      scaleTo={0.99}
       style={[
         styles.card,
         {
@@ -167,70 +148,31 @@ function DepartmentCard({ item, onPress }) {
         },
       ]}
     >
-      {/* Üst Renk Şeridi */}
-      <View style={[styles.cardAccentBar, { backgroundColor: meta.tint }]} />
-
-      <View style={styles.cardBody}>
-        <View style={styles.cardTopRow}>
-          <View
-            style={[
-              styles.iconWrap,
-              { backgroundColor: `${meta.tint}1F`, borderColor: `${meta.tint}55` },
-            ]}
-          >
-            <Ionicons name={meta.icon} size={22} color={meta.tint} />
-          </View>
-
-          <View style={styles.cardTitleWrap}>
-            <Text style={[styles.tagText, { color: meta.tint, fontSize: scaleFont(11) }]}>
-              {meta.tag}
-            </Text>
-            <Text style={[styles.cardTitle, { color: colors.textPrimary, fontSize: scaleFont(16) }]}>
-              {item.name || 'Adsız Bölüm'}
-            </Text>
-          </View>
+      <View style={styles.cardHeader}>
+        <View style={[styles.iconBox, { backgroundColor: colors.accentSoft }]}>
+          <Ionicons name="school-outline" size={18} color={colors.accent} />
         </View>
-
-        <Text
-          numberOfLines={2}
-          style={[styles.cardSummary, { color: colors.textSecondary, fontSize: scaleFont(13) }]}
-        >
-          {summary}
+        <Text style={[styles.cardTitle, { color: colors.textPrimary, fontSize: scaleFont(16) }]}>
+          {item.name || 'Adsız Bölüm'}
         </Text>
+        <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+      </View>
 
-        {/* Hızlı Bilgi Rozetleri */}
-        <View style={styles.chipsRow}>
-          <View style={[styles.chip, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Ionicons name="time-outline" size={12} color={colors.accent} />
-            <Text style={[styles.chipText, { color: colors.textPrimary, fontSize: scaleFont(11) }]}>
-              {program?.duration || '2 Yıl · Önlisans'}
-            </Text>
-          </View>
+      <Text
+        numberOfLines={2}
+        style={[styles.cardDesc, { color: colors.textSecondary, fontSize: scaleFont(13.5) }]}
+      >
+        {summary}
+      </Text>
 
-          <View style={[styles.chip, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Ionicons name="briefcase-outline" size={12} color={colors.accent} />
-            <Text style={[styles.chipText, { color: colors.textPrimary, fontSize: scaleFont(11) }]}>
-              3+1 Eğitim
-            </Text>
-          </View>
-
-          {program?.quota ? (
-            <View style={[styles.chip, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <Ionicons name="people-outline" size={12} color={colors.accent} />
-              <Text style={[styles.chipText, { color: colors.textPrimary, fontSize: scaleFont(11) }]}>
-                Kontenjan: {program.quota}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-
-        {/* Alt İncele Satırı */}
-        <View style={[styles.cardFooter, { borderTopColor: colors.border }]}>
-          <Text style={[styles.footerHint, { color: colors.accent, fontSize: scaleFont(13) }]}>
-            Program Detayları ve DGS Geçişleri
-          </Text>
-          <Ionicons name="arrow-forward" size={16} color={colors.accent} />
-        </View>
+      <View style={[styles.metaBar, { borderTopColor: colors.border }]}>
+        <Text style={[styles.metaText, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
+          {program?.duration || '2 Yıl · Önlisans'} · 3+1 Eğitim
+          {program?.quota ? ` · Kontenjan: ${program.quota}` : ''}
+        </Text>
+        <Text style={[styles.detailLink, { color: colors.accent, fontSize: scaleFont(12.5) }]}>
+          İncele
+        </Text>
       </View>
     </ScalePressable>
   );
@@ -240,8 +182,8 @@ function DepartmentDetailModal({ item, onClose }) {
   const { colors, scaleFont } = useTheme();
   if (!item) return null;
 
-  const meta = getVisualMeta(item.name);
   const program = findStaticProgram(item.name);
+  const dgsList = getDgsList(item.name);
 
   return (
     <Modal
@@ -259,24 +201,10 @@ function DepartmentDetailModal({ item, onClose }) {
             { backgroundColor: colors.background, borderColor: colors.border },
           ]}
         >
-          {/* Modal Üst Başlık */}
-          <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
-            <View
-              style={[
-                styles.iconWrap,
-                { backgroundColor: `${meta.tint}1F`, borderColor: `${meta.tint}55` },
-              ]}
-            >
-              <Ionicons name={meta.icon} size={22} color={meta.tint} />
-            </View>
-            <View style={styles.modalHeaderText}>
-              <Text style={[styles.tagText, { color: meta.tint, fontSize: scaleFont(11) }]}>
-                {meta.tag}
-              </Text>
-              <Text style={[styles.modalTitle, { color: colors.textPrimary, fontSize: scaleFont(17) }]}>
-                {item.name}
-              </Text>
-            </View>
+          <View style={[styles.modalTop, { borderBottomColor: colors.border }]}>
+            <Text style={[styles.modalTitle, { color: colors.textPrimary, fontSize: scaleFont(17) }]}>
+              {item.name}
+            </Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Kapat"
@@ -289,114 +217,71 @@ function DepartmentDetailModal({ item, onClose }) {
 
           <ScrollView
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.modalContent}
+            contentContainerStyle={styles.modalBody}
           >
-            {/* Özet Bilgi Kutuları */}
-            <View style={styles.statsGrid}>
-              <View style={[styles.statBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <Text style={[styles.statLabel, { color: colors.textSecondary, fontSize: scaleFont(11) }]}>
-                  Eğitim Modeli
+            <View style={[styles.infoRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Text style={[styles.infoLine, { color: colors.textPrimary, fontSize: scaleFont(13) }]}>
+                Süre: {program?.duration || '2 Yıl · Önlisans'} · Model: 3+1 İşletmede Mesleki Eğitim
+              </Text>
+              {program?.osymCode || program?.quota ? (
+                <Text style={[styles.infoSub, { color: colors.textSecondary, fontSize: scaleFont(12.5) }]}>
+                  {program?.osymCode ? `ÖSYM Kodu: ${program.osymCode}` : ''}
+                  {program?.osymCode && program?.quota ? ' · ' : ''}
+                  {program?.quota ? `${program.sourceYear} Kontenjan: ${program.quota}` : ''}
                 </Text>
-                <Text style={[styles.statValue, { color: colors.textPrimary, fontSize: scaleFont(13) }]}>
-                  {program?.duration || '2 Yıl'} · 3+1
-                </Text>
-              </View>
-
-              {program?.quota ? (
-                <View style={[styles.statBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                  <Text style={[styles.statLabel, { color: colors.textSecondary, fontSize: scaleFont(11) }]}>
-                    Kontenjan ({program.sourceYear})
-                  </Text>
-                  <Text style={[styles.statValue, { color: colors.textPrimary, fontSize: scaleFont(13) }]}>
-                    {program.quota} Öğrenci
-                  </Text>
-                </View>
-              ) : null}
-
-              {program?.osymCode ? (
-                <View style={[styles.statBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                  <Text style={[styles.statLabel, { color: colors.textSecondary, fontSize: scaleFont(11) }]}>
-                    ÖSYM Kodu
-                  </Text>
-                  <Text style={[styles.statValue, { color: colors.textPrimary, fontSize: scaleFont(13) }]}>
-                    {program.osymCode}
-                  </Text>
-                </View>
               ) : null}
             </View>
 
-            {/* Program Başkanı */}
             {item.head ? (
-              <View style={[styles.sectionBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <View style={styles.sectionHead}>
-                  <Ionicons name="person-circle-outline" size={17} color={colors.accent} />
-                  <Text style={[styles.sectionTitle, { color: colors.accent, fontSize: scaleFont(13) }]}>
-                    Program Başkanı
-                  </Text>
-                </View>
-                <Text style={[styles.bodyText, { color: colors.textPrimary, fontSize: scaleFont(14), fontWeight: '600' }]}>
+              <View style={[styles.block, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Text style={[styles.blockLabel, { color: colors.accent, fontSize: scaleFont(12) }]}>
+                  Program Başkanı
+                </Text>
+                <Text style={[styles.blockText, { color: colors.textPrimary, fontSize: scaleFont(14) }]}>
                   {item.head}
                 </Text>
               </View>
             ) : null}
 
-            {/* Bölüm Hakkında & Kariyer */}
             {item.shortDesc || program?.employment ? (
-              <View style={[styles.sectionBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <View style={styles.sectionHead}>
-                  <Ionicons name="information-circle-outline" size={17} color={colors.accent} />
-                  <Text style={[styles.sectionTitle, { color: colors.accent, fontSize: scaleFont(13) }]}>
-                    Program Hakkında ve Kariyer Olanakları
-                  </Text>
-                </View>
-                <Text style={[styles.bodyText, { color: colors.textPrimary, fontSize: scaleFont(14) }]}>
+              <View style={[styles.block, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Text style={[styles.blockLabel, { color: colors.accent, fontSize: scaleFont(12) }]}>
+                  Program ve İstihdam Bilgisi
+                </Text>
+                <Text style={[styles.blockText, { color: colors.textPrimary, fontSize: scaleFont(14) }]}>
                   {item.shortDesc || program?.employment}
                 </Text>
               </View>
             ) : null}
 
-            {/* Öne Çıkanlar & Laboratuvarlar */}
             {item.highlights.length > 0 ? (
-              <View style={[styles.sectionBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <View style={styles.sectionHead}>
-                  <Ionicons name="flask-outline" size={17} color={colors.accent} />
-                  <Text style={[styles.sectionTitle, { color: colors.accent, fontSize: scaleFont(13) }]}>
-                    Öne Çıkan Özellikler ve Altyapı
-                  </Text>
-                </View>
-                <View style={styles.pointsList}>
-                  {item.highlights.map((line, index) => (
-                    <View key={`${index}-${line}`} style={styles.pointRow}>
-                      <View style={[styles.dot, { backgroundColor: meta.tint }]} />
-                      <Text style={[styles.pointText, { color: colors.textPrimary, fontSize: scaleFont(13.5) }]}>
-                        {line}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              </View>
-            ) : null}
-
-            {/* DGS Geçiş Bölümleri */}
-            <View style={[styles.sectionBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <View style={styles.sectionHead}>
-                <Ionicons name="trending-up-outline" size={17} color={colors.accent} />
-                <Text style={[styles.sectionTitle, { color: colors.accent, fontSize: scaleFont(13) }]}>
-                  DGS ile Geçiş Yapılabilen Lisans Bölümleri
+              <View style={[styles.block, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Text style={[styles.blockLabel, { color: colors.accent, fontSize: scaleFont(12) }]}>
+                  Öne Çıkan Bilgiler
                 </Text>
-              </View>
-              <View style={styles.dgsWrap}>
-                {meta.dgs.map((target) => (
-                  <View
-                    key={target}
-                    style={[styles.dgsChip, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                  >
-                    <Text style={[styles.dgsText, { color: colors.textPrimary, fontSize: scaleFont(12) }]}>
-                      {target}
+                {item.highlights.map((line, index) => (
+                  <View key={`${index}-${line}`} style={styles.bulletRow}>
+                    <View style={[styles.bullet, { backgroundColor: colors.accent }]} />
+                    <Text style={[styles.bulletText, { color: colors.textPrimary, fontSize: scaleFont(13.5) }]}>
+                      {line}
                     </Text>
                   </View>
                 ))}
               </View>
+            ) : null}
+
+            <View style={[styles.block, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Text style={[styles.blockLabel, { color: colors.accent, fontSize: scaleFont(12) }]}>
+                DGS ile Geçiş Yapılabilecek Lisans Programları
+              </Text>
+              {dgsList.map((target) => (
+                <View key={target} style={styles.bulletRow}>
+                  <View style={[styles.bullet, { backgroundColor: colors.accent }]} />
+                  <Text style={[styles.bulletText, { color: colors.textPrimary, fontSize: scaleFont(13.5) }]}>
+                    {target}
+                  </Text>
+                </View>
+              ))}
             </View>
           </ScrollView>
         </View>
@@ -449,7 +334,7 @@ export default function BolumlerScreen() {
         </Text>
         <View style={[styles.countBadge, { backgroundColor: colors.accentSoft }]}>
           <Text style={[styles.countText, { color: colors.accent, fontSize: scaleFont(12) }]}>
-            {items.length} Program
+            {items.length} Bölüm
           </Text>
         </View>
       </View>
@@ -457,7 +342,7 @@ export default function BolumlerScreen() {
       <OfflineBanner visible={departments.isOffline} />
 
       {!departments.ready && remoteItems.length === 0 ? (
-        <SkeletonList count={4} lines={3} />
+        <SkeletonList count={4} lines={2} />
       ) : (
         <ScrollView
           contentContainerStyle={styles.list}
@@ -471,23 +356,13 @@ export default function BolumlerScreen() {
             />
           }
         >
-          {/* Kurumsal Tanıtım Bandı */}
-          <View
-            style={[
-              styles.heroCard,
-              { backgroundColor: colors.card, borderColor: colors.border },
-            ]}
-          >
-            <View style={styles.heroHeader}>
-              <Ionicons name="school-outline" size={18} color={colors.accent} />
-              <Text style={[styles.heroTitle, { color: colors.textPrimary, fontSize: scaleFont(15) }]}>
-                Ankara Üniversitesi Nallıhan MYO
-              </Text>
-            </View>
-            <Text style={[styles.heroDesc, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>
-              Sektör odaklı 3+1 İşletmede Mesleki Eğitim modeliyle öğrencilerimiz 3 dönem kampüste
-              uygulamalı eğitim, 1 dönem tam zamanlı iş yeri deneyimi kazanır. Detayları görmek için
-              ilgili programa dokunun.
+          <View style={[styles.introBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.introTitle, { color: colors.textPrimary, fontSize: scaleFont(14.5) }]}>
+              Ankara Üniversitesi Nallıhan Meslek Yüksekokulu
+            </Text>
+            <Text style={[styles.introText, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>
+              2 yıllık önlisans programları ve 3+1 işletmede mesleki eğitim modeliyle yürütülür.
+              Ayrıntılı bilgi için ilgili bölüme dokunun.
             </Text>
           </View>
 
@@ -533,119 +408,83 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   countText: { fontWeight: '700' },
-  list: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 32, gap: 14 },
+  list: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 28, gap: 12 },
 
-  heroCard: {
+  introBox: {
     borderWidth: 1,
-    borderRadius: 16,
-    padding: 15,
-    gap: 6,
+    borderRadius: 14,
+    padding: 14,
+    gap: 4,
   },
-  heroHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  heroTitle: { fontWeight: '700' },
-  heroDesc: { lineHeight: 20 },
+  introTitle: { fontWeight: '700' },
+  introText: { lineHeight: 19 },
 
   card: {
     borderWidth: 1,
-    borderRadius: 16,
-    overflow: 'hidden',
-  },
-  cardAccentBar: {
-    height: 3,
-    width: '100%',
-  },
-  cardBody: {
+    borderRadius: 14,
     padding: 14,
-    gap: 11,
+    gap: 10,
   },
-  cardTopRow: {
+  cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 11,
   },
-  iconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    borderWidth: 1,
+  iconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardTitleWrap: {
-    flex: 1,
-    gap: 2,
-  },
-  tagText: {
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-  },
   cardTitle: {
+    flex: 1,
     fontWeight: '700',
     lineHeight: 22,
   },
-  cardSummary: {
+  cardDesc: {
     lineHeight: 20,
   },
-  chipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 7,
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  chipText: {
-    fontWeight: '600',
-  },
-  cardFooter: {
+  metaBar: {
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: 10,
-    marginTop: 2,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
-  footerHint: {
+  metaText: {
+    flex: 1,
+    fontWeight: '600',
+  },
+  detailLink: {
     fontWeight: '700',
   },
 
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(5, 10, 24, 0.72)',
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
     justifyContent: 'flex-end',
   },
   modalSheet: {
-    maxHeight: '88%',
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
+    maxHeight: '86%',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
     borderWidth: 1,
     borderBottomWidth: 0,
     overflow: 'hidden',
   },
-  modalHeader: {
+  modalTop: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 12,
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  modalHeaderText: {
-    flex: 1,
-    gap: 2,
-  },
   modalTitle: {
+    flex: 1,
     fontWeight: '700',
     lineHeight: 22,
   },
@@ -656,79 +495,40 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modalContent: {
+  modalBody: {
     padding: 16,
-    paddingBottom: 30,
+    paddingBottom: 28,
     gap: 12,
   },
-  statsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  statBox: {
-    flexGrow: 1,
-    minWidth: '30%',
+  infoRow: {
     borderWidth: 1,
     borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    gap: 3,
+    padding: 12,
+    gap: 4,
   },
-  statLabel: {
-    fontWeight: '600',
-  },
-  statValue: {
-    fontWeight: '700',
-  },
-  sectionBox: {
+  infoLine: { fontWeight: '700' },
+  infoSub: { fontWeight: '500' },
+  block: {
     borderWidth: 1,
-    borderRadius: 14,
-    padding: 14,
-    gap: 9,
-  },
-  sectionHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  sectionTitle: {
-    fontWeight: '700',
-  },
-  bodyText: {
-    lineHeight: 21,
-  },
-  pointsList: {
+    borderRadius: 12,
+    padding: 13,
     gap: 8,
   },
-  pointRow: {
+  blockLabel: { fontWeight: '700' },
+  blockText: { lineHeight: 21 },
+  bulletRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 9,
+    gap: 8,
   },
-  dot: {
+  bullet: {
     width: 6,
     height: 6,
     borderRadius: 3,
     marginTop: 7,
   },
-  pointText: {
+  bulletText: {
     flex: 1,
     lineHeight: 20,
-    fontWeight: '500',
-  },
-  dgsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 7,
-  },
-  dgsChip: {
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  dgsText: {
-    fontWeight: '600',
   },
 });
