@@ -1,10 +1,10 @@
 /*
 ================================================================================
-DOSYA: mobile/src/shared/utils/menuExcelParser.js
+DOSYA: admin/src/utils/menuExcelParser.js
 NE YAPAR?
-  Ankara Üniversitesi SKS aylık yemek Excel tablolarını ayrıştırmak için
-  paylaşımlı yardımcı modüldür. Tarih hücrelerini ve yemek/kalori satırlarını
-  standart JSON yapısına çevirir.
+  Ankara Üniversitesi SKS aylık yemek Excel tablolarını ayrıştıran tek kaynak
+  yardımcı modüldür. Tarih hücrelerini ve yemek/kalori satırlarını standart
+  JSON yapısına dönüştürür.
 ================================================================================
 */
 
@@ -25,17 +25,18 @@ const TR_MONTHS = [
   'Aralık',
 ]
 
+function pad2(n) {
+  return String(n).padStart(2, '0')
+}
+
 export function formatMonthLabel(monthKey) {
   if (!monthKey || !/^\d{4}-\d{2}$/.test(monthKey)) return ''
   const [year, month] = monthKey.split('-').map(Number)
   return `${TR_MONTHS[month - 1] || ''} ${year}`.trim()
 }
 
-function pad2(n) {
-  return String(n).padStart(2, '0')
-}
-
-function parseExcelDateCell(value) {
+// Excel tarihlerini 3 farklı biçimde (seri sayı, Date nesnesi veya GG.AA.YYYY / YYYY-MM-DD metni) yakalayıp YYYY-MM-DD yapar
+export function parseExcelDateCell(value) {
   if (value == null || value === '') return null
 
   if (typeof value === 'number' && value > 30000 && value < 70000) {
@@ -72,9 +73,10 @@ function trTitleCase(text) {
             .split('-')
             .map((sub) => {
               if (!sub) return sub
-              const first = sub.charAt(0).toLocaleUpperCase('tr-TR')
-              const rest = sub.slice(1).toLocaleLowerCase('tr-TR')
-              return first + rest
+              return (
+                sub.charAt(0).toLocaleUpperCase('tr-TR') +
+                sub.slice(1).toLocaleLowerCase('tr-TR')
+              )
             })
             .join('-'),
         )
@@ -83,7 +85,8 @@ function trTitleCase(text) {
     .join(' ')
 }
 
-function parseItemAndKcal(raw) {
+// Hücre sonundaki "(204 kkal)" kalıbını ayırır; yemek adını Türkçe Başlık Düzenine çevirir
+export function parseItemAndKcal(raw) {
   if (raw == null) return null
   const text = String(raw).replace(/\s+/g, ' ').trim()
   if (!text) return null
@@ -92,19 +95,12 @@ function parseItemAndKcal(raw) {
   if (match) {
     const kcal = Number(match[1])
     const nameRaw = text.slice(0, match.index).replace(/\(\s*$/, '').trim()
-    return {
-      name: trTitleCase(nameRaw),
-      kcal: Number.isFinite(kcal) ? kcal : null,
-    }
+    return { name: trTitleCase(nameRaw), kcal: Number.isFinite(kcal) ? kcal : null }
   }
-
-  return {
-    name: trTitleCase(text),
-    kcal: null,
-  }
+  return { name: trTitleCase(text), kcal: null }
 }
 
-function parseTotalKcal(raw) {
+export function parseTotalKcal(raw) {
   if (raw == null) return null
   const match = String(raw).match(/(\d+)/)
   return match ? Number(match[1]) : null
@@ -113,13 +109,14 @@ function parseTotalKcal(raw) {
 export async function parseMealExcelFile(file) {
   const buffer = await file.arrayBuffer()
   const workbook = XLSX.read(buffer, { type: 'array' })
-  const firstSheetName = workbook.SheetNames[0]
-  if (!firstSheetName) {
-    throw new Error('Excel dosyasında okunabilir sayfa bulunamadı.')
-  }
+  const firstSheet = workbook.SheetNames[0]
+  if (!firstSheet) throw new Error('Excel dosyasında sayfa bulunamadı.')
 
-  const sheet = workbook.Sheets[firstSheetName]
-  const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: null })
+  const rows = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheet], {
+    header: 1,
+    raw: true,
+    defval: null,
+  })
 
   const mealsByDate = {}
   const monthCounts = {}
@@ -132,27 +129,19 @@ export async function parseMealExcelFile(file) {
     const items = []
     for (let col = 1; col <= 4; col += 1) {
       const parsed = parseItemAndKcal(row[col])
-      if (parsed && parsed.name) {
-        items.push(parsed)
-      }
+      if (parsed?.name) items.push(parsed)
     }
-
     if (items.length === 0) continue
 
-    const totalKcal = parseTotalKcal(row[5])
-    mealsByDate[dateKey] = { items, totalKcal }
-
+    mealsByDate[dateKey] = { items, totalKcal: parseTotalKcal(row[5]) }
     const mk = dateKey.slice(0, 7)
     monthCounts[mk] = (monthCounts[mk] || 0) + 1
   }
 
   const count = Object.keys(mealsByDate).length
-  if (count === 0) {
-    throw new Error('Dosyada geçerli tarihli menü satırı bulunamadı.')
-  }
+  if (count === 0) throw new Error('Geçerli tarihli menü satırı bulunamadı.')
 
   const detectedMonthKey = Object.entries(monthCounts).sort((a, b) => b[1] - a[1])[0][0]
-
   return {
     monthKey: detectedMonthKey,
     monthLabel: formatMonthLabel(detectedMonthKey),
@@ -161,6 +150,7 @@ export async function parseMealExcelFile(file) {
   }
 }
 
+// Sadece Öğle veya sadece Akşam yüklendiğinde diğer öğünün mevcut kayıtlarını silmeden tek günde birleştirir
 export function mergeMonthlyDays(existingDays, lunchMap, dinnerMap) {
   const dateSet = new Set([
     ...Object.keys(existingDays || {}),
