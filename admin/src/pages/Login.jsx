@@ -2,21 +2,21 @@
 MİMARİ AÇIKLAMA
 Login, panelin giriş kapısıdır. AdminLayout'un dışındadır. Sol menü
 bu ekranda çizilmez. Form Firebase Auth'a e-posta ve şifre yollar.
-Başarılı oturumda adres Dashboard'a döner.
+Oturum açıldıktan sonra getIdTokenResult() ile admin claim'i
+doğrulanır; yetkiliyse adres Dashboard'a döner.
 
 GÜVENLİK NOTU
-Şifre state'te durur ve gönderilince Firebase'e gider. Konsola,
-adres çubuğuna ve yerel depoya yazılmaz. Hata metni, e-postanın
-kayıtlı olup olmadığını ayırmaz. İkisi de "e-posta veya şifre
-hatalı"dır. Ham Firebase mesajı ekrana basılmaz.
+Bu sayfadaki claim kontrolü yalnızca arayüz katmanında hızlı geri
+bildirim sağlar; asıl veri koruması firestore.rules içindedir.
+Şifre state'te durur ve konsola yazılmaz. Hata metni e-postanın
+kayıtlı olup olmadığını ayırmaz; ham Firebase mesajı ekrana basılmaz.
 
 STATE YÖNETİMİ
 E-posta, şifre, hata ve gönderim hali bu dosyanın useState'idir.
-Oturumun kendisi AuthContext'tedir. Başarıda navigate adres çubuğunu
-değiştirir. Form state'i sayfa değişince kalkar.
+Oturum ve yetki reddi durumu AuthContext'ten okunur.
 */
 import { useState } from 'react'
-import { signInWithEmailAndPassword } from 'firebase/auth'
+import { signInWithEmailAndPassword, signOut } from 'firebase/auth'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { auth } from '../firebase.js'
 import { useAuth } from '../context/auth-state.js'
@@ -37,7 +37,7 @@ function loginErrorMessage(code) {
 
 export default function Login() {
   const navigate = useNavigate()
-  const { currentUser, ready } = useAuth()
+  const { currentUser, ready, authError, clearAuthError } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -58,9 +58,16 @@ export default function Login() {
   async function handleSubmit(event) {
     event.preventDefault()
     setError('')
+    clearAuthError?.()
     setSubmitting(true)
     try {
-      await signInWithEmailAndPassword(auth, email.trim(), password)
+      const credential = await signInWithEmailAndPassword(auth, email.trim(), password)
+      const tokenResult = await credential.user.getIdTokenResult()
+      if (tokenResult?.claims?.admin !== true) {
+        await signOut(auth)
+        setError('Bu hesabın yönetim paneline erişim yetkisi yok.')
+        return
+      }
       navigate('/', { replace: true })
     } catch (err) {
       setError(loginErrorMessage(err?.code))
@@ -68,6 +75,8 @@ export default function Login() {
       setSubmitting(false)
     }
   }
+
+  const visibleError = error || authError
 
   return (
     <main className="grid min-h-screen place-items-center bg-primary p-4">
@@ -103,9 +112,9 @@ export default function Login() {
               className="h-11 rounded-md border border-slate-300 px-3 font-normal text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary"
             />
           </label>
-          {error ? (
+          {visibleError ? (
             <p className="text-sm font-medium text-red-700" role="alert">
-              {error}
+              {visibleError}
             </p>
           ) : null}
           <button

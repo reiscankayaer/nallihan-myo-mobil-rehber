@@ -1,40 +1,79 @@
 /*
 MİMARİ AÇIKLAMA
 Admin panelinin yetkisiz erişime kapanması için state yönetimi.
-onAuthStateChanged, Firebase oturumunu dinler. Sonuç Provider ile
-bütün ağaca iner. AdminLayout bu sağlayıcının içindedir. Sayfa
-kapısı bu dosyada çizilmez. Kapı, auth-state.js içindeki useAuth
-ile bu state'i okuyacak.
+onAuthStateChanged, Firebase oturumunu dinler. Oturum açan kullanıcıda
+getIdTokenResult() ile claims.admin değeri doğrulanır; yetki yoksa
+oturum signOut ile kapatılır ve hata mesajı üretilir.
 
 GÜVENLİK NOTU
-Bu dosya jetonu tarayıcı deposuna kopyalamaz. Firebase kendi
-oturum kaydını tutar. Kullanıcı nesnesi konsola yazılmaz. Çıkış
-Header içindedir. currentUser null ise personel oturumu yoktur.
-ProtectedRoute bu değeri okur.
+Bu kontrol yalnızca arayüz (UI) katmanındaki yönlendirme içindir.
+Asıl yazma koruması sunucu tarafında firestore.rules içindeki
+`request.auth.token.admin == true` kuralıyla sağlanır. Jeton yerel
+depoya kopyalanmaz, kullanıcı nesnesi konsola yazılmaz.
 
 STATE YÖNETİMİ
-currentUser, oturumdaki personeldir. Yoksa null kalır. ready, ilk
-dinleme bitmeden ekranın "giriş yok" sanmaması içindir. İkisi
-useState'tir. Dinleyici bileşen kalkınca bırakılır.
+currentUser, admin yetkisi doğrulanmış personeldir. ready, ilk
+doğrulama tamamlanmadan yönlendirme yapılmaması içindir. authError,
+admin yetkisi olmayan hesapla giriş denendiğinde Login ekranında
+gösterilecek Türkçe uyarı metnidir.
 */
-import { useEffect, useState } from 'react'
-import { onAuthStateChanged } from 'firebase/auth'
+import { useCallback, useEffect, useState } from 'react'
+import { onAuthStateChanged, signOut } from 'firebase/auth'
 import { auth } from '../firebase.js'
 import { AuthContext } from './auth-state.js'
+
+const UNAUTHORIZED_MSG = 'Bu hesabın yönetim paneline erişim yetkisi yok.'
 
 export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null)
   const [ready, setReady] = useState(false)
+  const [authError, setAuthError] = useState('')
+
+  const clearAuthError = useCallback(() => setAuthError(''), [])
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
-      setCurrentUser(nextUser)
-      setReady(true)
+    let active = true
+
+    const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
+      if (!nextUser) {
+        if (!active) return
+        setCurrentUser(null)
+        setReady(true)
+        return
+      }
+
+      try {
+        const tokenResult = await nextUser.getIdTokenResult()
+        if (!active) return
+
+        if (tokenResult?.claims?.admin === true) {
+          setCurrentUser(nextUser)
+          setAuthError('')
+        } else {
+          await signOut(auth)
+          if (!active) return
+          setCurrentUser(null)
+          setAuthError(UNAUTHORIZED_MSG)
+        }
+      } catch {
+        await signOut(auth).catch(() => {})
+        if (!active) return
+        setCurrentUser(null)
+        setAuthError('Yetki bilgisi doğrulanamadı. Yeniden giriş yapın.')
+      } finally {
+        if (active) setReady(true)
+      }
     })
-    return unsubscribe
+
+    return () => {
+      active = false
+      unsubscribe()
+    }
   }, [])
 
   return (
-    <AuthContext.Provider value={{ currentUser, ready }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ currentUser, ready, authError, clearAuthError }}>
+      {children}
+    </AuthContext.Provider>
   )
 }
