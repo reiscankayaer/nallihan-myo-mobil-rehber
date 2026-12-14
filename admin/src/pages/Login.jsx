@@ -2,7 +2,7 @@
 MİMARİ AÇIKLAMA
 Login, panelin giriş kapısıdır. AdminLayout'un dışındadır. Sol menü
 bu ekranda çizilmez. Form Firebase Auth'a e-posta ve şifre yollar.
-Oturum açıldıktan sonra getIdTokenResult() ile admin claim'i
+Oturum açıldıktan sonra getIdTokenResult(true) ile güncel admin claim'i
 doğrulanır; yetkiliyse adres Dashboard'a döner.
 
 GÜVENLİK NOTU
@@ -55,6 +55,18 @@ export default function Login() {
     return <Navigate to="/" replace />
   }
 
+  function handleEmailChange(event) {
+    setEmail(event.target.value)
+    if (error) setError('')
+    if (authError) clearAuthError?.()
+  }
+
+  function handlePasswordChange(event) {
+    setPassword(event.target.value)
+    if (error) setError('')
+    if (authError) clearAuthError?.()
+  }
+
   async function handleSubmit(event) {
     event.preventDefault()
     setError('')
@@ -62,7 +74,7 @@ export default function Login() {
     setSubmitting(true)
     try {
       const credential = await signInWithEmailAndPassword(auth, email.trim(), password)
-      const tokenResult = await credential.user.getIdTokenResult()
+      const tokenResult = await credential.user.getIdTokenResult(true)
       if (tokenResult?.claims?.admin !== true) {
         await signOut(auth)
         setError('Bu hesabın yönetim paneline erişim yetkisi yok.')
@@ -96,7 +108,7 @@ export default function Login() {
               autoComplete="username"
               required
               value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              onChange={handleEmailChange}
               className="h-11 rounded-md border border-slate-300 px-3 font-normal text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary"
             />
           </label>
@@ -108,7 +120,7 @@ export default function Login() {
               autoComplete="current-password"
               required
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              onChange={handlePasswordChange}
               className="h-11 rounded-md border border-slate-300 px-3 font-normal text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary"
             />
           </label>
