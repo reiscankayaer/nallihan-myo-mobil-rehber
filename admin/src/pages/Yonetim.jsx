@@ -305,10 +305,6 @@ function StaffRecord({ item, onNotice }) {
   const [pendingDelete, setPendingDelete] = useState(false)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    setForm(formFrom(item))
-  }, [item])
-
   async function handleSave(event) {
     event.preventDefault()
     const next = payloadFrom(form)
@@ -491,7 +487,7 @@ export default function Yonetim() {
             </h2>
             {rows.length === 0 ? <p className="text-sm text-slate-600">Bu başlıkta kayıt yok.</p> : null}
             {rows.map((item) => (
-              <StaffRecord key={item.id} item={item} onNotice={setNotice} />
+              <StaffRecord key={`${item.id}-${item.createdAtMs || 0}`} item={item} onNotice={setNotice} />
             ))}
           </div>
         )

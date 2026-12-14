@@ -192,7 +192,9 @@ function normalizeImageUrl(raw) {
       const u = new URL(url)
       const inner = u.searchParams.get('imgurl')
       if (inner) url = decodeURIComponent(inner).trim()
-    } catch (_) {}
+    } catch {
+      // geçersiz URL yok sayılır
+    }
   }
   const wikiMatch = url.match(/commons\.wikimedia\.org\/wiki\/(File:[^?#]+)/i)
   if (wikiMatch) {
@@ -265,7 +267,7 @@ function PhotoManager({ photos, onChange, onError }) {
         next.push(dataUrl)
       }
       onChange(next)
-    } catch (_) {
+    } catch {
       onError('Görsel işlenemedi; JPG, PNG veya WebP formatında bir dosya seçin.')
     } finally {
       setBusy(false)
@@ -730,7 +732,7 @@ function CitySlidesManager({ onNotice }) {
         })
       }
       setSlides(next)
-    } catch (_) {
+    } catch {
       setError('Görsel işlenemedi; JPG, PNG veya WebP seçin.')
     } finally {
       setBusy(false)

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Outlet } from 'react-router-dom'
-import AdminTour, { hasSeenAdminTour } from './AdminTour.jsx'
+import AdminTour from './AdminTour.jsx'
 import Header from './Header.jsx'
 import Sidebar from './Sidebar.jsx'
+import { hasSeenAdminTour } from '../utils/adminTourStorage.js'
 
 export default function AdminLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -54,7 +55,6 @@ export default function AdminLayout() {
       />
 
       <div className="relative min-h-screen md:pl-64">
-        {/* Sayfa ortası büyük ve belirgin Ankara Üniversitesi filigranı */}
         <div
           aria-hidden="true"
           className="pointer-events-none fixed inset-0 z-10 flex items-center justify-center select-none md:pl-64"
@@ -77,11 +77,12 @@ export default function AdminLayout() {
         </main>
       </div>
 
-      <AdminTour
-        open={tourOpen}
-        onClose={() => setTourOpen(false)}
-        onEnsureMenu={handleEnsureMenu}
-      />
+      {tourOpen ? (
+        <AdminTour
+          onClose={() => setTourOpen(false)}
+          onEnsureMenu={handleEnsureMenu}
+        />
+      ) : null}
     </div>
   )
 }

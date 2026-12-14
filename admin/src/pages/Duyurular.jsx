@@ -28,7 +28,9 @@ function normalizeImageValue(raw) {
       const u = new URL(val)
       const inner = u.searchParams.get('imgurl')
       if (inner) val = decodeURIComponent(inner).trim()
-    } catch (_) {}
+    } catch {
+      // geçersiz URL yok sayılır
+    }
   }
   return val
 }
@@ -77,7 +79,7 @@ function Fields({ form, onChange, onError }) {
     try {
       const dataUrl = await compressAnnouncementImage(file)
       onChange('gorsel', dataUrl)
-    } catch (_) {
+    } catch {
       onError('Görsel işlenemedi; JPG, PNG veya WebP formatında bir dosya seçin.')
     } finally {
       setBusy(false)

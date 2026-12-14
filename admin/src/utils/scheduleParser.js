@@ -175,7 +175,7 @@ export async function parseScheduleFile(file, fallbackCity = 'ankara', onProgres
   const mime = String(file.type || '').toLowerCase()
   const name = String(file.name || '').toLowerCase()
 
-  let rawText = ''
+  let rawText
   let posterImage = ''
 
   if (mime.startsWith('image/') || /\.(png|jpe?g|webp)$/.test(name)) {

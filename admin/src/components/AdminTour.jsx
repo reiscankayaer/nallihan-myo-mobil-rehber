@@ -1,7 +1,6 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, Sparkles, X } from 'lucide-react'
-
-const STORAGE_KEY = 'nmyo_admin_tour_seen'
+import { markAdminTourSeen } from '../utils/adminTourStorage.js'
 
 const STEPS = [
   {
@@ -61,39 +60,26 @@ const STEPS = [
   },
 ]
 
-export function hasSeenAdminTour() {
-  try {
-    return window.localStorage.getItem(STORAGE_KEY) === 'true'
-  } catch {
-    return false
-  }
-}
-
-export function markAdminTourSeen() {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, 'true')
-  } catch {}
-}
-
-export default function AdminTour({ open, onClose, onEnsureMenu }) {
+export default function AdminTour({ onClose, onEnsureMenu }) {
   const [stepIdx, setStepIdx] = useState(0)
   const [rect, setRect] = useState(null)
 
   const step = STEPS[stepIdx]
   const isLast = stepIdx === STEPS.length - 1
 
-  useEffect(() => {
-    if (open) setStepIdx(0)
-  }, [open])
+  const handleFinish = useCallback(() => {
+    markAdminTourSeen()
+    onEnsureMenu?.(false)
+    onClose?.()
+  }, [onClose, onEnsureMenu])
 
   useEffect(() => {
-    if (!open || !step) return
-    const needsSidebar = step.target.startsWith('nav-')
-    onEnsureMenu?.(needsSidebar)
-  }, [open, step, onEnsureMenu])
+    if (!step) return
+    onEnsureMenu?.(step.target.startsWith('nav-'))
+  }, [step, onEnsureMenu])
 
   useLayoutEffect(() => {
-    if (!open || !step) return undefined
+    if (!step) return undefined
 
     const measure = () => {
       const el = document.querySelector(`[data-tour="${step.target}"]`)
@@ -121,10 +107,9 @@ export default function AdminTour({ open, onClose, onEnsureMenu }) {
       window.removeEventListener('resize', measure)
       window.removeEventListener('scroll', measure, true)
     }
-  }, [open, stepIdx, step])
+  }, [stepIdx, step])
 
   useEffect(() => {
-    if (!open) return undefined
     const onKey = (e) => {
       if (e.key === 'Escape') handleFinish()
       else if (e.key === 'ArrowRight' || e.key === 'Enter') {
@@ -136,22 +121,15 @@ export default function AdminTour({ open, onClose, onEnsureMenu }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, isLast])
+  }, [isLast, handleFinish])
 
-  function handleFinish() {
-    markAdminTourSeen()
-    onEnsureMenu?.(false)
-    onClose?.()
-  }
-
-  if (!open || !step) return null
+  if (!step) return null
 
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1200
   const vh = typeof window !== 'undefined' ? window.innerHeight : 800
   const cardW = Math.min(340, vw - 24)
   const pad = 6
 
-  // Baloncuğu vurgulu öğenin sağına (veya sığmazsa altına) hizala
   let bubbleLeft = Math.round((vw - cardW) / 2)
   let bubbleTop = Math.round(vh / 2 - 100)
   let arrowSide = 'none'
@@ -177,10 +155,8 @@ export default function AdminTour({ open, onClose, onEnsureMenu }) {
 
   return (
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Panel rehber turu">
-      {/* Tıklamaları yakalayan perde */}
       <div className="fixed inset-0" onClick={handleFinish} />
 
-      {/* Spot ışığı çerçevesi (çevresini karartır) */}
       {rect ? (
         <div
           className="pointer-events-none fixed rounded-lg border-2 border-secondary transition-all duration-200"
@@ -196,7 +172,6 @@ export default function AdminTour({ open, onClose, onEnsureMenu }) {
         <div className="pointer-events-none fixed inset-0 bg-slate-950/60" />
       )}
 
-      {/* Konuşma Baloncuğu */}
       <div
         style={{ top: bubbleTop, left: bubbleLeft, width: cardW }}
         className="fixed rounded-xl border-2 border-secondary bg-white p-4 shadow-2xl transition-all duration-200"
@@ -226,7 +201,6 @@ export default function AdminTour({ open, onClose, onEnsureMenu }) {
         <h2 className="mt-2 text-base font-bold text-primary">{step.title}</h2>
         <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{step.body}</p>
 
-        {/* İlerleme noktaları */}
         <div className="mt-3 flex items-center gap-1">
           {STEPS.map((s, idx) => (
             <span
