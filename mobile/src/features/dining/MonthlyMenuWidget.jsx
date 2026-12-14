@@ -8,17 +8,17 @@ NE YAPAR?
   saate göre canlı yemekhane servis durumu rozeti gösterir.
 
 VERİ AKIŞI:
-  - Dışarıdan `menu` prop'u alır ({ monthLabel, days: { 'YYYY-MM-DD': { lunch, dinner } } }).
-  - İlk açılışta bugünün tarihini seçer; saat 15:00 sonrasıysa veya o gün
-    öğle servisi yoksa otomatik Akşam Menüsü sekmesine geçer.
-  - Her 60 saniyede bir cihaz saatini kontrol ederek canlı servis durumunu
+- Dışarıdan `menu` prop'u alır ({ monthLabel, days: { 'YYYY-MM-DD': { lunch, dinner } } }).
+- İlk açılışta bugünün tarihini seçer; saat 13:30 (öğle bitişi) sonrasıysa
+    veya o gün öğle servisi yoksa otomatik Akşam Menüsü sekmesine geçer.
+- Her 60 saniyede bir cihaz saatini kontrol ederek canlı servis durumunu
     (açık / sıradaki öğüne kalan süre / servis bitti) günceller.
 
 ÖNEMLİ FONKSİYONLAR:
-  - getLiveDiningStatus(now, todayRecord): Anlık dakikaya göre canlı yemekhane
+- getLiveDiningStatus(now, todayRecord): Anlık dakikaya göre canlı yemekhane
     durum metnini ve rengini hesaplar.
-  - formatRemaining(mins): Dakika farkını "1 sa 25 dk" veya "42 dk" biçimine çevirir.
-  - MealSlide: Tek bir öğünün (Öğle veya Akşam) yemek ve kalori satırlarını çizer.
+- formatRemaining(mins): Dakika farkını "1 sa 25 dk" veya "42 dk" biçimine çevirir.
+- MealSlide: Tek bir öğünün (Öğle veya Akşam) yemek ve kalori satırlarını çizer.
 ================================================================================
 */
 
@@ -45,10 +45,10 @@ const DAY_CHIP_WIDTH = 50;
 const DAY_CHIP_GAP = 6;
 
 // Servis saatleri dakika cinsinden (00:00'dan itibaren)
-const LUNCH_START = 11 * 60 + 30;  // 11:30
-const LUNCH_END = 14 * 60;         // 14:00
-const DINNER_START = 17 * 60;      // 17:00
-const DINNER_END = 19 * 60 + 30;   // 19:30
+const LUNCH_START = 12 * 60;         // 12:00
+const LUNCH_END = 13 * 60 + 30;      // 13:30
+const DINNER_START = 18 * 60;        // 18:00
+const DINNER_END = 19 * 60;          // 19:00
 
 function getTodayKey() {
   const now = new Date();
@@ -118,7 +118,7 @@ function getLiveDiningStatus(now, todayRecord) {
 function MealSlide({ type, meal, width, onSwitchMeal }) {
   const { colors, scaleFont } = useTheme();
   const isLunch = type === 'lunch';
-  const timeText = isLunch ? '11:30 – 14:00' : '17:00 – 19:30';
+  const timeText = isLunch ? '12:00 – 13:30' : '18:00 – 19:00';
   const iconName = isLunch ? 'sunny-outline' : 'moon-outline';
 
   if (!meal || !Array.isArray(meal.items) || meal.items.length === 0) {
@@ -227,11 +227,21 @@ export default function MonthlyMenuWidget({
 
   const dateStripRef = useRef(null);
   const pagerRef = useRef(null);
+  const programmaticTargetRef = useRef(null);
+  const programmaticTimerRef = useRef(null);
 
   // Canlı geri sayım rozetini dakikada bir güncelle
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 60000);
     return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (programmaticTimerRef.current) {
+        clearTimeout(programmaticTimerRef.current);
+      }
+    };
   }, []);
 
   const todayKey = useMemo(() => getTodayKey(), [now]);
@@ -248,11 +258,12 @@ export default function MonthlyMenuWidget({
 
   const [selectedDate, setSelectedDate] = useState(initialDateKey);
 
-  // Saat 15:00'ten sonraysa veya o gün öğle yemeği yoksa doğrudan Akşam sekmesinde aç
+  // Öğle servisi bittiyse (13:30 sonrası) veya o gün öğle yemeği yoksa doğrudan Akşam sekmesinde aç
   const [activeTab, setActiveTab] = useState(() => {
     const rec = initialDateKey ? menu?.days?.[initialDateKey] : null;
-    const isAfterLunch = new Date().getHours() >= 15;
-    if (!rec?.lunch || isAfterLunch) return 1;
+    const current = new Date();
+    const nowMins = current.getHours() * 60 + current.getMinutes();
+    if (!rec?.lunch || nowMins >= LUNCH_END) return 1;
     return 0;
   });
 
@@ -281,9 +292,37 @@ export default function MonthlyMenuWidget({
     pagerRef.current.scrollTo({ x: activeTab * pagerWidth, animated: false });
   }, [pagerWidth]);
 
+  function syncTabFromOffset(offsetX) {
+    if (!pagerWidth) return;
+    const page = offsetX >= pagerWidth * 0.5 ? 1 : 0;
+
+    if (programmaticTargetRef.current !== null) {
+      if (Math.abs(offsetX - programmaticTargetRef.current * pagerWidth) < 4) {
+        programmaticTargetRef.current = null;
+      }
+      return;
+    }
+
+    setActiveTab((prev) => (prev === page ? prev : page));
+  }
+
+  function handleScrollSettled(offsetX) {
+    if (!pagerWidth) return;
+    programmaticTargetRef.current = null;
+    const page = Math.round(offsetX / pagerWidth) >= 1 ? 1 : 0;
+    setActiveTab((prev) => (prev === page ? prev : page));
+  }
+
   function switchMeal(index) {
     setActiveTab(index);
     if (pagerWidth && pagerRef.current) {
+      programmaticTargetRef.current = index;
+      if (programmaticTimerRef.current) {
+        clearTimeout(programmaticTimerRef.current);
+      }
+      programmaticTimerRef.current = setTimeout(() => {
+        programmaticTargetRef.current = null;
+      }, 450);
       pagerRef.current.scrollTo({ x: index * pagerWidth, animated: true });
     }
   }
@@ -545,10 +584,10 @@ export default function MonthlyMenuWidget({
             decelerationRate="fast"
             snapToInterval={pagerWidth}
             disableIntervalMomentum
-            onMomentumScrollEnd={(e) => {
-              const page = Math.round(e.nativeEvent.contentOffset.x / pagerWidth);
-              setActiveTab(page === 1 ? 1 : 0);
-            }}
+            scrollEventThrottle={16}
+            onScroll={(e) => syncTabFromOffset(e.nativeEvent.contentOffset.x)}
+            onScrollEndDrag={(e) => handleScrollSettled(e.nativeEvent.contentOffset.x)}
+            onMomentumScrollEnd={(e) => handleScrollSettled(e.nativeEvent.contentOffset.x)}
           >
             <MealSlide
               type="lunch"
