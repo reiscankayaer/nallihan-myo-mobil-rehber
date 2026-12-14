@@ -678,6 +678,15 @@ async function compressSlideImage(file) {
   return canvas.toDataURL('image/jpeg', 0.72)
 }
 
+function extractYouTubeIdAdmin(raw) {
+  if (typeof raw !== 'string') return ''
+  const trimmed = raw.trim()
+  if (!trimmed) return ''
+  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed
+  const m = trimmed.match(/(?:youtube\.com\/watch\?.*v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/|youtube\.com\/live\/)([a-zA-Z0-9_-]{11})/)
+  return m?.[1] || ''
+}
+
 function CitySlidesManager({ onNotice }) {
   const [open, setOpen] = useState(false)
   const [slides, setSlides] = useState([])
@@ -714,6 +723,7 @@ function CitySlidesManager({ onNotice }) {
         }
         next.push({
           id: `slide-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          type: 'image',
           title: 'Nallıhan',
           caption: '',
           url: dataUrl,
@@ -728,13 +738,33 @@ function CitySlidesManager({ onNotice }) {
   }
 
   function handleAddUrl() {
-    const clean = normalizeImageUrl(newUrl)
+    const raw = newUrl.trim()
+    if (!raw) return
+    const ytId = extractYouTubeIdAdmin(raw)
+    if (ytId) {
+      setError('')
+      setSlides((cur) => [
+        ...cur,
+        {
+          id: `yt-${Date.now()}`,
+          type: 'youtube',
+          youtubeId: ytId,
+          title: 'Nallıhan Tanıtım',
+          caption: '',
+          url: `https://www.youtube.com/watch?v=${ytId}`,
+        },
+      ])
+      setNewUrl('')
+      return
+    }
+    const clean = normalizeImageUrl(raw)
     if (!clean) return
     setError('')
     setSlides((cur) => [
       ...cur,
       {
         id: `slide-${Date.now()}`,
+        type: 'image',
         title: 'Nallıhan',
         caption: '',
         url: clean,
@@ -767,17 +797,22 @@ function CitySlidesManager({ onNotice }) {
     try {
       const cleaned = slides
         .filter((s) => typeof s.url === 'string' && s.url.trim())
-        .map((s, i) => ({
-          id: s.id || `slide-${i}`,
-          title: String(s.title || '').trim().slice(0, 80),
-          caption: String(s.caption || '').trim().slice(0, 140),
-          url: s.url.trim(),
-        }))
+        .map((s, i) => {
+          const ytId = extractYouTubeIdAdmin(s.youtubeId || s.url)
+          return {
+            id: s.id || `slide-${i}`,
+            type: ytId ? 'youtube' : 'image',
+            youtubeId: ytId || '',
+            title: String(s.title || '').trim().slice(0, 80),
+            caption: String(s.caption || '').trim().slice(0, 140),
+            url: ytId ? `https://www.youtube.com/watch?v=${ytId}` : s.url.trim(),
+          }
+        })
       await setDoc(doc(db, 'settings', 'citySlides'), {
         slides: cleaned,
         updatedAt: serverTimestamp(),
       })
-      onNotice(`Şehrimiz kapak slider görselleri güncellendi (${cleaned.length} fotoğraf).`)
+      onNotice(`Şehrimiz kapak slider içeriği güncellendi (${cleaned.length} öğe).`)
     } catch (err) {
       setError(`Kaydedilemedi: ${err?.message || 'bilinmiyor'}`)
     } finally {
@@ -792,7 +827,7 @@ function CitySlidesManager({ onNotice }) {
         onClick={() => setOpen((v) => !v)}
         className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-bold text-amber-950 hover:bg-amber-50"
       >
-        <span>Şehrimiz Üst Kapak Görselleri (Slider) — {slides.length} fotoğraf</span>
+        <span>Şehrimiz Üst Kapak Fotoğraf & YouTube Video Slider — {slides.length} öğe</span>
         <span className="text-amber-800">{open ? '▲' : '▼'}</span>
       </button>
 
@@ -800,7 +835,7 @@ function CitySlidesManager({ onNotice }) {
         <div className="flex flex-col gap-4 border-t border-amber-200 bg-white p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-slate-600">
-              Mobildeki Şehrimiz sekmesinin en üstünde 5 saniyede bir dönen Nallıhan kapak fotoğrafları. Yüklediğinizde "Örnek görsel" yazısı otomatik kalkar.
+              Mobildeki Şehrimiz sekmesinin en üstünde dönen fotoğraf ve YouTube videolarını buradan yönetin. Fotoğraf yükleyebilir veya doğrudan YouTube video linki yapıştırabilirsiniz.
             </p>
             <label className="cursor-pointer rounded-lg bg-amber-900 px-3 py-1.5 text-xs font-semibold text-amber-50 hover:bg-amber-800">
               {busy ? 'Yükleniyor...' : '+ Kapak Fotoğrafı Seç'}
@@ -819,89 +854,89 @@ function CitySlidesManager({ onNotice }) {
             <input
               className={FIELD}
               value={newUrl}
-              placeholder="veya doğrudan görsel bağlantısı yapıştırın"
+              placeholder="YouTube video linki veya görsel adresi yapıştırın..."
               onChange={(e) => setNewUrl(e.target.value)}
             />
             <button
               type="button"
               onClick={handleAddUrl}
-              className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              className="shrink-0 rounded-lg border border-amber-800 px-3 py-2 text-xs font-bold text-amber-950 hover:bg-amber-50"
             >
-              URL Ekle
+              + Link Ekle
             </button>
           </div>
 
-          {slides.length > 0 ? (
-            <div className="flex flex-col gap-3">
-              {slides.map((slide, idx) => (
-                <div
-                  key={slide.id || idx}
-                  className="grid grid-cols-1 items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 md:grid-cols-[120px_1fr_auto]"
-                >
-                  <img
-                    src={slide.url}
-                    alt={slide.title || `Kapak ${idx + 1}`}
-                    className="h-20 w-full rounded-md border border-slate-300 object-cover md:w-28"
-                  />
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {error ? <p className="text-xs font-semibold text-red-700">{error}</p> : null}
+
+          {slides.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">
+              Henüz kapak fotoğrafı veya YouTube videosu eklenmedi. Yukarıdan fotoğraf seçin veya YouTube linki yapıştırıp kaydedin.
+            </p>
+          ) : (
+            <div className="grid gap-3 md:grid-cols-2">
+              {slides.map((slide, idx) => {
+                const ytId = extractYouTubeIdAdmin(slide.youtubeId || slide.url)
+                const previewSrc = ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : slide.url
+                return (
+                  <div key={slide.id || idx} className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                    <div className="relative h-36 w-full overflow-hidden rounded-md bg-slate-900">
+                      <img src={previewSrc} alt={slide.title || 'Kapak'} className="h-full w-full object-cover" />
+                      {ytId ? (
+                        <span className="absolute left-2 top-2 rounded bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white shadow">
+                          YouTube Video
+                        </span>
+                      ) : (
+                        <span className="absolute left-2 top-2 rounded bg-slate-900/80 px-2 py-0.5 text-[11px] font-bold text-white">
+                          Fotoğraf
+                        </span>
+                      )}
+                      <div className="absolute right-2 top-2 flex gap-1">
+                        {idx > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => moveFirst(idx)}
+                            className="rounded bg-slate-900/80 px-2 py-1 text-[11px] font-semibold text-white hover:bg-slate-900"
+                          >
+                            İlk Sıraya Al
+                          </button>
+                        ) : (
+                          <span className="rounded bg-amber-600 px-2 py-1 text-[11px] font-bold text-white">1. Slayt</span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => removeSlide(idx)}
+                          className="rounded bg-red-700 px-2 py-1 text-[11px] font-semibold text-white hover:bg-red-800"
+                        >
+                          Sil
+                        </button>
+                      </div>
+                    </div>
                     <input
                       className={FIELD}
                       value={slide.title || ''}
-                      placeholder="Başlık (Örn: Nallıhan Kuş Cenneti)"
+                      placeholder="Başlık (ör. Nallıhan Kuş Cenneti)"
                       onChange={(e) => updateSlide(idx, 'title', e.target.value)}
                     />
                     <input
                       className={FIELD}
                       value={slide.caption || ''}
-                      placeholder="Kısa alt yazı (Örn: İlçenin simge noktası)"
+                      placeholder="Kısa alt açıklama (isteğe bağlı)"
                       onChange={(e) => updateSlide(idx, 'caption', e.target.value)}
                     />
                   </div>
-                  <div className="flex items-center gap-2">
-                    {idx > 0 ? (
-                      <button
-                        type="button"
-                        onClick={() => moveFirst(idx)}
-                        className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                      >
-                        1. Yap
-                      </button>
-                    ) : (
-                      <span className="rounded-md bg-amber-100 px-2 py-1 text-xs font-bold text-amber-900">
-                        İlk Kare
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => removeSlide(idx)}
-                      className="rounded-md border border-red-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
-                    >
-                      Sil
-                    </button>
-                  </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
-          ) : (
-            <p className="text-xs text-slate-500">
-              Henüz özel kapak fotoğrafı yüklenmedi; mobil uygulama şimdilik örnek görselleri gösteriyor.
-            </p>
           )}
-
-          {error ? (
-            <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
-              {error}
-            </p>
-          ) : null}
 
           <div className="flex justify-end">
             <button
               type="button"
               disabled={saving}
               onClick={handleSave}
-              className="rounded-lg bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+              className="rounded-lg bg-amber-900 px-4 py-2 text-xs font-bold text-amber-50 hover:bg-amber-800 disabled:opacity-60"
             >
-              {saving ? 'Kaydediliyor...' : 'Kapak Görsellerini Kaydet'}
+              {saving ? 'Kaydediliyor...' : 'Kapak Slider Değişikliklerini Kaydet'}
             </button>
           </div>
         </div>

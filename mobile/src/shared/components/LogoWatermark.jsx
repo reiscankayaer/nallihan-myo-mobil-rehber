@@ -11,7 +11,7 @@ NE YAPAR?
 import { Image, StyleSheet, View } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
 
-const APP_LOGO = require('../../../assets/icon.png');
+const APP_LOGO = require('../../../assets/ankara-logo.png');
 
 export default function LogoWatermark() {
   const { isDark } = useTheme();

@@ -14,6 +14,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import ScalePressable from '../../shared/components/ScalePressable';
 import { useTheme } from '../../shared/context/ThemeContext';
 
+const TIME_RE = /\b(?:[01]?\d|2[0-3])[:.][0-5]\d\b/;
+
 function parsePhones(raw) {
   if (!raw || typeof raw !== 'string') return [];
   return raw
@@ -30,49 +32,118 @@ function parsePhones(raw) {
     .filter(Boolean);
 }
 
-function splitTimeChips(value) {
-  if (!value || typeof value !== 'string') return { chips: [], plainText: '' };
+function normalizeTimes(text) {
+  return text.replace(/\b([01]?\d|2[0-3])\.([0-5]\d)\b/g, '$1:$2').trim();
+}
+
+function parseScheduleGroups(value) {
+  if (!value || typeof value !== 'string') return [];
   const trimmed = value.trim();
-  if (!trimmed) return { chips: [], plainText: '' };
+  if (!trimmed) return [];
 
-  const parts = trimmed.split(',').map((s) => s.trim()).filter(Boolean);
-  const allShortTimes =
-    parts.length > 0 && parts.every((p) => /^([01]?\d|2[0-3])[:.][0-5]\d$/.test(p));
+  const segments = trimmed
+    .split(/\s*\|\s*|\n+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
 
-  if (allShortTimes) {
-    return { chips: parts.map((p) => p.replace('.', ':')), plainText: '' };
-  }
-  return { chips: [], plainText: trimmed };
+  return segments.map((seg) => {
+    if (!TIME_RE.test(seg)) {
+      return { label: '', chips: [], subChips: [], plainText: seg };
+    }
+
+    let label = '';
+    let rest = seg;
+
+    const labelMatch = seg.match(/^([^\d:][^:]{1,38}):\s*(.+)$/);
+    if (labelMatch && TIME_RE.test(labelMatch[2])) {
+      label = labelMatch[1].trim();
+      rest = labelMatch[2].trim();
+    }
+
+    let mainPart = rest;
+    let subChips = [];
+    const parenMatch = rest.match(/^([^(]+?)\s*\(([^)]+)\)\s*$/);
+    if (parenMatch && TIME_RE.test(parenMatch[2])) {
+      mainPart = parenMatch[1].trim();
+      subChips = parenMatch[2]
+        .split(/\s*[,;/]\s*/)
+        .map(normalizeTimes)
+        .filter(Boolean);
+    }
+
+    const chips = mainPart
+      .split(/\s*[,;/]\s*/)
+      .map(normalizeTimes)
+      .filter(Boolean);
+
+    return { label, chips, subChips, plainText: '' };
+  });
+}
+
+function returnDirectionTitle(route, isEgo) {
+  if (route.cityKey === 'ankara' && isEgo) return 'Ulus’tan Dönüş';
+  if (route.cityKey === 'eskisehir') return 'Eskişehir’den Dönüş';
+  return `${route.cityLabel || 'Karşı'}’dan Dönüş`;
 }
 
 function ScheduleBlock({ title, value, palette, scaleFont }) {
-  const { chips, plainText } = splitTimeChips(value);
-  if (!chips.length && !plainText) return null;
+  const groups = parseScheduleGroups(value);
+  if (!groups.length) return null;
 
   return (
     <View style={[styles.scheduleBlock, { backgroundColor: palette.innerBg, borderColor: palette.divider }]}>
       <Text style={[styles.scheduleTitle, { color: palette.muted, fontSize: scaleFont(11.5) }]}>
         {title}
       </Text>
-      {chips.length > 0 ? (
-        <View style={styles.chipsWrap}>
-          {chips.map((t, i) => (
-            <View
-              key={`${t}-${i}`}
-              style={[styles.timeChip, { backgroundColor: palette.chipBg, borderColor: palette.chipBorder }]}
-            >
-              <Ionicons name="time-outline" size={12} color={palette.accent} />
-              <Text style={[styles.timeChipText, { color: palette.title, fontSize: scaleFont(13) }]}>
-                {t}
+
+      <View style={styles.groupsWrap}>
+        {groups.map((group, gIdx) => (
+          <View
+            key={`${group.label}-${gIdx}`}
+            style={[
+              styles.groupRow,
+              gIdx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.divider, paddingTop: 8 },
+            ]}
+          >
+            {group.label ? (
+              <Text style={[styles.groupLabel, { color: palette.accent, fontSize: scaleFont(11.5) }]}>
+                {group.label}
               </Text>
-            </View>
-          ))}
-        </View>
-      ) : (
-        <Text style={[styles.plainSchedule, { color: palette.body, fontSize: scaleFont(13) }]}>
-          {plainText}
-        </Text>
-      )}
+            ) : null}
+
+            {group.chips.length > 0 ? (
+              <View style={styles.chipsWrap}>
+                {group.chips.map((t, i) => (
+                  <View
+                    key={`${t}-${i}`}
+                    style={[styles.timeChip, { backgroundColor: palette.chipBg, borderColor: palette.chipBorder }]}
+                  >
+                    <Ionicons name="time-outline" size={12} color={palette.accent} />
+                    <Text style={[styles.timeChipText, { color: palette.title, fontSize: scaleFont(13) }]}>
+                      {t}
+                    </Text>
+                  </View>
+                ))}
+                {group.subChips.map((s, i) => (
+                  <View
+                    key={`sub-${s}-${i}`}
+                    style={[styles.subChip, { backgroundColor: palette.subChipBg, borderColor: palette.divider }]}
+                  >
+                    <Ionicons name="location-outline" size={11} color={palette.muted} />
+                    <Text style={[styles.subChipText, { color: palette.body, fontSize: scaleFont(12) }]}>
+                      {s}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            ) : (
+              <Text style={[styles.plainSchedule, { color: palette.body, fontSize: scaleFont(13) }]}>
+                {group.plainText}
+              </Text>
+            )}
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
@@ -97,6 +168,7 @@ export default function TransportRouteCard({ route }) {
         divider: isEgo ? 'rgba(147, 197, 253, 0.18)' : 'rgba(205, 162, 92, 0.2)',
         innerBg: isEgo ? 'rgba(15, 23, 42, 0.6)' : 'rgba(26, 17, 11, 0.65)',
         chipBg: isEgo ? 'rgba(30, 64, 175, 0.35)' : 'rgba(140, 89, 48, 0.26)',
+        subChipBg: isEgo ? 'rgba(15, 23, 42, 0.85)' : 'rgba(42, 27, 17, 0.8)',
         chipBorder: isEgo ? 'rgba(147, 197, 253, 0.4)' : 'rgba(223, 192, 112, 0.38)',
         accent: isEgo ? '#93C5FD' : '#E6C27A',
       }
@@ -109,13 +181,13 @@ export default function TransportRouteCard({ route }) {
         divider: isEgo ? '#DBEAFE' : '#E4D3BA',
         innerBg: isEgo ? '#FFFFFF' : '#F3E9DA',
         chipBg: isEgo ? '#EFF6FF' : '#EFE2CE',
+        subChipBg: isEgo ? '#F8FAFC' : '#F7EFE3',
         chipBorder: isEgo ? '#93C5FD' : '#C9A875',
         accent: isEgo ? '#1D4ED8' : '#7C4D25',
       };
 
   const activeFrom = period === 'weekend' ? route.weekendFromNallihan : route.weekdayFromNallihan;
   const activeTo = period === 'weekend' ? route.weekendToNallihan : route.weekdayToNallihan;
-  const targetLabel = route.cityKey === 'ankara' && isEgo ? 'Ulus’tan' : `${route.cityLabel || 'Karşı'}’dan`;
 
   return (
     <View style={[styles.card, { backgroundColor: palette.cardBg, borderColor: palette.border }]}>
@@ -176,7 +248,6 @@ export default function TransportRouteCard({ route }) {
           </View>
         ) : null}
 
-        {/* Hafta İçi / Hafta Sonu Geçişi */}
         {hasWeekend ? (
           <View style={[styles.periodRow, { backgroundColor: palette.innerBg, borderColor: palette.divider }]}>
             <Pressable
@@ -225,7 +296,7 @@ export default function TransportRouteCard({ route }) {
           scaleFont={scaleFont}
         />
         <ScheduleBlock
-          title={`${targetLabel} Dönüş`}
+          title={returnDirectionTitle(route, isEgo)}
           value={activeTo}
           palette={palette}
           scaleFont={scaleFont}
@@ -252,13 +323,12 @@ export default function TransportRouteCard({ route }) {
           </Text>
         ) : null}
 
-        {/* Telefonlar */}
         {phoneItems.length > 0 ? (
           <View style={styles.phonesWrap}>
             {phoneItems.map((ph) => (
               <ScalePressable
                 key={ph.label}
-                onPress={() => Linking.openURL(`tel:${ph.tel}`).catch(() => {})}
+                onPress={() => Linking.openURL(`${'tel'}:${ph.tel}`).catch(() => {})}
                 style={[
                   styles.phoneBtn,
                   { borderColor: palette.chipBorder, backgroundColor: palette.innerBg },
@@ -273,7 +343,6 @@ export default function TransportRouteCard({ route }) {
           </View>
         ) : null}
 
-        {/* Orijinal Tarife Afişi */}
         {route.posterImage ? (
           <ScalePressable
             onPress={() => setPosterOpen(true)}
@@ -380,12 +449,21 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     padding: 11,
-    gap: 7,
+    gap: 8,
   },
   scheduleTitle: {
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 0.4,
+  },
+  groupsWrap: {
+    gap: 8,
+  },
+  groupRow: {
+    gap: 6,
+  },
+  groupLabel: {
+    fontWeight: '700',
   },
   chipsWrap: {
     flexDirection: 'row',
@@ -403,6 +481,18 @@ const styles = StyleSheet.create({
   },
   timeChipText: {
     fontWeight: '700',
+  },
+  subChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  subChipText: {
+    fontWeight: '600',
   },
   plainSchedule: {
     lineHeight: 19,

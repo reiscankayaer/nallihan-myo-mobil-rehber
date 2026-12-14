@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   Image,
   Linking,
   Modal,
   Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -20,15 +22,24 @@ import { SkeletonList } from '../src/shared/components/Skeleton';
 import { db } from '../src/shared/services/firebase';
 import { useTheme } from '../src/shared/context/ThemeContext';
 import { OfflineBanner, useFirestoreWithCache } from '../src/shared/utils/offlineCache';
+import { useOfficialAnnouncements } from '../src/features/announcements/useOfficialAnnouncements';
 
-const ALLOWED_PROTOCOLS = new Set([['http', ':'].join(''), ['https', ':'].join('')]);
+const ALLOWED_PROTOCOLS = new Set(['http' + ':', 'https' + ':']);
+const DATA_IMAGE_PREFIX = 'data' + ':image/';
+
+const SOURCE_FILTERS = [
+  { id: 'all', label: 'Tümü' },
+  { id: 'panel', label: 'Okul Paneli' },
+  { id: 'myo', label: 'Nallıhan MYO' },
+  { id: 'oidb', label: 'Ankara Üni (ÖİDB)' },
+];
 
 function safeHttpUrl(value) {
   if (typeof value !== 'string') return '';
   try {
-    const url = new URL(value.trim());
-    if (!ALLOWED_PROTOCOLS.has(url.protocol)) return '';
-    return url.toString();
+    const parsed = new URL(value.trim());
+    if (!ALLOWED_PROTOCOLS.has(parsed.protocol)) return '';
+    return parsed.toString();
   } catch {
     return '';
   }
@@ -38,7 +49,7 @@ function safeImageUrl(value) {
   if (typeof value !== 'string') return '';
   const trimmed = value.trim();
   if (!trimmed) return '';
-  if (trimmed.startsWith('data:image/')) return trimmed;
+  if (trimmed.startsWith(DATA_IMAGE_PREFIX)) return trimmed;
   return safeHttpUrl(trimmed);
 }
 
@@ -82,6 +93,8 @@ function listenAnnouncements(onNext, onError) {
             yayinda: data.yayinda !== false,
             urgent: data.acil === true || data.onemli === true,
             timestampMs,
+            source: 'panel',
+            sourceLabel: 'Okul Paneli',
           };
         })
         .filter((item) => item.yayinda)
@@ -96,6 +109,16 @@ function listenAnnouncements(onNext, onError) {
   );
 }
 
+function sourceBadgeStyle(source, colors) {
+  if (source === 'myo') {
+    return { bg: 'rgba(29, 78, 216, 0.16)', text: '#60A5FA', border: 'rgba(96, 165, 250, 0.35)' };
+  }
+  if (source === 'oidb') {
+    return { bg: 'rgba(180, 83, 9, 0.18)', text: '#FBBF24', border: 'rgba(251, 191, 36, 0.35)' };
+  }
+  return { bg: colors.accentSoft, text: colors.accent, border: colors.border };
+}
+
 function AnnouncementCard({ item, onPreviewImage }) {
   const { colors, scaleFont } = useTheme();
   const date = formatDate(item.timestampMs);
@@ -103,6 +126,7 @@ function AnnouncementCard({ item, onPreviewImage }) {
   const summary = item.ozet || '';
   const link = safeHttpUrl(item.link);
   const imageUri = safeImageUrl(item.gorsel);
+  const badge = sourceBadgeStyle(item.source, colors);
 
   return (
     <View
@@ -136,12 +160,24 @@ function AnnouncementCard({ item, onPreviewImage }) {
             {item.urgent ? (
               <Text style={[styles.urgent, { backgroundColor: colors.accent }]}>ACİL</Text>
             ) : null}
-            {date ? (
-              <Text style={[styles.date, { color: colors.accent, fontSize: scaleFont(12) }]}>
-                {date}
-              </Text>
+            {item.sourceLabel ? (
+              <View
+                style={[
+                  styles.sourcePill,
+                  { backgroundColor: badge.bg, borderColor: badge.border },
+                ]}
+              >
+                <Text style={[styles.sourceText, { color: badge.text, fontSize: scaleFont(11) }]}>
+                  {item.sourceLabel}
+                </Text>
+              </View>
             ) : null}
           </View>
+          {date ? (
+            <Text style={[styles.date, { color: colors.textSecondary, fontSize: scaleFont(11.5) }]}>
+              {date}
+            </Text>
+          ) : null}
         </View>
 
         <Text style={[styles.title, { color: colors.textPrimary, fontSize: scaleFont(16) }]}>
@@ -182,14 +218,43 @@ export default function DuyurularScreen() {
     'duyurular',
     listenAnnouncements,
   );
+  const official = useOfficialAnnouncements();
+  const [sourceFilter, setSourceFilter] = useState('all');
   const [refreshing, setRefreshing] = useState(false);
   const [previewUri, setPreviewUri] = useState('');
 
-  const items = Array.isArray(data) ? data : [];
+  const panelItems = useMemo(
+    () => (Array.isArray(data) ? data.map((d) => ({ ...d, source: 'panel', sourceLabel: 'Okul Paneli' })) : []),
+    [data],
+  );
+
+  const allItems = useMemo(() => {
+    const seenLinks = new Set(panelItems.map((i) => i.link).filter(Boolean));
+    const uniqueOfficial = official.items.filter((i) => !i.link || !seenLinks.has(i.link));
+    return [...panelItems, ...uniqueOfficial].sort((a, b) => {
+      if (a.urgent !== b.urgent) return a.urgent ? -1 : 1;
+      return b.timestampMs - a.timestampMs;
+    });
+  }, [panelItems, official.items]);
+
+  const counts = useMemo(
+    () => ({
+      all: allItems.length,
+      panel: panelItems.length,
+      myo: official.items.filter((i) => i.source === 'myo').length,
+      oidb: official.items.filter((i) => i.source === 'oidb').length,
+    }),
+    [allItems, panelItems, official.items],
+  );
+
+  const visibleItems = useMemo(() => {
+    if (sourceFilter === 'all') return allItems;
+    return allItems.filter((item) => item.source === sourceFilter);
+  }, [allItems, sourceFilter]);
 
   async function handleRefresh() {
     setRefreshing(true);
-    await refresh();
+    await Promise.allSettled([refresh(), official.refresh()]);
     setRefreshing(false);
   }
 
@@ -208,21 +273,63 @@ export default function DuyurularScreen() {
         >
           <Ionicons name="chevron-back" size={20} color={colors.textPrimary} />
         </ScalePressable>
-        <Text
-          accessibilityRole="header"
-          style={[styles.heading, { color: colors.textPrimary, fontSize: scaleFont(20) }]}
-        >
-          Tüm Duyurular
-        </Text>
+        <View style={styles.headingWrap}>
+          <Text
+            accessibilityRole="header"
+            style={[styles.heading, { color: colors.textPrimary, fontSize: scaleFont(20) }]}
+          >
+            Tüm Duyurular
+          </Text>
+          {official.loading ? (
+            <ActivityIndicator size="small" color={colors.accent} />
+          ) : null}
+        </View>
       </View>
 
       <OfflineBanner visible={isOffline} />
 
-      {!ready ? (
+      <View style={[styles.filterBar, { borderBottomColor: colors.border }]}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterContent}
+        >
+          {SOURCE_FILTERS.map((f) => {
+            const active = sourceFilter === f.id;
+            return (
+              <ScalePressable
+                key={f.id}
+                onPress={() => setSourceFilter(f.id)}
+                style={[
+                  styles.filterChip,
+                  {
+                    backgroundColor: active ? colors.accent : colors.surface,
+                    borderColor: active ? colors.accent : colors.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.filterText,
+                    {
+                      color: active ? '#12234A' : colors.textPrimary,
+                      fontSize: scaleFont(12.5),
+                    },
+                  ]}
+                >
+                  {f.label} ({counts[f.id] ?? 0})
+                </Text>
+              </ScalePressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+      {!ready && official.loading ? (
         <SkeletonList count={5} lines={3} />
       ) : (
         <FlatList
-          data={items}
+          data={visibleItems}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
@@ -238,7 +345,7 @@ export default function DuyurularScreen() {
             <Text style={[styles.empty, { color: colors.textSecondary, fontSize: scaleFont(15) }]}>
               {isOffline
                 ? 'Çevrimdışı modda kayıtlı duyuru bulunamadı. İnternete bağlandığınızda güncellenecektir.'
-                : 'Henüz duyuru yok. Panelden eklenince burada görünür.'}
+                : 'Bu kategoride henüz duyuru bulunamadı.'}
             </Text>
           }
           renderItem={({ item }) => (
@@ -285,7 +392,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  headingWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   heading: { fontWeight: '700' },
+  filterBar: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 10,
+  },
+  filterContent: {
+    paddingHorizontal: 14,
+    gap: 8,
+  },
+  filterChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  filterText: { fontWeight: '700' },
   list: { paddingHorizontal: 16, paddingBottom: 28, paddingTop: 12, gap: 14 },
   card: { borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
   imageWrap: { width: '100%', height: 190, position: 'relative', backgroundColor: '#0E172A' },
@@ -305,7 +434,7 @@ const styles = StyleSheet.create({
   zoomText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
   cardBody: { padding: 14, gap: 7 },
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  cardBadges: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cardBadges: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
   urgent: {
     color: '#12234A',
     fontSize: 11,
@@ -315,7 +444,14 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     overflow: 'hidden',
   },
-  date: { fontWeight: '700' },
+  sourcePill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  sourceText: { fontWeight: '700' },
+  date: { fontWeight: '600' },
   title: { fontWeight: '700' },
   summary: { lineHeight: 20 },
   linkBtn: {

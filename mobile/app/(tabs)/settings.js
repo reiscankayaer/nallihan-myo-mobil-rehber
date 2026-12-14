@@ -27,16 +27,20 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Linking,
   Modal,
+  Platform,
   Share,
   StyleSheet,
   Switch,
   Text,
   View,
 } from 'react-native';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { db } from '../../src/shared/services/firebase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import OnboardingScreen from '../../src/features/onboarding/OnboardingScreen';
+import DeveloperCard from '../../src/features/settings/DeveloperCard';
 import ScreenFrame from '../../src/shared/components/ScreenFrame';
 import ScalePressable from '../../src/shared/components/ScalePressable';
 import InfoModal from '../../src/shared/components/InfoModal';
@@ -48,8 +52,21 @@ const LEVEL_LABEL = {
   large: 'Büyük',
 };
 
-const SHARE_URL = ['https', '://nallihanmyo.ankara.edu.tr/'].join('');
-const SHARE_MESSAGE = `Nallıhan MYO Mobil Rehber uygulamasını incele: ${SHARE_URL}`;
+const DEFAULT_APP_URL = (process.env.EXPO_PUBLIC_APP_URL || 'https://nallihan-myo-mobil-rehber-mobile.vercel.app').trim();
+const SHARE_INTRO =
+  'Nallıhan MYO Mobil Rehber — Kampüs duyuruları, yemekhane menüsü, EGO 677 & ÖTA 577-3 saatleri ve akademik takvim tek uygulamada!';
+
+function resolveShareUrl(customUrl) {
+  const candidate = String(customUrl || DEFAULT_APP_URL || '').trim();
+  if (/^https?:\/\//i.test(candidate)) return candidate;
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    const origin = window.location?.origin || '';
+    if (/^https?:\/\//i.test(origin) && !/localhost|127\.0\.0\.1/i.test(origin)) {
+      return origin;
+    }
+  }
+  return '';
+}
 const SCHOOL_MAIL = 'nmyo@ankara.edu.tr';
 
 // Önbellek temizlenirken ASLA silinmeyecek kullanıcı tercihi / rekor anahtarları
@@ -171,12 +188,43 @@ function ActionRow({ icon, label, subtitle, onPress, last, danger = false }) {
   );
 }
 
-async function shareApp(setNotice) {
+async function shareApp(customUrl, setNotice) {
+  const url = resolveShareUrl(customUrl);
+  const message = url ? `${SHARE_INTRO}\n${url}` : SHARE_INTRO;
+
+  if (Platform.OS === 'web' && typeof navigator !== 'undefined') {
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share(
+          url
+            ? { title: 'Nallıhan MYO Mobil Rehber', text: SHARE_INTRO, url }
+            : { title: 'Nallıhan MYO Mobil Rehber', text: SHARE_INTRO },
+        );
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(message);
+        setNotice(url ? `Uygulama bağlantısı kopyalandı: ${url}` : 'Paylaşım metni panoya kopyalandı.');
+        return;
+      }
+    } catch {}
+    setNotice(message);
+    return;
+  }
+
   try {
-    await Share.share({ message: SHARE_MESSAGE, url: SHARE_URL });
+    await Share.share(
+      url
+        ? { title: 'Nallıhan MYO Mobil Rehber', message, url }
+        : { title: 'Nallıhan MYO Mobil Rehber', message },
+    );
   } catch (error) {
     if (String(error?.message || '').includes('not supported')) {
-      setNotice(SHARE_MESSAGE);
+      setNotice(message);
     }
   }
 }
@@ -188,6 +236,19 @@ function mailSchool() {
 
 export default function AyarlarScreen() {
   const { colors, isDark, fontSizeLevel, setFontSizeLevel, toggleMode, scaleFont } = useTheme();
+  const [shareUrl, setShareUrl] = useState(DEFAULT_APP_URL);
+
+  useEffect(() => {
+    if (!db) return undefined;
+    return onSnapshot(
+      doc(db, 'settings', 'contact'),
+      (snap) => {
+        const url = snap.exists() ? String(snap.data()?.appShareUrl || '').trim() : '';
+        setShareUrl(url || DEFAULT_APP_URL);
+      },
+      () => {},
+    );
+  }, []);
 
   const [notices, setNotices] = useState({
     duyurular: false,
@@ -355,7 +416,7 @@ export default function AyarlarScreen() {
         <ActionRow
           icon="share-social-outline"
           label="Uygulamayı Arkadaşınla Paylaş"
-          onPress={() => shareApp(setNotice)}
+          onPress={() => shareApp(shareUrl, setNotice)}
           last
         />
       </SettingsGroup>
@@ -390,14 +451,7 @@ export default function AyarlarScreen() {
         />
       </SettingsGroup>
 
-      <View style={styles.signature}>
-        <Text style={[styles.signatureText, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
-          Geliştirici: Reiscan Kayaer (ReisCode.dev) · Bilgisayar Programcılığı
-        </Text>
-        <Text style={[styles.signatureText, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
-          Ankara Üniversitesi Nallıhan MYO · v1.0.0
-        </Text>
-      </View>
+      <DeveloperCard />
 
       {/* KVKK ve Gizlilik Modalı */}
       <InfoModal

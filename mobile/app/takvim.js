@@ -2,30 +2,31 @@
 ================================================================================
 DOSYA: mobile/app/takvim.js
 NE YAPAR?
-  Admin panelinden yüklenen resmi Akademik Takvim görselini yüksek
-  çözünürlüklü ve yakınlaştırılabilir (1x - 4x) biçimde gösterir.
-
-VERİ AKIŞI:
-  - Firestore `academicCalendar/current` belgesindeki `imageData` (base64 veri
-    URI) alanını `useFirestoreWithCache` ile dinler.
-  - İnternet yoksa cihazdaki son kayıtlı takvim görseli gösterilir.
-  - iOS'ta iki parmakla yakınlaştırma, Android ve Web'de sağ alttaki +/-/Sıfırla
-    kontrolleri aynı 1x–4x aralığını yönetir.
-
-ÖNEMLİ FONKSİYONLAR:
-  - listenCalendar(onNext, onError): Firestore dinleyicisi; yalnızca güvenli
-    `data:image/` önekli görselleri kabul eder.
-  - changeZoom(next) / resetZoom(): Görsel ölçeğini güvenli sınırda tutar.
+  Admin panelinden PDF/DOCX olarak yüklenen Akademik Takvim satırlarını
+  aranabilir ve filtrelenebilir kartlar hâlinde sunar. Okul açılışı, uyum
+  haftası, vizeler, finaller ve tatiller üstte "Öne Çıkan Tarihler" bölümünde
+  vurgulanır. İsteğe bağlı eklenen takvim görseli de tam ekran açılabilir.
 ================================================================================
 */
 
-import { useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import {
+  Image,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { doc, onSnapshot } from 'firebase/firestore';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
+import { normalizeTurkish } from '../src/features/campus/CampusSearch';
 import LogoWatermark from '../src/shared/components/LogoWatermark';
 import ScalePressable from '../src/shared/components/ScalePressable';
 import { SkeletonBox } from '../src/shared/components/Skeleton';
@@ -33,9 +34,32 @@ import { db } from '../src/shared/services/firebase';
 import { useTheme } from '../src/shared/context/ThemeContext';
 import { OfflineBanner, useFirestoreWithCache } from '../src/shared/utils/offlineCache';
 
-const MIN_ZOOM = 1;
-const MAX_ZOOM = 4;
-const ZOOM_STEP = 0.5;
+const CATEGORY_INFO = {
+  acilis: { label: 'Okul Açılışı', icon: 'school-outline', color: '#2563EB', bg: 'rgba(37,99,235,0.14)' },
+  uyum: { label: 'Uyum Haftası', icon: 'sparkles-outline', color: '#7C3AED', bg: 'rgba(124,58,237,0.14)' },
+  vize: { label: 'Vize', icon: 'document-text-outline', color: '#D97706', bg: 'rgba(217,119,6,0.16)' },
+  final: { label: 'Final', icon: 'ribbon-outline', color: '#E11D48', bg: 'rgba(225,29,72,0.14)' },
+  butunleme: { label: 'Bütünleme', icon: 'refresh-circle-outline', color: '#EA580C', bg: 'rgba(234,88,12,0.14)' },
+  tatil: { label: 'Tatil', icon: 'sunny-outline', color: '#059669', bg: 'rgba(5,150,105,0.14)' },
+  kayit: { label: 'Kayıt / Ders', icon: 'clipboard-outline', color: '#0284C7', bg: 'rgba(2,132,199,0.14)' },
+  diger: { label: 'Genel', icon: 'calendar-outline', color: '#64748B', bg: 'rgba(100,116,139,0.14)' },
+};
+
+const TERM_ORDER = [
+  { key: 'guz', label: 'Güz Yarıyılı' },
+  { key: 'bahar', label: 'Bahar Yarıyılı' },
+  { key: 'genel', label: 'Genel ve Resmi Tatiller' },
+];
+
+const FILTERS = [
+  { id: 'all', label: 'Tümü' },
+  { id: 'featured', label: 'Öne Çıkanlar' },
+  { id: 'exams', label: 'Sınavlar' },
+  { id: 'opening', label: 'Açılış & Uyum' },
+  { id: 'tatil', label: 'Tatiller' },
+  { id: 'guz', label: 'Güz' },
+  { id: 'bahar', label: 'Bahar' },
+];
 
 function listenCalendar(onNext, onError) {
   return onSnapshot(
@@ -46,34 +70,96 @@ function listenCalendar(onNext, onError) {
         typeof data.imageData === 'string' && data.imageData.startsWith('data:image/')
           ? data.imageData
           : '';
-      onNext({ imageData });
+      const events = Array.isArray(data.events) ? data.events : [];
+      const title = typeof data.title === 'string' && data.title ? data.title : 'Akademik Takvim';
+      onNext({ title, events, imageData });
     },
     onError,
+  );
+}
+
+function EventCard({ item, highlight }) {
+  const { colors, scaleFont } = useTheme();
+  const meta = CATEGORY_INFO[item.category] || CATEGORY_INFO.diger;
+
+  return (
+    <View
+      style={[
+        styles.card,
+        {
+          backgroundColor: colors.card,
+          borderColor: highlight ? colors.accent : colors.border,
+          borderLeftColor: meta.color,
+        },
+      ]}
+    >
+      <View style={styles.cardTop}>
+        <View style={[styles.catBadge, { backgroundColor: meta.bg }]}>
+          <Ionicons name={meta.icon} size={13} color={meta.color} />
+          <Text style={[styles.catText, { color: meta.color, fontSize: scaleFont(11) }]}>
+            {meta.label}
+          </Text>
+        </View>
+        {item.dateText ? (
+          <View style={[styles.datePill, { backgroundColor: colors.surface }]}>
+            <Ionicons name="time-outline" size={12} color={colors.accent} />
+            <Text style={[styles.dateText, { color: colors.textPrimary, fontSize: scaleFont(12) }]}>
+              {item.dateText}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+
+      <Text style={[styles.cardTitle, { color: colors.textPrimary, fontSize: scaleFont(14.5) }]}>
+        {item.title}
+      </Text>
+    </View>
   );
 }
 
 export default function TakvimScreen() {
   const router = useRouter();
   const { colors, scaleFont } = useTheme();
-  const calendar = useFirestoreWithCache('academic-calendar', listenCalendar);
+  const calendar = useFirestoreWithCache('academic-calendar-v2', listenCalendar);
 
-  const [frameWidth, setFrameWidth] = useState(0);
-  const [ratio, setRatio] = useState(0.7);
-  const [zoom, setZoom] = useState(MIN_ZOOM);
-  const [zoomKey, setZoomKey] = useState(0);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [imageOpen, setImageOpen] = useState(false);
 
+  const title = calendar.data?.title || 'Akademik Takvim';
+  const events = calendar.data?.events || [];
   const imageData = calendar.data?.imageData || '';
-  const imageWidth = Math.max(frameWidth, 1) * zoom;
-  const imageHeight = imageWidth * ratio;
 
-  function changeZoom(next) {
-    setZoom(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, next)));
-  }
+  const featuredEvents = useMemo(
+    () => events.filter((ev) => ev.featured),
+    [events],
+  );
 
-  function resetZoom() {
-    setZoom(MIN_ZOOM);
-    setZoomKey((value) => value + 1);
-  }
+  const filteredEvents = useMemo(() => {
+    const q = normalizeTurkish(query);
+    return events.filter((ev) => {
+      if (filter === 'featured' && !ev.featured) return false;
+      if (filter === 'exams' && !['vize', 'final', 'butunleme'].includes(ev.category)) return false;
+      if (filter === 'opening' && !['acilis', 'uyum'].includes(ev.category)) return false;
+      if (filter === 'tatil' && ev.category !== 'tatil') return false;
+      if (filter === 'guz' && ev.term !== 'guz') return false;
+      if (filter === 'bahar' && ev.term !== 'bahar') return false;
+      if (!q) return true;
+
+      const meta = CATEGORY_INFO[ev.category] || CATEGORY_INFO.diger;
+      const hay = normalizeTurkish(`${ev.title} ${ev.dateText} ${meta.label} ${ev.term}`);
+      return hay.includes(q);
+    });
+  }, [events, query, filter]);
+
+  const groupedByTerm = useMemo(() => {
+    return TERM_ORDER.map((term) => ({
+      ...term,
+      items: filteredEvents.filter((ev) => (ev.term || 'genel') === term.key),
+    })).filter((g) => g.items.length > 0);
+  }, [filteredEvents]);
+
+  const isSearchingOrFiltered = query.trim().length > 0 || filter !== 'all';
 
   return (
     <SafeAreaView
@@ -92,116 +178,167 @@ export default function TakvimScreen() {
         >
           <Ionicons name="chevron-back" size={20} color={colors.textPrimary} />
         </ScalePressable>
-        <Text
-          accessibilityRole="header"
-          style={[styles.heading, { color: colors.textPrimary, fontSize: scaleFont(20) }]}
-        >
-          Akademik Takvim
-        </Text>
-        {imageData ? (
-          <View style={[styles.zoomBadge, { backgroundColor: colors.accentSoft }]}>
-            <Text style={[styles.zoomBadgeText, { color: colors.accent }]}>
-              {Math.round(zoom * 100)}%
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text
+            numberOfLines={1}
+            accessibilityRole="header"
+            style={[styles.heading, { color: colors.textPrimary, fontSize: scaleFont(19) }]}
+          >
+            Akademik Takvim
+          </Text>
+          {title !== 'Akademik Takvim' ? (
+            <Text numberOfLines={1} style={[styles.subHeading, { color: colors.textSecondary, fontSize: scaleFont(11.5) }]}>
+              {title}
             </Text>
-          </View>
+          ) : null}
+        </View>
+        {imageData ? (
+          <ScalePressable
+            onPress={() => setImageOpen(true)}
+            style={[styles.imgBtn, { backgroundColor: colors.accentSoft }]}
+          >
+            <Ionicons name="image-outline" size={16} color={colors.accent} />
+            <Text style={[styles.imgBtnText, { color: colors.accent }]}>Görsel</Text>
+          </ScalePressable>
         ) : null}
       </View>
 
       <OfflineBanner visible={calendar.isOffline} />
 
+      {/* Arama Çubuğu */}
+      {events.length > 0 ? (
+        <View style={styles.controlsWrap}>
+          <View style={[styles.searchBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Ionicons name="search" size={18} color={colors.accent} />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Vize, final, uyum, tatil veya ay ara..."
+              placeholderTextColor={colors.textSecondary}
+              autoCorrect={false}
+              style={[
+                styles.searchInput,
+                { color: colors.textPrimary, fontSize: scaleFont(14) },
+                Platform.OS === 'web' ? { outlineStyle: 'none' } : null,
+              ]}
+            />
+            {query.length > 0 ? (
+              <Pressable onPress={() => setQuery('')} hitSlop={8} style={styles.clearBtn}>
+                <Ionicons name="close-circle" size={18} color={colors.textSecondary} />
+              </Pressable>
+            ) : null}
+          </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipsRow}
+          >
+            {FILTERS.map((f) => {
+              const active = filter === f.id;
+              return (
+                <Pressable
+                  key={f.id}
+                  onPress={() => setFilter(f.id)}
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: active ? colors.accent : colors.card,
+                      borderColor: active ? colors.accent : colors.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.chipText,
+                      { color: active ? '#12234A' : colors.textPrimary, fontSize: scaleFont(12.5) },
+                    ]}
+                  >
+                    {f.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      ) : null}
+
       {!calendar.ready ? (
         <View style={styles.skeletonWrap}>
-          <SkeletonBox width="100%" height={360} radius={16} />
+          <SkeletonBox width="100%" height={92} radius={12} />
+          <SkeletonBox width="100%" height={92} radius={12} />
+          <SkeletonBox width="100%" height={92} radius={12} />
         </View>
-      ) : null}
-
-      {calendar.ready && !imageData ? (
+      ) : events.length === 0 && !imageData ? (
         <View style={styles.emptyWrap}>
-          <Ionicons name="calendar-outline" size={34} color={colors.accent} />
+          <Ionicons name="calendar-outline" size={36} color={colors.accent} />
           <Text style={[styles.empty, { color: colors.textSecondary, fontSize: scaleFont(15) }]}>
-            Akademik takvim görseli henüz eklenmedi. Admin panelinden yüklendiğinde burada görünecektir.
+            Akademik takvim henüz eklenmedi. Admin panelinden PDF veya Word dosyası yüklendiğinde burada aranabilir olarak görünecektir.
           </Text>
         </View>
-      ) : null}
-
-      {imageData ? (
-        <View
-          style={styles.stage}
-          onLayout={(event) => setFrameWidth(event.nativeEvent.layout.width)}
-        >
-          <ScrollView
-            key={zoomKey}
-            style={styles.stageScroll}
-            contentContainerStyle={styles.stageContent}
-            maximumZoomScale={MAX_ZOOM}
-            minimumZoomScale={MIN_ZOOM}
-            bouncesZoom
-            centerContent={zoom === MIN_ZOOM}
-            showsVerticalScrollIndicator
-          >
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator
-              contentContainerStyle={styles.imageRow}
-            >
-              <Image
-                source={{ uri: imageData }}
-                accessibilityLabel="Akademik takvim görseli"
-                resizeMode="contain"
-                onLoad={(event) => {
-                  const source = event?.nativeEvent?.source || event?.nativeEvent || {};
-                  const width = source.width || event?.nativeEvent?.width;
-                  const height = source.height || event?.nativeEvent?.height;
-                  if (width > 0 && height > 0) setRatio(height / width);
-                }}
-                style={{ width: imageWidth, height: imageHeight }}
-              />
-            </ScrollView>
-          </ScrollView>
-
-          {/* Sağ Alt Yakınlaştırma Kontrol Çubuğu */}
-          <View
-            style={[
-              styles.zoomDock,
-              { backgroundColor: colors.card, borderColor: colors.accent },
-            ]}
-          >
-            <ScalePressable
-              accessibilityRole="button"
-              accessibilityLabel="Uzaklaştır"
-              disabled={zoom <= MIN_ZOOM}
-              haptic="selection"
-              onPress={() => changeZoom(Math.round((zoom - ZOOM_STEP) * 10) / 10)}
-              style={[styles.zoomButton, zoom <= MIN_ZOOM && { opacity: 0.4 }]}
-            >
-              <Ionicons name="remove" size={20} color={colors.textPrimary} />
-            </ScalePressable>
-
-            <ScalePressable
-              accessibilityRole="button"
-              accessibilityLabel="Yakınlaştır"
-              disabled={zoom >= MAX_ZOOM}
-              haptic="selection"
-              onPress={() => changeZoom(Math.round((zoom + ZOOM_STEP) * 10) / 10)}
-              style={[styles.zoomButton, zoom >= MAX_ZOOM && { opacity: 0.4 }]}
-            >
-              <Ionicons name="add" size={20} color={colors.textPrimary} />
-            </ScalePressable>
-
-            <ScalePressable
-              accessibilityRole="button"
-              accessibilityLabel="Yakınlaştırmayı sıfırla"
-              haptic="selection"
-              onPress={resetZoom}
-              style={[styles.resetButton, { borderLeftColor: colors.border }]}
-            >
-              <Text style={[styles.resetLabel, { color: colors.accent, fontSize: scaleFont(13) }]}>
-                Sıfırla
+      ) : (
+        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+          {/* Arama/filtre yokken en üstte Öne Çıkan Tarihler */}
+          {!isSearchingOrFiltered && featuredEvents.length > 0 ? (
+            <View style={styles.section}>
+              <View style={styles.sectionHeader}>
+                <Ionicons name="star" size={16} color={colors.accent} />
+                <Text style={[styles.sectionTitle, { color: colors.textPrimary, fontSize: scaleFont(15.5) }]}>
+                  Öne Çıkan Tarihler
+                </Text>
+              </View>
+              <Text style={[styles.sectionHint, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
+                Okul açılışı, uyum haftası, vizeler, finaller ve resmi tatiller
               </Text>
-            </ScalePressable>
-          </View>
+              <View style={styles.list}>
+                {featuredEvents.map((ev) => (
+                  <EventCard key={`feat-${ev.id}`} item={ev} highlight />
+                ))}
+              </View>
+            </View>
+          ) : null}
+
+          {/* Dönemlere göre tüm / filtrelenmiş liste */}
+          {groupedByTerm.length === 0 && events.length > 0 ? (
+            <Text style={[styles.noResult, { color: colors.textSecondary, fontSize: scaleFont(14) }]}>
+              Aramanızla eşleşen akademik takvim kaydı bulunamadı.
+            </Text>
+          ) : (
+            groupedByTerm.map((group) => (
+              <View key={group.key} style={styles.section}>
+                <Text style={[styles.sectionTitle, { color: colors.textPrimary, fontSize: scaleFont(15.5) }]}>
+                  {group.label} ({group.items.length})
+                </Text>
+                <View style={styles.list}>
+                  {group.items.map((ev) => (
+                    <EventCard key={ev.id} item={ev} highlight={false} />
+                  ))}
+                </View>
+              </View>
+            ))
+          )}
+
+          {events.length === 0 && imageData ? (
+            <Pressable onPress={() => setImageOpen(true)} style={[styles.imageCard, { borderColor: colors.border }]}>
+              <Image source={{ uri: imageData }} resizeMode="contain" style={styles.inlineImg} />
+            </Pressable>
+          ) : null}
+        </ScrollView>
+      )}
+
+      {/* İsteğe Bağlı Takvim Görseli Modalı */}
+      <Modal visible={imageOpen} transparent animationType="fade" onRequestClose={() => setImageOpen(false)}>
+        <View style={styles.modalBackdrop}>
+          <Pressable onPress={() => setImageOpen(false)} style={styles.modalClose}>
+            <Ionicons name="close" size={22} color="#12234A" />
+          </Pressable>
+          <ScrollView maximumZoomScale={4} minimumZoomScale={1} contentContainerStyle={styles.modalScroll}>
+            {imageData ? (
+              <Image source={{ uri: imageData }} resizeMode="contain" style={styles.modalImg} />
+            ) : null}
+          </ScrollView>
         </View>
-      ) : null}
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -216,52 +353,66 @@ const styles = StyleSheet.create({
     gap: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  back: {
+  back: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  heading: { fontWeight: '800' },
+  subHeading: { marginTop: 1 },
+  imgBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
+  imgBtnText: { fontSize: 12, fontWeight: '700' },
+  controlsWrap: { paddingTop: 10, gap: 8 },
+  searchBox: {
+    marginHorizontal: 14,
+    minHeight: 42,
+    borderRadius: 11,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    overflow: 'hidden',
+  },
+  searchInput: { flex: 1, minWidth: 0, paddingVertical: 6 },
+  clearBtn: { flexShrink: 0, padding: 2 },
+  chipsRow: { paddingHorizontal: 14, gap: 7, paddingBottom: 4 },
+  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  chipText: { fontWeight: '700' },
+  skeletonWrap: { padding: 16, gap: 10 },
+  emptyWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28, gap: 12 },
+  empty: { textAlign: 'center', lineHeight: 22 },
+  scrollContent: { padding: 14, gap: 18, paddingBottom: 32 },
+  section: { gap: 8 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  sectionTitle: { fontWeight: '800' },
+  sectionHint: { marginTop: -4 },
+  list: { gap: 8 },
+  card: {
+    borderWidth: 1,
+    borderLeftWidth: 4,
+    borderRadius: 12,
+    padding: 12,
+    gap: 6,
+  },
+  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 },
+  catBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
+  catText: { fontWeight: '800' },
+  datePill: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
+  dateText: { fontWeight: '700' },
+  cardTitle: { fontWeight: '700', lineHeight: 20 },
+  noResult: { textAlign: 'center', marginTop: 28 },
+  imageCard: { borderWidth: 1, borderRadius: 12, overflow: 'hidden', padding: 8 },
+  inlineImg: { width: '100%', height: 420 },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(5,8,16,0.95)', paddingTop: 46 },
+  modalClose: {
+    position: 'absolute',
+    top: 44,
+    right: 16,
+    zIndex: 10,
     width: 38,
     height: 38,
     borderRadius: 19,
+    backgroundColor: '#E6C27A',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  heading: { fontWeight: '700', flex: 1 },
-  zoomBadge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  zoomBadgeText: { fontSize: 12, fontWeight: '800' },
-  skeletonWrap: { padding: 16 },
-  emptyWrap: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 28,
-    gap: 12,
-  },
-  empty: { textAlign: 'center', lineHeight: 22 },
-  stage: { flex: 1, minHeight: 0 },
-  stageScroll: { flex: 1, minHeight: 0 },
-  stageContent: { flexGrow: 1 },
-  imageRow: { flexGrow: 1, justifyContent: 'center' },
-  zoomDock: {
-    position: 'absolute',
-    right: 14,
-    bottom: 16,
-    borderWidth: 1.5,
-    borderRadius: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    overflow: 'hidden',
-    elevation: 8,
-  },
-  zoomButton: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  resetButton: {
-    minHeight: 44,
-    paddingHorizontal: 13,
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  resetLabel: { fontWeight: '800' },
+  modalScroll: { flexGrow: 1, justifyContent: 'center', padding: 12 },
+  modalImg: { width: '100%', height: 560 },
 });

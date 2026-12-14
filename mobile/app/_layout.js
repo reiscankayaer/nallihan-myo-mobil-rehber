@@ -31,6 +31,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
 
 import AnimatedSplash from '../src/features/onboarding/AnimatedSplash';
+import { preloadOfficialAnnouncements } from '../src/features/announcements/useOfficialAnnouncements';
 import OnboardingScreen from '../src/features/onboarding/OnboardingScreen';
 import ErrorBoundary from '../src/shared/components/ErrorBoundary';
 import OfflineNoticeModal from '../src/shared/components/OfflineNoticeModal';
@@ -52,6 +53,11 @@ function StartupGate() {
   const { ready } = useTheme();
   const [seen, setSeen] = useState(null);
   const [splashDone, setSplashDone] = useState(false);
+
+  // Açılış animasyonu oynarken resmi duyuruları arka planda önceden çek
+  useEffect(() => {
+    preloadOfficialAnnouncements().catch(() => {});
+  }, []);
 
   // Kullanıcının tanıtım ekranını daha önce tamamlayıp tamamlamadığını oku
   useEffect(() => {

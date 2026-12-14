@@ -1,87 +1,209 @@
 /*
-MİMARİ AÇIKLAMA
-AppLogo, açılış ekranının ortasındaki kurumsal işarettir. assets
-klasöründe okul logosu yoktur. icon.png ve splash-icon.png Expo
-şablonudur, arma olarak kullanılmaz. logo.png gelince bu bileşen
-onu basar. Dosya yokken lacivert kalkan ve altın çerçeve çizilir.
-İçinde NMYO ve Nallıhan MYO yazar. Harici bir çizim kütüphanesi
-gerekmez.
-
-NASIL ÇALIŞIR?
-Boyut, çağıranın verdiği size değeridir. Kalkan, üstü düz altı
-yuvarlak bir kutudur. Çerçeve altındır. Yazılar kutunun içinde
-ortalanır. logo.png repoda yoktur. Olmayan dosya pakete
-bağlanmaz. Dosya gelince arma aynı ölçüde görsele döner.
+================================================================================
+DOSYA: mobile/src/features/onboarding/AppLogo.jsx
+NE YAPAR?
+  Nallıhan MYO'nun birbirine geçmiş NM monogramını ve sağ üst köşesine eğik
+  yerleşen altın mezuniyet kepini vektör netliğinde çizer.
+================================================================================
 */
-import { StyleSheet, Text, View } from 'react-native';
 
-const NAVY = '#12234A';
-const GOLD = '#C0A058';
-const INK = '#F8FAFC';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 
-export default function AppLogo({ size = 132 }) {
-  const width = size;
-  const height = Math.round(size * 1.12);
+const NAVY = '#102145';
+const GOLD = '#DFB967';
+const GOLD_BRIGHT = '#F7E3A8';
+const WHITE = '#F8FAFC';
+
+export function GraduationCap({ size = 34, style }) {
+  const boardW = Math.round(size * 0.78);
+  const boardH = Math.round(size * 0.78);
+  return (
+    <Animated.View pointerEvents="none" style={[styles.capRoot, { width: size * 1.4, height: size * 1.15 }, style]}>
+      {/* Alt kafa bandı */}
+      <View
+        style={[
+          styles.capBase,
+          {
+            width: Math.round(size * 0.66),
+            height: Math.round(size * 0.34),
+            top: Math.round(size * 0.44),
+            borderBottomLeftRadius: Math.round(size * 0.22),
+            borderBottomRightRadius: Math.round(size * 0.22),
+          },
+        ]}
+      />
+      {/* Üst elmas tabla */}
+      <View
+        style={[
+          styles.capBoard,
+          {
+            width: boardW,
+            height: boardH,
+            top: Math.round(size * 0.04),
+            transform: [{ scaleY: 0.52 }, { rotate: '45deg' }],
+          },
+        ]}
+      />
+      {/* Püskül ipi ve ucu */}
+      <View
+        style={[
+          styles.tasselCord,
+          {
+            height: Math.round(size * 0.46),
+            right: Math.round(size * 0.22),
+            top: Math.round(size * 0.42),
+          },
+        ]}
+      />
+      <View
+        style={[
+          styles.tasselDot,
+          {
+            width: Math.round(size * 0.16),
+            height: Math.round(size * 0.16),
+            borderRadius: Math.round(size * 0.08),
+            right: Math.round(size * 0.16),
+            top: Math.round(size * 0.82),
+          },
+        ]}
+      />
+    </Animated.View>
+  );
+}
+
+export default function AppLogo({ size = 86, showCap = true, capStyle }) {
+  const fontSize = Math.round(size * 0.46);
+  const radius = Math.round(size * 0.28);
 
   return (
     <View
       accessibilityRole="image"
-      accessibilityLabel="Nallıhan MYO amblemi"
-      style={[
-        styles.shield,
-        {
-          width,
-          height,
-          borderTopLeftRadius: Math.round(size * 0.14),
-          borderTopRightRadius: Math.round(size * 0.14),
-          borderBottomLeftRadius: Math.round(size * 0.48),
-          borderBottomRightRadius: Math.round(size * 0.48),
-        },
-      ]}
+      accessibilityLabel="Nallıhan MYO NM logosu"
+      style={[styles.wrap, { width: size, height: size }]}
     >
-      <View
-        style={[
-          styles.inner,
-          {
-            borderTopLeftRadius: Math.round(size * 0.1),
-            borderTopRightRadius: Math.round(size * 0.1),
-            borderBottomLeftRadius: Math.round(size * 0.44),
-            borderBottomRightRadius: Math.round(size * 0.44),
-          },
-        ]}
-      >
-        <Text style={[styles.mark, { fontSize: Math.round(size * 0.22) }]}>NMYO</Text>
-        <View style={styles.rule} />
-        <Text style={[styles.school, { fontSize: Math.max(10, Math.round(size * 0.09)) }]}>Nallıhan MYO</Text>
+      <View style={[styles.badge, { width: size, height: size, borderRadius: radius }]}>
+        <View style={[styles.innerRing, { borderRadius: Math.max(8, radius - 4) }]} />
+        <View style={styles.lettersRow}>
+          <Text style={[styles.letterN, { fontSize, lineHeight: Math.round(fontSize * 1.08) }]}>
+            N
+          </Text>
+          <Text
+            style={[
+              styles.letterM,
+              {
+                fontSize,
+                lineHeight: Math.round(fontSize * 1.08),
+                marginLeft: -Math.round(fontSize * 0.16),
+              },
+            ]}
+          >
+            M
+          </Text>
+        </View>
+        <View style={[styles.accentLine, { width: Math.round(size * 0.46) }]} />
       </View>
+
+      {showCap ? (
+        <GraduationCap
+          size={Math.round(size * 0.44)}
+          style={[
+            styles.capAnchor,
+            {
+              top: -Math.round(size * 0.15),
+              right: -Math.round(size * 0.22),
+            },
+            capStyle,
+          ]}
+        />
+      ) : null}
     </View>
   );
 }
+
 const styles = StyleSheet.create({
-  shield: {
-    backgroundColor: GOLD,
-    padding: 4,
-  },
-  inner: {
-    flex: 1,
-    backgroundColor: NAVY,
+  wrap: {
+    position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
   },
-  mark: {
+  badge: {
+    backgroundColor: NAVY,
+    borderWidth: 2,
+    borderColor: GOLD,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.4,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 10,
+  },
+  innerRing: {
+    position: 'absolute',
+    top: 4,
+    left: 4,
+    right: 4,
+    bottom: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(247, 227, 168, 0.22)',
+  },
+  lettersRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  letterN: {
+    color: WHITE,
+    fontWeight: '900',
+    letterSpacing: -1,
+    zIndex: 1,
+  },
+  letterM: {
     color: GOLD,
-    fontWeight: '800',
-    letterSpacing: 1,
+    fontWeight: '900',
+    letterSpacing: -1,
+    zIndex: 2,
+    textShadowColor: NAVY,
+    textShadowOffset: { width: -2, height: 0 },
+    textShadowRadius: 2,
   },
-  rule: {
-    width: 36,
-    height: 2,
+  accentLine: {
+    height: 2.5,
+    borderRadius: 2,
     backgroundColor: GOLD,
+    opacity: 0.85,
+    marginTop: 2,
   },
-  school: {
-    color: INK,
-    fontWeight: '700',
+  capAnchor: {
+    position: 'absolute',
+    zIndex: 5,
+  },
+  capRoot: {
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+  },
+  capBase: {
+    position: 'absolute',
+    backgroundColor: NAVY,
+    borderWidth: 2,
+    borderColor: GOLD,
+  },
+  capBoard: {
+    position: 'absolute',
+    backgroundColor: GOLD,
+    borderWidth: 1.5,
+    borderColor: GOLD_BRIGHT,
+    borderRadius: 3,
+  },
+  tasselCord: {
+    position: 'absolute',
+    width: 2.2,
+    backgroundColor: GOLD_BRIGHT,
+    transform: [{ rotate: '-10deg' }],
+  },
+  tasselDot: {
+    position: 'absolute',
+    backgroundColor: GOLD_BRIGHT,
   },
 });
-

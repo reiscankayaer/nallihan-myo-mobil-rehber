@@ -19,7 +19,7 @@ VERİ AKIŞI:
 ================================================================================
 */
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Image,
   Linking,
@@ -48,6 +48,7 @@ import ScalePressable from "../../src/shared/components/ScalePressable";
 import { SkeletonCard } from "../../src/shared/components/Skeleton";
 import { db } from "../../src/shared/services/firebase";
 import { useTheme } from "../../src/shared/context/ThemeContext";
+import { useOfficialAnnouncements } from "../../src/features/announcements/useOfficialAnnouncements";
 import {
   OfflineBanner,
   useFirestoreWithCache,
@@ -56,7 +57,7 @@ import {
 const SWITCHBOARD = { display: "0312 785 60 60", tel: "+903127856060" };
 const OBS_URL = ["https", "://obs.ankara.edu.tr"].join("");
 const ALLOWED_PROTOCOLS = new Set([["http", ":"].join(""), ["https", ":"].join("")]);
-const APP_LOGO = require("../../assets/icon.png");
+const APP_LOGO = require("../../assets/ankara-logo.png");
 
 const PRICES = [
   { key: "studentLunch", label: "Öğrenci Öğle" },
@@ -240,7 +241,7 @@ function listenAnnouncements(onNext, onError) {
 
 function AnnouncementCards({ items, ready, onOpen, onSeeAll }) {
   const { colors, scaleFont } = useTheme();
-  const visibleItems = items.slice(0, 4);
+  const visibleItems = items.slice(0, 3);
 
   return (
     <View style={styles.blockGap}>
@@ -301,43 +302,49 @@ function AnnouncementCards({ items, ready, onOpen, onSeeAll }) {
               },
             ]}
           >
-            {item.gorsel ? (
-              <Image
-                source={{ uri: item.gorsel }}
-                resizeMode="cover"
-                style={{
-                  width: "100%",
-                  height: 145,
-                  borderRadius: 10,
-                  marginBottom: 8,
-                  backgroundColor: colors.surface,
-                }}
-              />
-            ) : null}
             <View style={styles.newsTopRow}>
-              {item.urgent ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 }}>
+                {item.urgent ? (
+                  <Text
+                    style={[
+                      styles.urgent,
+                      {
+                        color: "#12234A",
+                        backgroundColor: colors.accent,
+                        fontSize: scaleFont(11),
+                      },
+                    ]}
+                  >
+                    ACİL
+                  </Text>
+                ) : null}
+                {item.sourceLabel ? (
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      color: item.source === "myo" ? "#60A5FA" : item.source === "oidb" ? "#FBBF24" : colors.accent,
+                      backgroundColor: item.source === "myo" ? "rgba(29,78,216,0.16)" : item.source === "oidb" ? "rgba(180,83,9,0.18)" : colors.accentSoft,
+                      fontSize: scaleFont(10.5),
+                      fontWeight: "700",
+                      paddingHorizontal: 7,
+                      paddingVertical: 2,
+                      borderRadius: 999,
+                      overflow: "hidden",
+                    }}
+                  >
+                    {item.sourceLabel}
+                  </Text>
+                ) : null}
                 <Text
-                  style={[
-                    styles.urgent,
-                    {
-                      color: "#12234A",
-                      backgroundColor: colors.accent,
-                      fontSize: scaleFont(11),
-                    },
-                  ]}
-                >
-                  ACİL
-                </Text>
-              ) : (
-                <Text
+                  numberOfLines={1}
                   style={[
                     styles.newsDate,
-                    { color: colors.accent, fontSize: scaleFont(12) },
+                    { color: colors.textSecondary, fontSize: scaleFont(11.5) },
                   ]}
                 >
                   {formatStamp(announcementSort(item)) || "Duyuru"}
                 </Text>
-              )}
+              </View>
               <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
             </View>
             <Text
@@ -449,6 +456,7 @@ export default function UniversitemizScreen() {
     createMonthlyMenuListener(monthKey),
   );
   const announcements = useFirestoreWithCache("duyurular", listenAnnouncements);
+  const official = useOfficialAnnouncements();
 
   const [refreshing, setRefreshing] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -459,7 +467,26 @@ export default function UniversitemizScreen() {
   const activeMenu = monthlyMenu.data?.days
     ? monthlyMenu.data
     : DECEMBER_2026_MENU;
-  const news = Array.isArray(announcements.data) ? announcements.data : [];
+  const news = useMemo(() => {
+    const panelList = (Array.isArray(announcements.data) ? announcements.data : []).map((item) => ({
+      ...item,
+      source: "panel",
+      sourceLabel: "Okul Paneli",
+    }));
+    const seenLinks = new Set(panelList.map((i) => i.link).filter(Boolean));
+    const liveList = official.items
+      .filter((i) => !i.link || !seenLinks.has(i.link))
+      .map((item) => ({
+        ...item,
+        govde: item.ozet || "",
+        createdAtMs: item.timestampMs || 0,
+        publishedMs: item.timestampMs || 0,
+      }));
+    return [...panelList, ...liveList].sort((a, b) => {
+      if (a.urgent !== b.urgent) return a.urgent ? -1 : 1;
+      return announcementSort(b) - announcementSort(a);
+    });
+  }, [announcements.data, official.items]);
   const affairsPhone = dialFrom(contact.data?.phone) || SWITCHBOARD;
   const offline =
     dining.isOffline || monthlyMenu.isOffline || announcements.isOffline;
@@ -473,6 +500,7 @@ export default function UniversitemizScreen() {
           dining.refresh(),
           monthlyMenu.refresh(),
           announcements.refresh(),
+        official.refresh(),
         ]),
         new Promise((resolve) => setTimeout(resolve, 8000)),
       ]);
@@ -553,7 +581,7 @@ export default function UniversitemizScreen() {
           />
           <AnnouncementCards
             items={news}
-            ready={announcements.ready}
+            ready={announcements.ready || !official.loading}
             onOpen={(item) => setSheet({ type: "announcement", item })}
             onSeeAll={() => router.push("/duyurular")}
           />

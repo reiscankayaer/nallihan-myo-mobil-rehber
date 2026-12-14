@@ -32,6 +32,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import ScreenFrame from '../../src/shared/components/ScreenFrame';
 import ScalePressable from '../../src/shared/components/ScalePressable';
 import CityHeroSlider from '../../src/features/city/CityHeroSlider';
+import { useFirestoreCitySlides } from '../../src/features/city/useFirestoreCitySlides';
 import CityPlaceCard from '../../src/features/city/CityPlaceCard';
 import TourismPlaceCard from '../../src/features/city/TourismPlaceCard';
 import TransportRouteCard from '../../src/features/city/TransportRouteCard';
@@ -39,7 +40,6 @@ import { TRANSPORT_CITIES, useFirestoreTransportRoutes } from '../../src/feature
 import { TOURISM_FILTERS, useFirestoreCityPlaces } from '../../src/features/city/useFirestorePlaces';
 import {
   CITY_CATEGORIES,
-  CITY_SLIDES,
   filterCityPlaces,
 } from '../../src/features/city/cityData';
 import { useTheme } from '../../src/shared/context/ThemeContext';
@@ -161,6 +161,7 @@ function CategorySegments({ selected, onSelect }) {
 export default function SehirScreen() {
   const { colors, scaleFont } = useTheme();
   const [category, setCategory] = useState('transport');
+  const heroSlides = useFirestoreCitySlides();
   const [tourNote, setTourNote] = useState(false);
   const [tourismFilter, setTourismFilter] = useState('all');
   const [transportCity, setTransportCity] = useState('all');
@@ -181,7 +182,7 @@ export default function SehirScreen() {
   return (
     <ScreenFrame>
       {/* 1) Nallıhan Fotoğraf Şeridi */}
-      <CityHeroSlider slides={CITY_SLIDES} />
+      <CityHeroSlider slides={heroSlides} />
       <LinearGradient
         colors={['#3B2212', '#8C5930', '#C48D4F', '#8C5930', '#3B2212']}
         start={{ x: 0, y: 0.5 }}

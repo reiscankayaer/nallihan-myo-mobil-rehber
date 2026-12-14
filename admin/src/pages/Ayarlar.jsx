@@ -27,6 +27,7 @@ import { useAuth } from '../context/auth-state.js'
 const FIELD =
   'h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500'
 const DEFAULT_OBS = 'https://obs.ankara.edu.tr'
+const DEFAULT_SHARE_URL = 'https://nallihan-myo-mobil-rehber-mobile.vercel.app'
 const CONTACT_REF = doc(db, 'settings', 'contact')
 
 function readText(value) {
@@ -40,6 +41,7 @@ function emptyContact() {
     schoolEmail: '',
     address: '',
     obsUrl: DEFAULT_OBS,
+    appShareUrl: DEFAULT_SHARE_URL,
   }
 }
 
@@ -53,6 +55,7 @@ function contactFromDocument(data) {
   form.schoolEmail = readText(data.schoolEmail)
   form.address = readText(data.address)
   form.obsUrl = Object.prototype.hasOwnProperty.call(data, 'obsUrl') ? readText(data.obsUrl) : DEFAULT_OBS
+  form.appShareUrl = Object.prototype.hasOwnProperty.call(data, 'appShareUrl') ? readText(data.appShareUrl) : DEFAULT_SHARE_URL
   return form
 }
 
@@ -132,12 +135,17 @@ export default function Ayarlar() {
     const schoolEmail = contact.schoolEmail.trim().slice(0, 160)
     const address = contact.address.trim().slice(0, 240)
     const obsUrl = httpUrl(contact.obsUrl)
+    const appShareUrl = httpUrl(contact.appShareUrl)
     if (schoolEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(schoolEmail)) {
       setContactError('Kurumsal e-posta boş kalabilir. Doluysa geçerli bir adres olmalıdır.')
       return
     }
     if (obsUrl === null) {
       setContactError('OBS linki boş kalabilir. Doluysa http veya https adresi olmalıdır.')
+      return
+    }
+    if (appShareUrl === null) {
+      setContactError('Paylaşım linki http veya https ile başlamalıdır.')
       return
     }
     setContactSaving(true)
@@ -150,6 +158,7 @@ export default function Ayarlar() {
           schoolEmail,
           address,
           obsUrl: obsUrl || DEFAULT_OBS,
+          appShareUrl: appShareUrl || DEFAULT_SHARE_URL,
           updatedAt: new Date(),
         },
         { merge: true },
@@ -258,6 +267,18 @@ export default function Ayarlar() {
               value={contact.obsUrl}
               maxLength={300}
               onChange={(event) => setContactField('obsUrl', event.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            Uygulama Paylaşım Linki (Arkadaşınla Paylaş)
+            <input
+              className={FIELD}
+              type="url"
+              inputMode="url"
+              placeholder="https://nallihan-myo-mobil-rehber-mobile.vercel.app"
+              value={contact.appShareUrl}
+              maxLength={300}
+              onChange={(event) => setContactField('appShareUrl', event.target.value)}
             />
           </label>
           {contactError ? (

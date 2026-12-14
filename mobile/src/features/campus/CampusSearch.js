@@ -333,6 +333,8 @@ const styles = StyleSheet.create({
   },
   inputBox: {
     flex: 1,
+    minWidth: 0,
+    overflow: 'hidden',
     minHeight: 42,
     backgroundColor: 'rgba(255, 255, 255, 0.14)',
     borderRadius: 10,
@@ -343,11 +345,13 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0,
     color: '#FFFFFF',
     minHeight: 40,
     paddingVertical: 6,
   },
   clearBtn: {
+    flexShrink: 0,
     padding: 4,
   },
   cancelBtn: {

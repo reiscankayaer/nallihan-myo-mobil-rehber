@@ -1,31 +1,16 @@
-/*
-MİMARİ AÇIKLAMA
-AdminLayout panelin kabıdır. Solda sabit Sidebar, sağda üstte Header,
-altta Outlet vardır. Sayfa değişince kabin kendisi yeniden kurulmaz.
-Yalnızca Outlet'in çocuğu değişir. Dar ekranda menü ekranın dışına
-kayar. Geniş ekranda yerinde kalır.
-
-GÜVENLİK NOTU
-Kabın kendisi yetki kontrol etmez. Çıkış düğmesi oturum silmez.
-Bu sürümde silinecek bir oturum yoktur. Menü açık diye bir sayfa
-korumalı sayılmaz.
-
-STATE YÖNETİMİ
-Menünün açık hali bu dosyadaki useState'tir. Header düğmesi açar,
-perde ve Escape kapatır. Adres değişince menü kapanır. Bu state
-kaydedilmez. Geniş ekran ölçüsü matchMedia ile okunur. Kapalı menü
-dar ekranda inert olur. Sekme sırasına girmez.
-*/
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Outlet } from 'react-router-dom'
+import AdminTour, { hasSeenAdminTour } from './AdminTour.jsx'
 import Header from './Header.jsx'
 import Sidebar from './Sidebar.jsx'
 
 export default function AdminLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [tourOpen, setTourOpen] = useState(() => !hasSeenAdminTour())
   const [isDesktop, setIsDesktop] = useState(
     () => window.matchMedia('(min-width: 768px)').matches,
   )
+
   useEffect(() => {
     const query = window.matchMedia('(min-width: 768px)')
     const onChange = (event) => setIsDesktop(event.matches)
@@ -42,6 +27,13 @@ export default function AdminLayout() {
     return () => window.removeEventListener('keydown', onKey)
   }, [menuOpen])
 
+  const handleEnsureMenu = useCallback(
+    (wantOpen) => {
+      if (!isDesktop) setMenuOpen(wantOpen)
+    },
+    [isDesktop],
+  )
+
   const hiddenFromKeyboard = !isDesktop && !menuOpen
 
   return (
@@ -54,17 +46,42 @@ export default function AdminLayout() {
           onClick={() => setMenuOpen(false)}
         />
       ) : null}
+
       <Sidebar
         hiddenFromKeyboard={hiddenFromKeyboard}
         open={menuOpen}
         onNavigate={() => setMenuOpen(false)}
       />
-      <div className="md:pl-64">
-        <Header menuOpen={menuOpen} onOpenMenu={() => setMenuOpen(true)} />
-        <main className="p-4 md:p-6">
+
+      <div className="relative min-h-screen md:pl-64">
+        {/* Sayfa ortası büyük ve belirgin Ankara Üniversitesi filigranı */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-10 flex items-center justify-center select-none md:pl-64"
+        >
+          <img
+            src="/ankara-logo.png"
+            alt=""
+            className="h-[22rem] w-[22rem] object-contain opacity-[0.13] mix-blend-multiply md:h-[32rem] md:w-[32rem]"
+          />
+        </div>
+
+        <Header
+          menuOpen={menuOpen}
+          onOpenMenu={() => setMenuOpen(true)}
+          onStartTour={() => setTourOpen(true)}
+        />
+
+        <main className="relative z-0 p-4 md:p-6">
           <Outlet />
         </main>
       </div>
+
+      <AdminTour
+        open={tourOpen}
+        onClose={() => setTourOpen(false)}
+        onEnsureMenu={handleEnsureMenu}
+      />
     </div>
   )
 }
