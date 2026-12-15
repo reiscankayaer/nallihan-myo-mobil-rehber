@@ -218,21 +218,13 @@ function CurvedTabBar({ state, descriptors, navigation }) {
             if (Platform.OS !== 'web') {
               Haptics.selectionAsync().catch(() => {});
             }
-            const event = navigation.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            });
-            if (!focused && !event.defaultPrevented) {
+            if (!focused) {
               navigation.navigate(route.name, route.params);
             }
           };
 
           const onLongPress = () => {
-            navigation.emit({
-              type: 'tabLongPress',
-              target: route.key,
-            });
+            navigation.navigate(route.name, route.params);
           };
 
           return (
