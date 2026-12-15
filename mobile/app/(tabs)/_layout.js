@@ -21,7 +21,7 @@ import {
   View,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Tabs } from 'expo-router';
+import { Tabs, usePathname, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -34,14 +34,22 @@ const CENTER_SIZE = 58;
 const NATIVE = Platform.OS !== 'web';
 
 const TABS = [
-  { name: 'dorms', title: 'Yurtlarımız', icon: 'bed' },
-  { name: 'yoklama', title: 'Yoklama', icon: 'qr-code' },
-  { name: 'index', title: 'Üniversitemiz', icon: 'school', isCenter: true },
-  { name: 'city', title: 'Şehrimiz', icon: 'map' },
-  { name: 'settings', title: 'Ayarlar', icon: 'settings' },
+  { name: 'dorms', title: 'Yurtlarımız', icon: 'bed', route: '/(tabs)/dorms' },
+  { name: 'yoklama', title: 'Yoklama', icon: 'qr-code', route: '/(tabs)/yoklama' },
+  { name: 'index', title: 'Üniversitemiz', icon: 'school', route: '/(tabs)', isCenter: true },
+  { name: 'city', title: 'Şehrimiz', icon: 'map', route: '/(tabs)/city' },
+  { name: 'settings', title: 'Ayarlar', icon: 'settings', route: '/(tabs)/settings' },
 ];
 
-function TabItem({ tab, focused, onPress, onLongPress, colors, compact }) {
+function isTabFocused(tabName, pathname) {
+  const clean = (pathname || '').replace(/\/+$/, '');
+  if (tabName === 'index') {
+    return clean === '' || clean === '/' || clean === '/(tabs)' || clean === '/index';
+  }
+  return clean === `/(tabs)/${tabName}` || clean === `/${tabName}`;
+}
+
+function TabItem({ tab, focused, onPress, colors, compact }) {
   const anim = useRef(new Animated.Value(focused ? 1 : 0)).current;
   const press = useRef(new Animated.Value(1)).current;
 
@@ -82,7 +90,6 @@ function TabItem({ tab, focused, onPress, onLongPress, colors, compact }) {
         accessibilityState={focused ? { selected: true } : {}}
         accessibilityLabel={tab.title}
         onPress={onPress}
-        onLongPress={onLongPress}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         style={styles.centerSlot}
@@ -121,7 +128,6 @@ function TabItem({ tab, focused, onPress, onLongPress, colors, compact }) {
 
   const translateY = anim.interpolate({ inputRange: [0, 1], outputRange: [0, -3] });
   const iconScale = anim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] });
-  const dotOpacity = anim;
   const color = focused ? colors.tabActive : colors.tabInactive;
 
   return (
@@ -130,7 +136,6 @@ function TabItem({ tab, focused, onPress, onLongPress, colors, compact }) {
       accessibilityState={focused ? { selected: true } : {}}
       accessibilityLabel={tab.title}
       onPress={onPress}
-      onLongPress={onLongPress}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       style={styles.sideSlot}
@@ -154,8 +159,8 @@ function TabItem({ tab, focused, onPress, onLongPress, colors, compact }) {
           styles.activeDot,
           {
             backgroundColor: colors.tabActive,
-            opacity: dotOpacity,
-            transform: [{ scaleX: dotOpacity }],
+            opacity: anim,
+            transform: [{ scaleX: anim }],
           },
         ]}
       />
@@ -163,7 +168,9 @@ function TabItem({ tab, focused, onPress, onLongPress, colors, compact }) {
   );
 }
 
-function CurvedTabBar({ state, descriptors, navigation }) {
+function CurvedTabBar() {
+  const router = useRouter();
+  const pathname = usePathname();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -172,7 +179,6 @@ function CurvedTabBar({ state, descriptors, navigation }) {
   const totalHeight = BAR_HEIGHT + bottomPad;
   const svgHeight = totalHeight + ARCH_HEIGHT;
 
-  // Ortadan yukarı doğru kavisli kubbe yolu
   const mid = safeW / 2;
   const archHalf = Math.min(safeW * 0.17, 68);
   const fillPath = [
@@ -209,31 +215,24 @@ function CurvedTabBar({ state, descriptors, navigation }) {
       </Svg>
 
       <View style={styles.row}>
-        {state.routes.map((route, index) => {
-          const tab = TABS.find((item) => item.name === route.name);
-          if (!tab) return null;
-          const focused = state.index === index;
+        {TABS.map((tab) => {
+          const focused = isTabFocused(tab.name, pathname);
 
           const onPress = () => {
             if (Platform.OS !== 'web') {
               Haptics.selectionAsync().catch(() => {});
             }
             if (!focused) {
-              navigation.navigate(route.name, route.params);
+              router.replace(tab.route);
             }
-          };
-
-          const onLongPress = () => {
-            navigation.navigate(route.name, route.params);
           };
 
           return (
             <TabItem
-              key={route.key}
+              key={tab.name}
               tab={tab}
               focused={focused}
               onPress={onPress}
-              onLongPress={onLongPress}
               colors={colors}
               compact={compact}
             />
@@ -252,7 +251,7 @@ export default function TabLayout() {
   return (
     <Tabs
       initialRouteName="index"
-      tabBar={(props) => <CurvedTabBar {...props} />}
+      tabBar={() => <CurvedTabBar />}
       screenOptions={{
         headerShown: false,
         animation: 'fade',
