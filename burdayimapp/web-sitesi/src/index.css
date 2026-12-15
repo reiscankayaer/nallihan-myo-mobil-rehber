@@ -1,0 +1,111 @@
+@import "@fontsource-variable/inter";
+@import "tailwindcss";
+
+/* Token'lar: bkz. belgeler/DESIGN.md §2. Mevcut sayfalar brand-* kullandığı için paleti bu adla tutuyoruz. */
+@theme {
+  --color-brand-50: #eef3fa;
+  --color-brand-100: #dce6f4;
+  --color-brand-200: #b9cbe6;
+  --color-brand-500: #3a63ae;
+  --color-brand-600: #2e559f;
+  --color-brand-700: #25498e;
+  --color-brand-800: #1c3b75;
+  --color-brand-900: #0f1d38;
+
+  --color-gold-100: #f7eed8;
+  --color-gold-400: #e5c97c;
+  --color-gold-500: #d8aa45;
+  --color-gold-700: #8a6416;
+
+  --color-ink: #1a2433;
+  --color-muted: #5b6779;
+  --color-line: #dde3ec;
+  --color-canvas: #f4f6f9;
+
+  --color-ok: #1e7b4f;
+  --color-ok-bg: #e8f5ee;
+  --color-warn: #9a5b00;
+  --color-warn-bg: #fdf3e1;
+  --color-bad: #b42318;
+  --color-bad-bg: #fdecea;
+
+  --font-sans: "Inter Variable", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --ease-out-quick: cubic-bezier(0.2, 0, 0, 1);
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-feature-settings: "cv11", "ss01";
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand-600);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* Sonuç ekranı ikonu: tek seferlik, küçük giriş (belgeler/DESIGN.md §7) */
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@utility animate-settle {
+  animation: settle 200ms var(--ease-out-quick) both;
+}
+
+@utility btn {
+  @apply inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold whitespace-nowrap transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50;
+  transition-timing-function: var(--ease-out-quick);
+}
+@utility btn-primary {
+  @apply btn bg-brand-700 text-white hover:bg-brand-800;
+}
+@utility btn-secondary {
+  @apply btn border border-[#c5cedb] bg-white text-ink hover:border-brand-200 hover:bg-brand-50;
+}
+@utility btn-danger {
+  @apply btn bg-bad text-white hover:bg-[#912018];
+}
+@utility btn-success {
+  @apply btn bg-ok text-white hover:bg-[#17633f];
+}
+@utility btn-gold {
+  @apply btn bg-gold-500 text-brand-900 hover:bg-gold-400;
+}
+@utility btn-sm {
+  @apply min-h-8 px-3 py-1.5 text-[13px];
+}
+@utility card {
+  @apply rounded-[10px] border border-line bg-white p-5;
+}
+@utility input {
+  @apply min-h-11 w-full rounded-md border border-[#c5cedb] bg-white px-3 py-2 text-base text-ink outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-[#8a95a6] focus:border-brand-600 focus:ring-2 focus:ring-brand-100 sm:text-[15px];
+}
+@utility label {
+  @apply mb-1.5 block text-sm font-medium text-ink;
+}
+@utility eyebrow {
+  @apply flex items-center gap-2 text-xs font-semibold tracking-wide text-muted uppercase before:h-0.5 before:w-4 before:bg-gold-500 before:content-[''];
+}
+@utility pb-safe {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 5rem);
+}

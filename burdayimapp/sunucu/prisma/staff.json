@@ -1,0 +1,66 @@
+{
+  "source": "https://nallihanmyo.ankara.edu.tr/akademik-personel-yeni-tasarim/",
+  "fetchedAt": "2026-12-15T12:00:00.000Z",
+  "staff": [
+    {
+      "email": "ayaydin@ankara.edu.tr",
+      "title": "Dr. Öğr. Üyesi",
+      "name": "Ayhan AYDIN",
+      "program": "Bilgisayar Programcılığı"
+    },
+    {
+      "email": "ufuktanyeri@ankara.edu.tr",
+      "title": "Öğr. Gör. Dr.",
+      "name": "Ufuk TANYERİ",
+      "program": "Bilgisayar Programcılığı"
+    },
+    {
+      "email": "serdurucan@ankara.edu.tr",
+      "title": "Öğr. Gör.",
+      "name": "Salih ERDURUCAN",
+      "program": "Bilgisayar Programcılığı"
+    },
+    {
+      "email": "tdindar@ankara.edu.tr",
+      "title": "Öğr. Gör. Dr.",
+      "name": "Taner DİNDAR",
+      "program": "Elektronik Teknolojisi"
+    },
+    {
+      "email": "helinkahriman@ankara.edu.tr",
+      "title": "Öğr. Gör.",
+      "name": "Helin KAHRIMAN",
+      "program": "Elektronik Teknolojisi"
+    },
+    {
+      "email": "ealp@ankara.edu.tr",
+      "title": "Öğr. Gör.",
+      "name": "Emre ALP",
+      "program": "Elektronik Teknolojisi"
+    },
+    {
+      "email": "kurayyurtbay@ankara.edu.tr",
+      "title": "Öğr. Gör.",
+      "name": "Kuray YURTBAY",
+      "program": "Yenilenebilir Enerji Teknikerliği"
+    },
+    {
+      "email": "ruveydanurkaplan@ankara.edu.tr",
+      "title": "Öğr. Gör.",
+      "name": "Rüveyda Nur KAPLAN",
+      "program": "Yenilenebilir Enerji Teknikerliği"
+    },
+    {
+      "email": "izzetyavuz@ankara.edu.tr",
+      "title": "Öğr. Gör.",
+      "name": "İzzet YAVUZ",
+      "program": "Elektrik Enerjisi Üretim, İletim ve Dağıtımı"
+    },
+    {
+      "email": "gugurlu@ankara.edu.tr",
+      "title": "Öğr. Gör.",
+      "name": "Güney UĞURLU",
+      "program": "Elektrik Enerjisi Üretim, İletim ve Dağıtımı"
+    }
+  ]
+}

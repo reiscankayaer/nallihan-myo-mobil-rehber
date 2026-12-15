@@ -1,0 +1,10 @@
+packages:
+  - sunucu
+  - web-sitesi
+onlyBuiltDependencies:
+  - "@prisma/client"
+  - "@prisma/engines"
+  - prisma
+  - esbuild
+  - embedded-postgres
+  - "@embedded-postgres/windows-x64"

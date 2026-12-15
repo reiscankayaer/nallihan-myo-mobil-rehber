@@ -1,0 +1,1898 @@
+[
+ {
+  "program": "Bilgisayar Programcılığı",
+  "year": 1,
+  "slots": [
+   {
+    "day": 1,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Bil.Lab. 1",
+    "course": "Web Tasarım Temelleri",
+    "instructor": "U.T."
+   },
+   {
+    "day": 1,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Bil.Lab. 1",
+    "course": "Web Tasarım Temelleri",
+    "instructor": "U.T."
+   },
+   {
+    "day": 1,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Bil.Lab. 1",
+    "course": "Web Tasarım Temelleri",
+    "instructor": "U.T."
+   },
+   {
+    "day": 1,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Bil.Lab. 1",
+    "course": "Web Tasarım Temelleri",
+    "instructor": "U.T."
+   },
+   {
+    "day": 2,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Temel Yabancı Dil (İngilizce)",
+    "instructor": "Ö.A."
+   },
+   {
+    "day": 2,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Temel Yabancı Dil (İngilizce)",
+    "instructor": "Ö.A."
+   },
+   {
+    "day": 2,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Temel Yabancı Dil (İngilizce)",
+    "instructor": "Ö.A."
+   },
+   {
+    "day": 2,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Temel Yabancı Dil (İngilizce)",
+    "instructor": "Ö.A."
+   },
+   {
+    "day": 2,
+    "start": "17:30",
+    "end": "18:30",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Türk Dili I",
+    "instructor": "O.K.Ş."
+   },
+   {
+    "day": 2,
+    "start": "18:30",
+    "end": "19:30",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Türk Dili I",
+    "instructor": "O.K.Ş."
+   },
+   {
+    "day": 3,
+    "start": "09:00",
+    "end": "10:00",
+    "room": "Derslik 1",
+    "course": "Matematik",
+    "instructor": "E.Y."
+   },
+   {
+    "day": 3,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Derslik 1",
+    "course": "Matematik",
+    "instructor": "E.Y."
+   },
+   {
+    "day": 3,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Derslik 1",
+    "course": "Matematik",
+    "instructor": "E.Y."
+   },
+   {
+    "day": 3,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Bil.Lab. 2",
+    "course": "Bilgisayar Donanımı ve Ağ",
+    "instructor": "S.E."
+   },
+   {
+    "day": 3,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Bil.Lab. 2",
+    "course": "Bilgisayar Donanımı ve Ağ",
+    "instructor": "S.E."
+   },
+   {
+    "day": 3,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Bil.Lab. 2",
+    "course": "Bilgisayar Donanımı ve Ağ",
+    "instructor": "S.E."
+   },
+   {
+    "day": 3,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Bil.Lab. 2",
+    "course": "Bilgisayar Donanımı ve Ağ",
+    "instructor": "S.E."
+   },
+   {
+    "day": 4,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Bil.Lab. 1",
+    "course": "Bilgisayar Programlama I",
+    "instructor": "G.U."
+   },
+   {
+    "day": 4,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Bil.Lab. 1",
+    "course": "Bilgisayar Programlama I",
+    "instructor": "G.U."
+   },
+   {
+    "day": 4,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Bil.Lab. 1",
+    "course": "Bilgisayar Programlama I",
+    "instructor": "G.U."
+   },
+   {
+    "day": 4,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Bil.Lab. 1",
+    "course": "Bilgisayar Programlama I",
+    "instructor": "G.U."
+   },
+   {
+    "day": 5,
+    "start": "09:00",
+    "end": "10:00",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Atatürk İlkeleri ve İnkılap Tarihi I",
+    "instructor": "M.D."
+   },
+   {
+    "day": 5,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Atatürk İlkeleri ve İnkılap Tarihi I",
+    "instructor": "M.D."
+   },
+   {
+    "day": 5,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Bil.Lab. 1",
+    "course": "Grafik ve Animasyon",
+    "instructor": "S.E."
+   },
+   {
+    "day": 5,
+    "start": "12:00",
+    "end": "13:00",
+    "room": "Bil.Lab. 1",
+    "course": "Grafik ve Animasyon",
+    "instructor": "S.E."
+   },
+   {
+    "day": 5,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Bil.Lab. 1",
+    "course": "Grafik ve Animasyon",
+    "instructor": "S.E."
+   }
+  ],
+  "source": "pc.pdf"
+ },
+ {
+  "program": "Bilgisayar Programcılığı",
+  "year": 2,
+  "slots": [
+   {
+    "day": 2,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Bil.Lab. 1",
+    "course": "Veri Tabanı Uygulamaları",
+    "instructor": "U.T."
+   },
+   {
+    "day": 2,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Bil.Lab. 1",
+    "course": "Veri Tabanı Uygulamaları",
+    "instructor": "U.T."
+   },
+   {
+    "day": 2,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Bil.Lab. 1",
+    "course": "Veri Tabanı Uygulamaları",
+    "instructor": "U.T."
+   },
+   {
+    "day": 2,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Bil.Lab. 1",
+    "course": "Veri Tabanı Uygulamaları",
+    "instructor": "U.T."
+   },
+   {
+    "day": 3,
+    "start": "09:00",
+    "end": "10:00",
+    "room": "Bil.Lab. 1",
+    "course": "Görüntü İşlemenin Temelleri",
+    "instructor": "U.T."
+   },
+   {
+    "day": 3,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Bil.Lab. 1",
+    "course": "Görüntü İşlemenin Temelleri",
+    "instructor": "U.T."
+   },
+   {
+    "day": 3,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Bil.Lab. 1",
+    "course": "Görüntü İşlemenin Temelleri",
+    "instructor": "U.T."
+   },
+   {
+    "day": 3,
+    "start": "12:00",
+    "end": "13:00",
+    "room": "Bil.Lab. 1",
+    "course": "Görüntü İşlemenin Temelleri",
+    "instructor": "U.T."
+   },
+   {
+    "day": 3,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Bil.Lab. 1",
+    "course": "Sunucu Tarafı Web Programlama",
+    "instructor": "U.T."
+   },
+   {
+    "day": 3,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Bil.Lab. 1",
+    "course": "Sunucu Tarafı Web Programlama",
+    "instructor": "U.T."
+   },
+   {
+    "day": 3,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Bil.Lab. 1",
+    "course": "Sunucu Tarafı Web Programlama",
+    "instructor": "U.T."
+   },
+   {
+    "day": 3,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Bil.Lab. 1",
+    "course": "Sunucu Tarafı Web Programlama",
+    "instructor": "U.T."
+   },
+   {
+    "day": 4,
+    "start": "09:00",
+    "end": "10:00",
+    "room": "Bil.Lab. 1",
+    "course": "Yapay Zekâ",
+    "instructor": "G.U."
+   },
+   {
+    "day": 4,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Bil.Lab. 1",
+    "course": "Yapay Zekâ",
+    "instructor": "G.U."
+   },
+   {
+    "day": 4,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Bil.Lab. 1",
+    "course": "Yapay Zekâ",
+    "instructor": "G.U."
+   },
+   {
+    "day": 4,
+    "start": "12:00",
+    "end": "13:00",
+    "room": "Bil.Lab. 1",
+    "course": "Yapay Zekâ",
+    "instructor": "G.U."
+   },
+   {
+    "day": 4,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Ek Bina-Derslik 6",
+    "course": "İşletme Yönetimi I",
+    "instructor": "S.E."
+   },
+   {
+    "day": 4,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Ek Bina-Derslik 6",
+    "course": "İşletme Yönetimi I",
+    "instructor": "S.E."
+   },
+   {
+    "day": 5,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Bil.Lab. 2",
+    "course": "Mikrobilgisayar ve Assembler",
+    "instructor": "G.U."
+   },
+   {
+    "day": 5,
+    "start": "12:00",
+    "end": "13:00",
+    "room": "Bil.Lab. 2",
+    "course": "Mikrobilgisayar ve Assembler",
+    "instructor": "G.U."
+   },
+   {
+    "day": 5,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Bil.Lab. 2",
+    "course": "Mikrobilgisayar ve Assembler",
+    "instructor": "G.U."
+   },
+   {
+    "day": 5,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Bil.Lab. 2",
+    "course": "Mikrobilgisayar ve Assembler",
+    "instructor": "G.U."
+   },
+   {
+    "day": 5,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Derslik 2",
+    "course": "Dönem Projesi",
+    "instructor": "S.E."
+   },
+   {
+    "day": 5,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Derslik 3",
+    "course": "Dönem Projesi",
+    "instructor": "S.E."
+   }
+  ],
+  "source": "pc.pdf"
+ },
+ {
+  "program": "Elektronik Teknolojisi",
+  "year": 1,
+  "slots": [
+   {
+    "day": 1,
+    "start": "09:00",
+    "end": "10:00",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Temel Yabancı Dil (İngilizce)",
+    "instructor": "Ö.A."
+   },
+   {
+    "day": 1,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Temel Yabancı Dil (İngilizce)",
+    "instructor": "Ö.A."
+   },
+   {
+    "day": 1,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Temel Yabancı Dil (İngilizce)",
+    "instructor": "Ö.A."
+   },
+   {
+    "day": 1,
+    "start": "12:00",
+    "end": "13:00",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Temel Yabancı Dil (İngilizce)",
+    "instructor": "Ö.A."
+   },
+   {
+    "day": 1,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Elk.Lab.",
+    "course": "Temel Elektronik",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 1,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Elk.Lab.",
+    "course": "Temel Elektronik",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 1,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Elk.Lab.",
+    "course": "Temel Elektronik",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 1,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Elk.Lab.",
+    "course": "Temel Elektronik",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 1,
+    "start": "17:30",
+    "end": "18:30",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Türk Dili I",
+    "instructor": "O.K.Ş."
+   },
+   {
+    "day": 1,
+    "start": "18:30",
+    "end": "19:30",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Türk Dili I",
+    "instructor": "O.K.Ş."
+   },
+   {
+    "day": 2,
+    "start": "09:00",
+    "end": "10:00",
+    "room": "Elk.Lab.",
+    "course": "Ölçme Tekniği",
+    "instructor": "H.K."
+   },
+   {
+    "day": 2,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Elk.Lab.",
+    "course": "Ölçme Tekniği",
+    "instructor": "H.K."
+   },
+   {
+    "day": 2,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Elk.Lab.",
+    "course": "Ölçme Tekniği",
+    "instructor": "H.K."
+   },
+   {
+    "day": 2,
+    "start": "12:00",
+    "end": "13:00",
+    "room": "Elk.Lab.",
+    "course": "Ölçme Tekniği",
+    "instructor": "H.K."
+   },
+   {
+    "day": 2,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Derslik 1",
+    "course": "Temel Elektronik",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 2,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Derslik 1",
+    "course": "Temel Elektronik",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 2,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Derslik 1",
+    "course": "Temel Elektronik",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 2,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Derslik 1",
+    "course": "Temel Elektronik",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 2,
+    "start": "17:30",
+    "end": "18:30",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Atatürk İlkeleri ve İnkılap Tarihi I",
+    "instructor": "M.D."
+   },
+   {
+    "day": 2,
+    "start": "18:30",
+    "end": "19:30",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Atatürk İlkeleri ve İnkılap Tarihi I",
+    "instructor": "M.D."
+   },
+   {
+    "day": 3,
+    "start": "09:00",
+    "end": "10:00",
+    "room": "Derslik 2",
+    "course": "Matematik",
+    "instructor": "S.D."
+   },
+   {
+    "day": 3,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Derslik 2",
+    "course": "Matematik",
+    "instructor": "S.D."
+   },
+   {
+    "day": 3,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Derslik 2",
+    "course": "Matematik",
+    "instructor": "S.D."
+   },
+   {
+    "day": 3,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Derslik 1",
+    "course": "Doğru Akım Devre Analizi",
+    "instructor": "T.D."
+   },
+   {
+    "day": 3,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Derslik 1",
+    "course": "Doğru Akım Devre Analizi",
+    "instructor": "T.D."
+   },
+   {
+    "day": 3,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Derslik 1",
+    "course": "Doğru Akım Devre Analizi",
+    "instructor": "T.D."
+   },
+   {
+    "day": 3,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Derslik 1",
+    "course": "Doğru Akım Devre Analizi",
+    "instructor": "T.D."
+   },
+   {
+    "day": 4,
+    "start": "09:00",
+    "end": "10:00",
+    "room": "Derslik 2",
+    "course": "Sayısal Elektronik",
+    "instructor": "E.A."
+   },
+   {
+    "day": 4,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Derslik 2",
+    "course": "Sayısal Elektronik",
+    "instructor": "E.A."
+   },
+   {
+    "day": 4,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Derslik 2",
+    "course": "Sayısal Elektronik",
+    "instructor": "E.A."
+   },
+   {
+    "day": 4,
+    "start": "12:00",
+    "end": "13:00",
+    "room": "Derslik 2",
+    "course": "Sayısal Elektronik",
+    "instructor": "E.A."
+   },
+   {
+    "day": 4,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Elk.Lab.",
+    "course": "Ölçme Tekniği",
+    "instructor": "H.K."
+   },
+   {
+    "day": 4,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Elk.Lab.",
+    "course": "Ölçme Tekniği",
+    "instructor": "H.K."
+   },
+   {
+    "day": 4,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Elk.Lab.",
+    "course": "Ölçme Tekniği",
+    "instructor": "H.K."
+   },
+   {
+    "day": 4,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Elk.Lab.",
+    "course": "Ölçme Tekniği",
+    "instructor": "H.K."
+   },
+   {
+    "day": 5,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Bil.Lab. 2",
+    "course": "Bilgi ve İletişim Teknolojileri I",
+    "instructor": "G.U."
+   },
+   {
+    "day": 5,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Bil.Lab. 2",
+    "course": "Bilgi ve İletişim Teknolojileri I",
+    "instructor": "G.U."
+   }
+  ],
+  "source": "elektronik.pdf"
+ },
+ {
+  "program": "Elektronik Teknolojisi",
+  "year": 2,
+  "slots": [
+   {
+    "day": 1,
+    "start": "09:00",
+    "end": "10:00",
+    "room": "Elk.Lab.",
+    "course": "Özel Tasarımlı Motorlar",
+    "instructor": "H.K."
+   },
+   {
+    "day": 1,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Elk.Lab.",
+    "course": "Özel Tasarımlı Motorlar",
+    "instructor": "H.K."
+   },
+   {
+    "day": 1,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Elk.Lab.",
+    "course": "Özel Tasarımlı Motorlar",
+    "instructor": "H.K."
+   },
+   {
+    "day": 1,
+    "start": "12:00",
+    "end": "13:00",
+    "room": "Elk.Lab.",
+    "course": "Özel Tasarımlı Motorlar",
+    "instructor": "H.K."
+   },
+   {
+    "day": 2,
+    "start": "09:00",
+    "end": "10:00",
+    "room": "Derslik 1",
+    "course": "Güç Elektroniği",
+    "instructor": "E.A."
+   },
+   {
+    "day": 2,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Derslik 1",
+    "course": "Güç Elektroniği",
+    "instructor": "E.A."
+   },
+   {
+    "day": 2,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Derslik 1",
+    "course": "Güç Elektroniği",
+    "instructor": "E.A."
+   },
+   {
+    "day": 2,
+    "start": "12:00",
+    "end": "13:00",
+    "room": "Derslik 1",
+    "course": "Güç Elektroniği",
+    "instructor": "E.A."
+   },
+   {
+    "day": 2,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Bil.Lab. 2",
+    "course": "Bilgisayar Destekli Çizim",
+    "instructor": "K.Y."
+   },
+   {
+    "day": 2,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Bil.Lab. 2",
+    "course": "Bilgisayar Destekli Çizim",
+    "instructor": "K.Y."
+   },
+   {
+    "day": 2,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Bil.Lab. 2",
+    "course": "Bilgisayar Destekli Çizim",
+    "instructor": "K.Y."
+   },
+   {
+    "day": 2,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Bil.Lab. 2",
+    "course": "Bilgisayar Destekli Çizim",
+    "instructor": "K.Y."
+   },
+   {
+    "day": 3,
+    "start": "09:00",
+    "end": "10:00",
+    "room": "Bil.Lab. 2",
+    "course": "Bilgisayar Destekli Çizim",
+    "instructor": "K.Y."
+   },
+   {
+    "day": 3,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Bil.Lab. 2",
+    "course": "Bilgisayar Destekli Çizim",
+    "instructor": "K.Y."
+   },
+   {
+    "day": 3,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Bil.Lab. 2",
+    "course": "Bilgisayar Destekli Çizim",
+    "instructor": "K.Y."
+   },
+   {
+    "day": 3,
+    "start": "12:00",
+    "end": "13:00",
+    "room": "Bil.Lab. 2",
+    "course": "Bilgisayar Destekli Çizim",
+    "instructor": "K.Y."
+   },
+   {
+    "day": 3,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Derslik 2",
+    "course": "Hidrojen Teknolojileri",
+    "instructor": "R.N.K."
+   },
+   {
+    "day": 3,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Derslik 2",
+    "course": "Hidrojen Teknolojileri",
+    "instructor": "R.N.K."
+   },
+   {
+    "day": 3,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Derslik 2",
+    "course": "Hidrojen Teknolojileri",
+    "instructor": "R.N.K."
+   },
+   {
+    "day": 3,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Derslik 2",
+    "course": "Hidrojen Teknolojileri",
+    "instructor": "R.N.K."
+   },
+   {
+    "day": 3,
+    "start": "17:30",
+    "end": "18:30",
+    "room": "Ek Bina-Derslik 6",
+    "course": "İşletme Yönetimi I",
+    "instructor": "S.E."
+   },
+   {
+    "day": 3,
+    "start": "18:30",
+    "end": "19:30",
+    "room": "Ek Bina-Derslik 6",
+    "course": "İşletme Yönetimi I",
+    "instructor": "S.E."
+   },
+   {
+    "day": 4,
+    "start": "09:00",
+    "end": "10:00",
+    "room": "Derslik 1",
+    "course": "Arıza Analizi",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 4,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Derslik 1",
+    "course": "Arıza Analizi",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 4,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Derslik 1",
+    "course": "Arıza Analizi",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 4,
+    "start": "12:00",
+    "end": "13:00",
+    "room": "Derslik 1",
+    "course": "Arıza Analizi",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 4,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Derslik 2",
+    "course": "Programlanabilir Denetleyiciler",
+    "instructor": "E.A."
+   },
+   {
+    "day": 4,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Derslik 2",
+    "course": "Programlanabilir Denetleyiciler",
+    "instructor": "E.A."
+   },
+   {
+    "day": 4,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Derslik 2",
+    "course": "Programlanabilir Denetleyiciler",
+    "instructor": "E.A."
+   },
+   {
+    "day": 4,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Derslik 2",
+    "course": "Programlanabilir Denetleyiciler",
+    "instructor": "E.A."
+   },
+   {
+    "day": 4,
+    "start": "17:30",
+    "end": "18:30",
+    "room": "Elk.Lab.",
+    "course": "Dönem Projesi",
+    "instructor": "T.D."
+   },
+   {
+    "day": 4,
+    "start": "18:30",
+    "end": "19:30",
+    "room": "Elk.Lab.",
+    "course": "Dönem Projesi",
+    "instructor": "T.D."
+   }
+  ],
+  "source": "elektronik.pdf"
+ },
+ {
+  "program": "Elektrik Enerjisi Üretim İletim Dağıtım",
+  "year": 1,
+  "slots": [
+   {
+    "day": 1,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Temel Yabancı Dil (İngilizce)",
+    "instructor": "Ö.A."
+   },
+   {
+    "day": 1,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Temel Yabancı Dil (İngilizce)",
+    "instructor": "Ö.A."
+   },
+   {
+    "day": 1,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Temel Yabancı Dil (İngilizce)",
+    "instructor": "Ö.A."
+   },
+   {
+    "day": 1,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Temel Yabancı Dil (İngilizce)",
+    "instructor": "Ö.A."
+   },
+   {
+    "day": 2,
+    "start": "09:00",
+    "end": "10:00",
+    "room": "Ek Bina-Derslik 4",
+    "course": "Temel Elektronik",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 2,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Ek Bina-Derslik 4",
+    "course": "Temel Elektronik",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 2,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Ek Bina-Derslik 4",
+    "course": "Temel Elektronik",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 2,
+    "start": "12:00",
+    "end": "13:00",
+    "room": "Ek Bina-Derslik 4",
+    "course": "Temel Elektronik",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 3,
+    "start": "09:00",
+    "end": "10:00",
+    "room": "Ek Bina-Derslik 7",
+    "course": "Elektrik Enerjisi Üretim, İletim ve Dağıtımı",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 3,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Ek Bina-Derslik 7",
+    "course": "Elektrik Enerjisi Üretim, İletim ve Dağıtımı",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 3,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Ek Bina-Derslik 7",
+    "course": "Elektrik Enerjisi Üretim, İletim ve Dağıtımı",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 3,
+    "start": "12:00",
+    "end": "13:00",
+    "room": "Ek Bina-Derslik 7",
+    "course": "Elektrik Enerjisi Üretim, İletim ve Dağıtımı",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 3,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Ek Bina-Derslik 4",
+    "course": "Matematik",
+    "instructor": "E.Y."
+   },
+   {
+    "day": 3,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Ek Bina-Derslik 4",
+    "course": "Matematik",
+    "instructor": "E.Y."
+   },
+   {
+    "day": 3,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Ek Bina-Derslik 4",
+    "course": "Matematik",
+    "instructor": "E.Y."
+   },
+   {
+    "day": 3,
+    "start": "17:30",
+    "end": "18:30",
+    "room": "Ek Bina-Derslik 4",
+    "course": "Türk Dili I",
+    "instructor": "O.K.Ş."
+   },
+   {
+    "day": 3,
+    "start": "18:30",
+    "end": "19:30",
+    "room": "Ek Bina-Derslik 4",
+    "course": "Türk Dili I",
+    "instructor": "O.K.Ş."
+   },
+   {
+    "day": 4,
+    "start": "09:00",
+    "end": "10:00",
+    "room": "Elk.Lab.",
+    "course": "Elektrik Elektronik Ölçme",
+    "instructor": "H.K."
+   },
+   {
+    "day": 4,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Elk.Lab.",
+    "course": "Elektrik Elektronik Ölçme",
+    "instructor": "H.K."
+   },
+   {
+    "day": 4,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Elk.Lab.",
+    "course": "Elektrik Elektronik Ölçme",
+    "instructor": "H.K."
+   },
+   {
+    "day": 4,
+    "start": "12:00",
+    "end": "13:00",
+    "room": "Elk.Lab.",
+    "course": "Elektrik Elektronik Ölçme",
+    "instructor": "H.K."
+   },
+   {
+    "day": 4,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Ek Bina-Derslik 4",
+    "course": "Doğru Akım Devre Analizi",
+    "instructor": "T.D."
+   },
+   {
+    "day": 4,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Ek Bina-Derslik 4",
+    "course": "Doğru Akım Devre Analizi",
+    "instructor": "T.D."
+   },
+   {
+    "day": 4,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Ek Bina-Derslik 4",
+    "course": "Doğru Akım Devre Analizi",
+    "instructor": "T.D."
+   },
+   {
+    "day": 4,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Ek Bina-Derslik 4",
+    "course": "Doğru Akım Devre Analizi",
+    "instructor": "T.D."
+   },
+   {
+    "day": 4,
+    "start": "17:30",
+    "end": "18:30",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Atatürk İlkeleri ve İnkılap Tarihi I",
+    "instructor": "M.D."
+   },
+   {
+    "day": 4,
+    "start": "18:30",
+    "end": "19:30",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Atatürk İlkeleri ve İnkılap Tarihi I",
+    "instructor": "M.D."
+   },
+   {
+    "day": 5,
+    "start": "09:00",
+    "end": "10:00",
+    "room": "Bil.Lab. 2",
+    "course": "Bilgi ve İletişim Teknolojileri I",
+    "instructor": "G.U."
+   },
+   {
+    "day": 5,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Bil.Lab. 2",
+    "course": "Bilgi ve İletişim Teknolojileri I",
+    "instructor": "G.U."
+   }
+  ],
+  "source": "uretim.pdf"
+ },
+ {
+  "program": "Elektrik Enerjisi Üretim İletim Dağıtım",
+  "year": 2,
+  "slots": [
+   {
+    "day": 1,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Ek Bina-Derslik 4",
+    "course": "Hidrojen Teknolojileri",
+    "instructor": "R.N.K."
+   },
+   {
+    "day": 1,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Ek Bina-Derslik 4",
+    "course": "Hidrojen Teknolojileri",
+    "instructor": "R.N.K."
+   },
+   {
+    "day": 1,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Ek Bina-Derslik 4",
+    "course": "Hidrojen Teknolojileri",
+    "instructor": "R.N.K."
+   },
+   {
+    "day": 1,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Ek Bina-Derslik 4",
+    "course": "Hidrojen Teknolojileri",
+    "instructor": "R.N.K."
+   },
+   {
+    "day": 2,
+    "start": "09:00",
+    "end": "10:00",
+    "room": "Bil.Lab. 2",
+    "course": "Bilgisayar Destekli Çizim",
+    "instructor": "K.Y."
+   },
+   {
+    "day": 2,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Bil.Lab. 2",
+    "course": "Bilgisayar Destekli Çizim",
+    "instructor": "K.Y."
+   },
+   {
+    "day": 2,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Bil.Lab. 2",
+    "course": "Bilgisayar Destekli Çizim",
+    "instructor": "K.Y."
+   },
+   {
+    "day": 2,
+    "start": "12:00",
+    "end": "13:00",
+    "room": "Bil.Lab. 2",
+    "course": "Bilgisayar Destekli Çizim",
+    "instructor": "K.Y."
+   },
+   {
+    "day": 2,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Ek Bina-Derslik 7",
+    "course": "Özel Tasarımlı Motorlar",
+    "instructor": "H.K."
+   },
+   {
+    "day": 2,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Ek Bina-Derslik 7",
+    "course": "Özel Tasarımlı Motorlar",
+    "instructor": "H.K."
+   },
+   {
+    "day": 2,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Ek Bina-Derslik 7",
+    "course": "Özel Tasarımlı Motorlar",
+    "instructor": "H.K."
+   },
+   {
+    "day": 2,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Ek Bina-Derslik 7",
+    "course": "Özel Tasarımlı Motorlar",
+    "instructor": "H.K."
+   },
+   {
+    "day": 3,
+    "start": "09:00",
+    "end": "10:00",
+    "room": "Ek Bina-Derslik 4",
+    "course": "Güç Elektroniği",
+    "instructor": "E.A."
+   },
+   {
+    "day": 3,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Ek Bina-Derslik 4",
+    "course": "Güç Elektroniği",
+    "instructor": "E.A."
+   },
+   {
+    "day": 3,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Ek Bina-Derslik 4",
+    "course": "Güç Elektroniği",
+    "instructor": "E.A."
+   },
+   {
+    "day": 3,
+    "start": "12:00",
+    "end": "13:00",
+    "room": "Ek Bina-Derslik 4",
+    "course": "Güç Elektroniği",
+    "instructor": "E.A."
+   },
+   {
+    "day": 3,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Ek Bina-Derslik 7",
+    "course": "Arıza Analizi",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 3,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Ek Bina-Derslik 7",
+    "course": "Arıza Analizi",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 3,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Ek Bina-Derslik 7",
+    "course": "Arıza Analizi",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 3,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Ek Bina-Derslik 7",
+    "course": "Arıza Analizi",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 3,
+    "start": "17:30",
+    "end": "18:30",
+    "room": "Ek Bina-Derslik 7",
+    "course": "Dönem Projesi",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 3,
+    "start": "18:30",
+    "end": "19:30",
+    "room": "Ek Bina-Derslik 7",
+    "course": "Dönem Projesi",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 4,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Ek Bina-Derslik 6",
+    "course": "İşletme Yönetimi I",
+    "instructor": "S.E."
+   },
+   {
+    "day": 4,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Ek Bina-Derslik 6",
+    "course": "İşletme Yönetimi I",
+    "instructor": "S.E."
+   }
+  ],
+  "source": "uretim.pdf"
+ },
+ {
+  "program": "Yenilenebilir Enerji Teknikerliği",
+  "year": 1,
+  "slots": [
+   {
+    "day": 1,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Temel Yabancı Dil (İngilizce)",
+    "instructor": "Ö.A."
+   },
+   {
+    "day": 1,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Temel Yabancı Dil (İngilizce)",
+    "instructor": "Ö.A."
+   },
+   {
+    "day": 1,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Temel Yabancı Dil (İngilizce)",
+    "instructor": "Ö.A."
+   },
+   {
+    "day": 1,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Temel Yabancı Dil (İngilizce)",
+    "instructor": "Ö.A."
+   },
+   {
+    "day": 2,
+    "start": "09:00",
+    "end": "10:00",
+    "room": "Ek Bina-Derslik 5",
+    "course": "Isıl Bilimler I",
+    "instructor": "R.N.K."
+   },
+   {
+    "day": 2,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Ek Bina-Derslik 5",
+    "course": "Isıl Bilimler I",
+    "instructor": "R.N.K."
+   },
+   {
+    "day": 2,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Ek Bina-Derslik 5",
+    "course": "Isıl Bilimler I",
+    "instructor": "R.N.K."
+   },
+   {
+    "day": 2,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Ek Bina-Derslik 5",
+    "course": "Yenilenebilir Enerji Teknolojileri",
+    "instructor": "R.N.K."
+   },
+   {
+    "day": 2,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Ek Bina-Derslik 5",
+    "course": "Yenilenebilir Enerji Teknolojileri",
+    "instructor": "R.N.K."
+   },
+   {
+    "day": 2,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Ek Bina-Derslik 5",
+    "course": "Yenilenebilir Enerji Teknolojileri",
+    "instructor": "R.N.K."
+   },
+   {
+    "day": 2,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Ek Bina-Derslik 5",
+    "course": "Yenilenebilir Enerji Teknolojileri",
+    "instructor": "R.N.K."
+   },
+   {
+    "day": 3,
+    "start": "09:00",
+    "end": "10:00",
+    "room": "Ek Bina-Derslik 3",
+    "course": "Elektrik Elektronik Ölçme",
+    "instructor": "H.K."
+   },
+   {
+    "day": 3,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Ek Bina-Derslik 3",
+    "course": "Elektrik Elektronik Ölçme",
+    "instructor": "H.K."
+   },
+   {
+    "day": 3,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Ek Bina-Derslik 3",
+    "course": "Elektrik Elektronik Ölçme",
+    "instructor": "H.K."
+   },
+   {
+    "day": 3,
+    "start": "12:00",
+    "end": "13:00",
+    "room": "Ek Bina-Derslik 3",
+    "course": "Elektrik Elektronik Ölçme",
+    "instructor": "H.K."
+   },
+   {
+    "day": 3,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Ek Bina-Derslik 3",
+    "course": "Matematik",
+    "instructor": "S.D."
+   },
+   {
+    "day": 3,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Ek Bina-Derslik 3",
+    "course": "Matematik",
+    "instructor": "S.D."
+   },
+   {
+    "day": 3,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Ek Bina-Derslik 3",
+    "course": "Matematik",
+    "instructor": "S.D."
+   },
+   {
+    "day": 4,
+    "start": "09:00",
+    "end": "10:00",
+    "room": "Ek Bina-Derslik 3",
+    "course": "Doğru Akım Devre Analizi",
+    "instructor": "T.D."
+   },
+   {
+    "day": 4,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Ek Bina-Derslik 3",
+    "course": "Doğru Akım Devre Analizi",
+    "instructor": "T.D."
+   },
+   {
+    "day": 4,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Ek Bina-Derslik 3",
+    "course": "Doğru Akım Devre Analizi",
+    "instructor": "T.D."
+   },
+   {
+    "day": 4,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Ek Bina-Derslik 3",
+    "course": "Yenilenebilir Enerji Teknolojileri",
+    "instructor": "R.N.K."
+   },
+   {
+    "day": 4,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Ek Bina-Derslik 3",
+    "course": "Yenilenebilir Enerji Teknolojileri",
+    "instructor": "R.N.K."
+   },
+   {
+    "day": 4,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Ek Bina-Derslik 3",
+    "course": "Yenilenebilir Enerji Teknolojileri",
+    "instructor": "R.N.K."
+   },
+   {
+    "day": 4,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Ek Bina-Derslik 3",
+    "course": "Yenilenebilir Enerji Teknolojileri",
+    "instructor": "R.N.K."
+   },
+   {
+    "day": 4,
+    "start": "17:30",
+    "end": "18:30",
+    "room": "Ek Bina-Derslik 3",
+    "course": "Türk Dili I",
+    "instructor": "O.K.Ş."
+   },
+   {
+    "day": 4,
+    "start": "18:30",
+    "end": "19:30",
+    "room": "Ek Bina-Derslik 3",
+    "course": "Türk Dili I",
+    "instructor": "O.K.Ş."
+   },
+   {
+    "day": 5,
+    "start": "09:00",
+    "end": "10:00",
+    "room": "Bil.Lab. 1",
+    "course": "Bilgi ve İletişim Teknolojileri I",
+    "instructor": "S.E."
+   },
+   {
+    "day": 5,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Bil.Lab. 1",
+    "course": "Bilgi ve İletişim Teknolojileri I",
+    "instructor": "S.E."
+   },
+   {
+    "day": 5,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Atatürk İlkeleri ve İnkılap Tarihi I",
+    "instructor": "M.D."
+   },
+   {
+    "day": 5,
+    "start": "12:00",
+    "end": "13:00",
+    "room": "Ek Bina-Derslik 6",
+    "course": "Atatürk İlkeleri ve İnkılap Tarihi I",
+    "instructor": "M.D."
+   },
+   {
+    "day": 5,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Ek Bina-Derslik 3",
+    "course": "Teknolojinin Bilimsel İlkeleri",
+    "instructor": "K.Y."
+   },
+   {
+    "day": 5,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Ek Bina-Derslik 3",
+    "course": "Teknolojinin Bilimsel İlkeleri",
+    "instructor": "K.Y."
+   },
+   {
+    "day": 5,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Ek Bina-Derslik 3",
+    "course": "Teknolojinin Bilimsel İlkeleri",
+    "instructor": "K.Y."
+   }
+  ],
+  "source": "yenilenebiilir.pdf"
+ },
+ {
+  "program": "Yenilenebilir Enerji Teknikerliği",
+  "year": 2,
+  "slots": [
+   {
+    "day": 1,
+    "start": "09:00",
+    "end": "10:00",
+    "room": "Ek Bina-Derslik 5",
+    "course": "Hidrojen Teknolojileri",
+    "instructor": "R.N.K."
+   },
+   {
+    "day": 1,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Ek Bina-Derslik 5",
+    "course": "Hidrojen Teknolojileri",
+    "instructor": "R.N.K."
+   },
+   {
+    "day": 1,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Ek Bina-Derslik 5",
+    "course": "Hidrojen Teknolojileri",
+    "instructor": "R.N.K."
+   },
+   {
+    "day": 1,
+    "start": "12:00",
+    "end": "13:00",
+    "room": "Ek Bina-Derslik 5",
+    "course": "Hidrojen Teknolojileri",
+    "instructor": "R.N.K."
+   },
+   {
+    "day": 2,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Ek Bina-Derslik 3",
+    "course": "Güç Elektroniği",
+    "instructor": "E.A."
+   },
+   {
+    "day": 2,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Ek Bina-Derslik 3",
+    "course": "Güç Elektroniği",
+    "instructor": "E.A."
+   },
+   {
+    "day": 2,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Ek Bina-Derslik 3",
+    "course": "Güç Elektroniği",
+    "instructor": "E.A."
+   },
+   {
+    "day": 2,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Ek Bina-Derslik 3",
+    "course": "Güç Elektroniği",
+    "instructor": "E.A."
+   },
+   {
+    "day": 3,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Ek Bina-Derslik 5",
+    "course": "İşletme Yönetimi I",
+    "instructor": "S.E."
+   },
+   {
+    "day": 3,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Ek Bina-Derslik 5",
+    "course": "İşletme Yönetimi I",
+    "instructor": "S.E."
+   },
+   {
+    "day": 3,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Ek Bina-Derslik 5",
+    "course": "İçten Yanmalı Motorlar",
+    "instructor": "K.Y."
+   },
+   {
+    "day": 3,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Ek Bina-Derslik 5",
+    "course": "İçten Yanmalı Motorlar",
+    "instructor": "K.Y."
+   },
+   {
+    "day": 3,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Ek Bina-Derslik 5",
+    "course": "İçten Yanmalı Motorlar",
+    "instructor": "K.Y."
+   },
+   {
+    "day": 3,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Ek Bina-Derslik 5",
+    "course": "İçten Yanmalı Motorlar",
+    "instructor": "K.Y."
+   },
+   {
+    "day": 4,
+    "start": "09:00",
+    "end": "10:00",
+    "room": "Bil.Lab. 2",
+    "course": "Bilgisayar Destekli Çizim",
+    "instructor": "K.Y."
+   },
+   {
+    "day": 4,
+    "start": "10:00",
+    "end": "11:00",
+    "room": "Bil.Lab. 2",
+    "course": "Bilgisayar Destekli Çizim",
+    "instructor": "K.Y."
+   },
+   {
+    "day": 4,
+    "start": "11:00",
+    "end": "12:00",
+    "room": "Bil.Lab. 2",
+    "course": "Bilgisayar Destekli Çizim",
+    "instructor": "K.Y."
+   },
+   {
+    "day": 4,
+    "start": "12:00",
+    "end": "13:00",
+    "room": "Bil.Lab. 2",
+    "course": "Bilgisayar Destekli Çizim",
+    "instructor": "K.Y."
+   },
+   {
+    "day": 4,
+    "start": "13:30",
+    "end": "14:30",
+    "room": "Ek Bina-Derslik 5",
+    "course": "Arıza Analizi",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 4,
+    "start": "14:30",
+    "end": "15:30",
+    "room": "Ek Bina-Derslik 5",
+    "course": "Arıza Analizi",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 4,
+    "start": "15:30",
+    "end": "16:30",
+    "room": "Ek Bina-Derslik 5",
+    "course": "Arıza Analizi",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 4,
+    "start": "16:30",
+    "end": "17:30",
+    "room": "Ek Bina-Derslik 5",
+    "course": "Arıza Analizi",
+    "instructor": "İ.Y."
+   },
+   {
+    "day": 4,
+    "start": "17:30",
+    "end": "18:30",
+    "room": "Ek Bina-Derslik 5",
+    "course": "Dönem Projesi",
+    "instructor": "E.A."
+   },
+   {
+    "day": 4,
+    "start": "18:30",
+    "end": "19:30",
+    "room": "Ek Bina-Derslik 5",
+    "course": "Dönem Projesi",
+    "instructor": "E.A."
+   }
+  ],
+  "source": "yenilenebiilir.pdf"
+ }
+]
