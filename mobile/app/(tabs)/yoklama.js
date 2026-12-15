@@ -8,7 +8,7 @@ NE YAPAR?
 
 VERİ AKIŞI:
   - Web adresi settings/contact belgesindeki yoklamaUrl alanından okunur
-    (Yönetim Paneli > Ayarlar). Alan boşsa EXPO_PUBLIC_YOKLAMA_URL kullanılır.
+    (Yönetim Paneli > Ayarlar). Alan boşsa DEFAULT_URL kullanılır.
   - Öğrenci girişi, kamera ve yoklama kaydı BurdayımAPP'indir; rehber uygulaması
     şifre, konum veya yoklama verisi görmez ve saklamaz.
 ================================================================================
@@ -27,7 +27,7 @@ import { db } from '../../src/shared/services/firebase';
 import { attendanceScanUrl } from '../../src/shared/utils/attendanceUrl';
 import { useFirestoreWithCache } from '../../src/shared/utils/offlineCache';
 
-const DEFAULT_URL = process.env.EXPO_PUBLIC_YOKLAMA_URL || '';
+const DEFAULT_URL = process.env.EXPO_PUBLIC_YOKLAMA_URL || 'https://burdayimapp.vercel.app';
 const IS_WEB = Platform.OS === 'web';
 
 function listenAttendanceUrl(onNext, onError) {

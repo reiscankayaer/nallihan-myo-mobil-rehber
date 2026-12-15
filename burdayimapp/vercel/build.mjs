@@ -71,7 +71,7 @@ if (!existsSync(path.join(fn, "index.cjs"))) throw new Error("Sunucu paketi olu≈
 
 writeFileSync(
   path.join(fn, ".vc-config.json"),
-  JSON.stringify({ runtime: "nodejs22.x", handler: "index.cjs", launcherType: "Nodejs", shouldAddHelpers: false, supportsResponseStreaming: true, maxDuration: 300 }),
+  JSON.stringify({ runtime: "nodejs22.x", handler: "index.cjs", launcherType: "Nodejs", shouldAddHelpers: false, supportsResponseStreaming: true, maxDuration: 300, regions: ["fra1"] }),
 );
 writeFileSync(
   path.join(out, "config.json"),
