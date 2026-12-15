@@ -9,7 +9,7 @@ Ankara Üniversitesi Nallıhan Meslek Yüksekokulu öğrencileri ve aday öğren
 | **Mobil & Web Uygulaması** | React Native, Expo SDK 58, Expo Router (JavaScript) — [Canlı Web](https://nallihan-myo-mobil-rehber-mobile.vercel.app) |
 | **Yönetim Paneli** | React 19, Vite, Tailwind CSS (10 yönetim sayfası) — [Canlı Panel](https://nallihan-myo-mobil-rehber.vercel.app) |
 | **Veritabanı & Yetki** | Firebase Cloud Firestore, Firebase Authentication (`admin: true` custom claim) |
-| **Testler** | Vitest — `admin/` altında 3 test dosyası, 16 birim testi |
+| **Testler** | Vitest — `admin/` altında 4 test dosyası, 18 birim testi |
 
 ---
 
@@ -18,6 +18,7 @@ Ankara Üniversitesi Nallıhan Meslek Yüksekokulu öğrencileri ve aday öğren
 * **Girişsiz Öğrenci Uygulaması (`mobile/`):** Kayıtlı ve aday öğrenciler hesap açmadan duyurulara, yemekhane menüsüne, KYK yurtlarına, EGO 677 & ÖTA 577-3 sefer saatlerine, Nallıhan gezilecek yerlere, 4 bölüm bilgisine, akademik takvime ve 13 kişilik kadroya erişir.
 * **Çevrimdışı Önbellek (Offline-First):** Firestore `onSnapshot` dinleyicileri `AsyncStorage` ve `NetInfo` ile desteklenir. Bağlantı kesildiğinde son senkronize edilen verilerle çalışmaya devam eder ve çevrimdışı uyarısı gösterir.
 * **Gerçek Zamanlı Yönetim Paneli (`admin/`):** Duyurular, Yemekhane (SheetJS ile Excel aktarımı), Yurtlar, Ulaşım (Tesseract.js OCR ve PDF saat tarama), Gezilecek Yerler, Bölümler, Akademik Takvim (`pdfjs-dist` PDF / `mammoth` Word ayrıştırıcı), Okul Yönetimi ve Ayarlar sayfalarını içerir.
+* **Yoklama Sekmesi (BurdayımAPP):** Alt menüdeki QR simgeli sekme öğrenciyi ayrı bir proje olan BurdayımAPP yoklama sistemine yönlendirir. Telefonda uygulama yüklüyse `burdayim://` adresiyle açılır, yüklü değilse web sayfası açılır. Web adresi panelde Ayarlar → *Yoklama Sistemi Adresi* alanından (`settings/contact.yoklamaUrl`, yalnızca `https`) yönetilir. Öğrenci girişi ve yoklama verisi BurdayımAPP'te kalır; ek kamera veya konum izni gerekmez.
 * **Güvenlik Modeli:** `firestore.rules` tüm kampüs verilerini öğrencilere salt okunur (`allow read: if true`) sunar; yazma yetkisini yalnızca `request.auth != null && request.auth.token.admin == true` custom claim taşıyan yönetici hesaplarına açar.
 
 ## Klasör Yapısı
@@ -49,6 +50,7 @@ Testler `admin/src/utils/__tests__/` altında yer alır ve şu saf fonksiyonlar�
 * `menuExcelParser.js` (`parseExcelDateCell`, `parseItemAndKcal`, `parseTotalKcal`, `mergeMonthlyDays`, `formatMonthLabel`)
 * `turkishText.js` (`normalizeTurkish`)
 * `transportTime.js` (`findNextDeparture`, `formatDiff`)
+* `attendanceUrl.js` (`attendanceScanUrl`)
 
 ```bash
 cd admin

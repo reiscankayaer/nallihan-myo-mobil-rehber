@@ -96,6 +96,7 @@ export default function CampusSearchModal({ visible, onClose, announcements = []
     }));
     const shortcuts = [
       { id: 'sc-obs', title: 'OBS Giriş', subtitle: 'Öğrenci Bilgi Sistemi', description: 'Notlar, ders kayıtları.', badge: 'Kısayol', action: () => { onClose(); Linking.openURL('https://obs.ankara.edu.tr'); }, searchKey: normalizeTurkish('obs giris ogrenci bilgi sistemi') },
+      { id: 'sc-yoklama', title: 'Yoklama', subtitle: 'QR kodla derse katılım', description: 'Derste yansıtılan QR kodu okutarak yoklama ver.', badge: 'Kısayol', action: () => { onClose(); router.push('/yoklama'); }, searchKey: normalizeTurkish('yoklama qr karekod devamsizlik burdayim') },
       { id: 'sc-yemekhane', title: 'Yemekhane Menüsü', subtitle: 'Günün yemeği ve fiyatlar', description: 'Öğle ve akşam yemek listeleri.', badge: 'Yemekhane', action: () => { onClose(); router.push('/yemekhane'); }, searchKey: normalizeTurkish('yemekhane gunun yemegi menu fiyatlar') },
       { id: 'sc-takvim', title: 'Akademik Takvim', subtitle: 'Dönem ve sınav tarihleri', description: 'Akademik takvim.', badge: 'Kısayol', action: () => { onClose(); router.push('/takvim'); }, searchKey: normalizeTurkish('akademik takvim donem sinav') },
       { id: 'sc-yonetim', title: 'Okul Yönetimi', subtitle: 'Yönetim ve kadro', description: 'Yüksekokul idari kadrosu.', badge: 'Kısayol', action: () => { onClose(); router.push('/yonetim'); }, searchKey: normalizeTurkish('okul yonetimi mudur idare') },

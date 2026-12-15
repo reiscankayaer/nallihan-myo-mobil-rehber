@@ -32,7 +32,7 @@ Bu belge, projeyi geliştirirken veya sunum/jüri savunmasında **"Şu özelliğ
 | **2048'de 4 yönü ayrı ayrı mı kodladın?** | `mobile/src/features/games/Game2048.jsx` | `slideRowLeft`, `transpose`, `moveBoard` | Hayır; sağ, yukarı ve aşağı hamleleri matris transpozu (`transpose`) ve satır ters çevirme (`reverse`) ile tek bir sola kaydırma (`slideRowLeft`) fonksiyonuna indirgedim. Bu yaklaşım kod tekrarını ve hata riskini azaltıyor. |
 | **Beklenmeyen bir hata olursa uygulama çöker mi?** | `mobile/src/shared/components/ErrorBoundary.jsx` | `getDerivedStateFromError`, `handleReset` | Uygulamanın en dışını (`app/_layout.js`) saran React `ErrorBoundary` sınıfı, olası render hatalarında beyaz ekran yerine kurumsal "Ekranı Yenile" ekranı göstererek oturumu kurtarır. |
 | **Arka plandaki şeffaf logo ve basma animasyonları nerede?** | `mobile/src/shared/components/LogoWatermark.jsx`, `ScalePressable.jsx`, `Skeleton.jsx` | `LogoWatermark`, `ScalePressable`, `SkeletonList` | `LogoWatermark` tüm ekranların arkasında `pointerEvents="none"` ile tıklamayı engellemeden kurumsal derinlik katar. `ScalePressable` yaylanma + `expo-haptics` titreşim, `Skeleton` ise veri beklerken iskelet animasyonu sunar. |
-| **Navigasyon mimarin nasıl kuruldu?** | `mobile/app/_layout.js` ve `mobile/app/(tabs)/_layout.js` | `StartupGate`, `ThemedShell`, `TabLayout` | Açılışta `Splash → Onboarding → Ana Uygulama` sırası işler. Ana menüde 4 sekme (`Tabs`), detay ekranları (Yemekhane, Ulaşım, Bölümler, Takvim, Yönetim, Duyurular, Oyunlar) ise üst yığın (`Stack`) olarak ayrılmıştır. |
+| **Navigasyon mimarin nasıl kuruldu?** | `mobile/app/_layout.js` ve `mobile/app/(tabs)/_layout.js` | `StartupGate`, `ThemedShell`, `TabLayout` | Açılışta `Splash → Onboarding → Ana Uygulama` sırası işler. Ana menüde 5 sekme (`Tabs`), detay ekranları (Yemekhane, Ulaşım, Bölümler, Takvim, Yönetim, Duyurular, Oyunlar) ise üst yığın (`Stack`) olarak ayrılmıştır. |
 | **Akademisyen araması Türkçe harflerde hata veriyor mu?** | `mobile/src/features/campus/CampusSearch.js` ve `mobile/app/yonetim.js` | `normalizeTurkish` | `normalizeTurkish` fonksiyonu `ç, ğ, ı, İ, ö, ş, ü` karakterlerini standartlaştırır; kullanıcı "ismail" de yazsa "İsmail" de yazsa doğru sonucu bulur. |
 
 ---
@@ -49,7 +49,7 @@ Bu belge, projeyi geliştirirken veya sunum/jüri savunmasında **"Şu özelliğ
 | `transportation/{ego677,ota577}` | Admin (`Ulasim.jsx`) | Mobil (`ulasim.js`) | `studentPrice`, `civilPrice`, `ankaraDeparture`, `nallihanDeparture`, `estimatedDuration` |
 | `academicCalendar/current` | Admin (`AkademikTakvim.jsx`) | Mobil (`takvim.js`) | `imageData` (base64 takvim görseli — 1x-4x yakınlaştırılabilir) |
 | `staff/{id}` | Admin (`Yonetim.jsx`) | Mobil (`yonetim.js`) | `category` (`yonetim` / `akademisyen`), `title`, `name`, `roleTitle`, `department`, `email`, `order` |
-| `settings/contact` | Admin (`Ayarlar.jsx`) | Mobil (`index.js`, `settings.js`) | Yüksekokul iletişim telefonu ve genel bilgiler |
+| `settings/contact` | Admin (`Ayarlar.jsx`) | Mobil (`index.js`, `settings.js`, `yoklama.js`) | Yüksekokul iletişim telefonu, genel bilgiler ve yoklama sistemi adresi (`yoklamaUrl`) |
 
 ---
 
