@@ -10,4 +10,5 @@ sunucu/keys/
 sunucu/data/
 mobil-uygulama/dist-update/
 *.apk
+!vercel/uygulama/*.apk
 .vercel/
