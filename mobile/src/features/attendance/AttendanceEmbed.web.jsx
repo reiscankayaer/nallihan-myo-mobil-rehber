@@ -22,13 +22,21 @@ const AttendanceEmbed = forwardRef(function AttendanceEmbed({ url }, ref) {
         key={reloadKey}
         title="Burdayım QR Yoklama"
         src={url}
+        width="100%"
+        height="100%"
         allow="camera; geolocation; clipboard-read; clipboard-write"
         allowFullScreen
         onLoad={() => setLoading(false)}
         style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
           width: '100%',
           height: '100%',
-          border: 'none',
+          minWidth: '100%',
+          border: 0,
           display: 'block',
           backgroundColor: '#FFFFFF',
         }}
@@ -47,8 +55,11 @@ export default AttendanceEmbed;
 const styles = StyleSheet.create({
   wrap: {
     flex: 1,
+    width: '100%',
+    height: '100%',
     position: 'relative',
     minHeight: 0,
+    overflow: 'hidden',
   },
   loader: {
     ...StyleSheet.absoluteFillObject,

@@ -56,9 +56,12 @@ export default function YoklamaScreen() {
     embedRef.current?.goBack?.();
   }, []);
 
+  const Container = Platform.OS === 'web' ? View : SafeAreaView;
+  const containerProps = Platform.OS === 'web' ? {} : { edges: ['top', 'left', 'right'] };
+
   return (
-    <SafeAreaView
-      edges={['top', 'left', 'right']}
+    <Container
+      {...containerProps}
       style={[styles.screen, { backgroundColor: colors.headerBg }]}
     >
       <View style={[styles.topBar, { backgroundColor: colors.headerBg }]}>
@@ -125,13 +128,14 @@ export default function YoklamaScreen() {
           />
         ) : null}
       </View>
-    </SafeAreaView>
+    </Container>
   );
 }
 
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+    width: '100%',
     minHeight: 0,
   },
   topBar: {
@@ -186,6 +190,7 @@ const styles = StyleSheet.create({
   },
   body: {
     flex: 1,
+    width: '100%',
     minHeight: 0,
   },
 });

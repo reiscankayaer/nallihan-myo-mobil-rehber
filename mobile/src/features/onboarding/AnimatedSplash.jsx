@@ -3,8 +3,6 @@
 DOSYA: mobile/src/features/onboarding/AnimatedSplash.jsx
 NE YAPAR?
   Ankara Üniversitesi kurumsal mühürlü, sade ve akıcı açılış animasyonu (~4,5 sn).
-  - ready:    Tema ve ilk ayarlar hazır olana kadar kapanışı bekletir.
-  - onFinish: Kapanış solması tamamlandığında çağrılır.
 ================================================================================
 */
 
@@ -73,8 +71,10 @@ export default function AnimatedSplash({
   year = '1946',
 }) {
   const { width, height } = useWindowDimensions();
-  const seal = Math.min(width * 0.52, 230);
-  const unit = Math.min(width, 480) / 100;
+  const safeW = width || 390;
+  const safeH = height || 844;
+  const seal = Math.min(safeW * 0.5, 220);
+  const unit = Math.min(safeW, 480) / 100;
   const titleSize = Math.min(6.2 * unit, 30);
   const barW = 28 * unit;
 
@@ -127,20 +127,17 @@ export default function AnimatedSplash({
     Object.values(t).forEach((v) => v.setValue(0));
     letterVals.forEach((v) => v.setValue(0));
 
+    // SVG strokeDashoffset yalnızca JS sürücüsünü desteklediği için ayrı başlatılır
+    const ringAnim = to(t.ring, 1, 1300, 150, IN_OUT, false);
+    ringAnim.start();
+
     const timeline = Animated.parallel([
       to(t.bg, 1, 500, 0, SOFT),
-      to(t.ring, 1, 1300, 150, IN_OUT, false),
       to(t.disc, 1, 1000, 500),
       to(t.r1, 1, 2100, 900, SOFT),
       to(t.r2, 1, 2100, 1300, SOFT),
       to(t.shine, 1, 950, 1550, Easing.inOut(Easing.ease)),
-      Animated.sequence([
-        Animated.delay(1650),
-        Animated.stagger(
-          36,
-          letterVals.map((v) => to(v, 1, 460, 0, OUT))
-        ),
-      ]),
+      ...letterVals.map((v, i) => to(v, 1, 460, 1650 + i * 36, OUT)),
       to(t.rule, 1, 750, 2450),
       to(t.sub, 1, 800, 2750, SOFT),
       to(t.year, 1, 650, 3050, SOFT),
@@ -150,7 +147,10 @@ export default function AnimatedSplash({
     timeline.start(({ finished }) => {
       if (finished) setAnimDone(true);
     });
-    return () => timeline.stop();
+    return () => {
+      ringAnim.stop();
+      timeline.stop();
+    };
   }, [fontsReady, reduceMotion, t, letterVals]);
 
   useEffect(() => {
@@ -193,6 +193,8 @@ export default function AnimatedSplash({
       style={[
         styles.root,
         {
+          width: safeW,
+          height: safeH,
           opacity: exit.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
           transform: [{ scale: exit.interpolate({ inputRange: [0, 1], outputRange: [1, 1.03] }) }],
         },
@@ -203,7 +205,7 @@ export default function AnimatedSplash({
     >
       {/* Arka plan: beyazdan açık maviye geçiş + yumuşak altın ışıma */}
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: t.bg }]} pointerEvents="none">
-        <Svg width={width} height={height}>
+        <Svg width={safeW} height={safeH}>
           <Defs>
             <LinearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0" stopColor="#FFFFFF" />
@@ -212,20 +214,25 @@ export default function AnimatedSplash({
             <RadialGradient
               id="glow"
               gradientUnits="userSpaceOnUse"
-              cx={width / 2}
-              cy={height * 0.38}
-              r={width * 0.8}
+              cx={safeW / 2}
+              cy={safeH * 0.42}
+              r={safeW * 0.8}
             >
               <Stop offset="0" stopColor={GOLD} stopOpacity="0.14" />
               <Stop offset="1" stopColor={GOLD} stopOpacity="0" />
             </RadialGradient>
           </Defs>
-          <Rect width={width} height={height} fill="url(#bg)" />
-          <Rect width={width} height={height} fill="url(#glow)" />
+          <Rect width={safeW} height={safeH} fill="url(#bg)" />
+          <Rect width={safeW} height={safeH} fill="url(#glow)" />
         </Svg>
       </Animated.View>
 
-      <View style={[styles.content, { paddingBottom: height * 0.08 }]}>
+      <View
+        style={[
+          styles.content,
+          { width: safeW, height: safeH, paddingBottom: Math.min(safeH * 0.05, 42) },
+        ]}
+      >
         <View style={{ width: seal, height: seal, marginBottom: 8 * unit }}>
           {/* Yayılan lacivert dalgalar */}
           {[t.r1, t.r2].map((r, i) => (
@@ -239,7 +246,7 @@ export default function AnimatedSplash({
                   borderColor: NAVY,
                   borderRadius: seal / 2,
                   opacity: r.interpolate({ inputRange: [0, 0.001, 1], outputRange: [0, 0.28, 0] }),
-                  transform: [{ scale: r.interpolate({ inputRange: [0, 1], outputRange: [1, 2.5] }) }],
+                  transform: [{ scale: r.interpolate({ inputRange: [0, 1], outputRange: [1, 2.4] }) }],
                 },
               ]}
             />
@@ -263,9 +270,9 @@ export default function AnimatedSplash({
               r={RING_R}
               fill="none"
               stroke={GOLD}
-              strokeWidth={1.6}
+              strokeWidth={1.8}
               strokeLinecap="round"
-              strokeDasharray={`${RING_LEN} ${RING_LEN}`}
+              strokeDasharray={[RING_LEN, RING_LEN]}
               strokeDashoffset={t.ring.interpolate({ inputRange: [0, 1], outputRange: [RING_LEN, 0] })}
               strokeOpacity={t.ring.interpolate({ inputRange: [0, 0.03, 1], outputRange: [0, 1, 1] })}
             />
@@ -401,7 +408,7 @@ export default function AnimatedSplash({
         pointerEvents="none"
         style={[
           styles.barTrack,
-          { width: barW, left: (width - barW) / 2, bottom: height * 0.075, opacity: t.sub },
+          { width: barW, left: (safeW - barW) / 2, bottom: safeH * 0.08, opacity: t.sub },
         ]}
       >
         <Animated.View
@@ -420,13 +427,12 @@ export default function AnimatedSplash({
 
 const styles = StyleSheet.create({
   root: {
-    ...StyleSheet.absoluteFillObject,
+    flex: 1,
+    position: 'relative',
     backgroundColor: '#FFFFFF',
-    zIndex: 999,
-    elevation: 999,
+    overflow: 'hidden',
   },
   content: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
