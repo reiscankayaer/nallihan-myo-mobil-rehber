@@ -37,26 +37,32 @@ export async function issueSession(req: Request, res: Response, user: AuthUser):
   return undefined;
 }
 
-export async function setSessionCookie(req: Request, res: Response, user: AuthUser) {
-  const jwt = await signToken(user);
-  const isSecure = req.secure || !!config.publicUrl?.startsWith("https");
-  res.cookie(COOKIE, jwt, {
-    httpOnly: true,
-    sameSite: isSecure ? "none" : "lax",
-    secure: isSecure,
-    maxAge: MAX_AGE_SEC * 1000,
-    path: "/",
-  });
+/**
+ * Site, okul rehberinin Yoklama sekmesinde gömülü pencere (iframe) olarak da açılır.
+ * Tarayıcı, gömülü sayfanın çerezini yalnızca sameSite "none" + secure (HTTPS) ise kabul eder.
+ * Silerken de aynı ayarlar gerekir; yoksa gömülü sayfada çıkış yapılamaz.
+ */
+function cookieOptions(req: Request) {
+  const secure = req.secure || !!config.publicUrl?.startsWith("https");
+  return { httpOnly: true, sameSite: secure ? "none" : "lax", secure, path: "/" } as const;
 }
 
-export function clearSessionCookie(res: Response) {
-  const isSecure = !!config.publicUrl?.startsWith("https");
-  res.clearCookie(COOKIE, {
-    path: "/",
-    httpOnly: true,
-    sameSite: isSecure ? "none" : "lax",
-    secure: isSecure,
-  });
+/** sameSite "none" çerezi her siteden gider; başka bir sitenin kullanıcı adına işlem yaptırması burada engellenir. */
+export function blockCrossSite(req: Request, _res: Response, next: NextFunction) {
+  const site = req.get("sec-fetch-site");
+  if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && (site === "cross-site" || site === "same-site")) {
+    return next(new HttpError(403, "Bu istek başka bir siteden geldiği için kabul edilmedi."));
+  }
+  next();
+}
+
+export async function setSessionCookie(req: Request, res: Response, user: AuthUser) {
+  const jwt = await signToken(user);
+  res.cookie(COOKIE, jwt, { ...cookieOptions(req), maxAge: MAX_AGE_SEC * 1000 });
+}
+
+export function clearSessionCookie(req: Request, res: Response) {
+  res.clearCookie(COOKIE, cookieOptions(req));
 }
 
 export async function readUser(req: Request): Promise<AuthUser | null> {

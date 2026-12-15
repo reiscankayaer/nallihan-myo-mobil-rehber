@@ -31,7 +31,7 @@ export const config = {
   serverless: !!process.env.VERCEL,
   isProd: process.env.NODE_ENV === "production",
   /** Mobil uygulama güncellemeleri (OTA paketleri + APK) bu klasörde tutulur. */
-  appUpdatesDir: process.env.APP_UPDATES_DIR || fileURLToPath(new URL("../../data/app-updates", import.meta.url)),
+  appUpdatesDir: process.env.APP_UPDATES_DIR || fileURLToPath(new URL(process.env.VERCEL ? "./app-updates" : "../../data/app-updates", import.meta.url)),
   /** Güncelleme yayınlamak için gizli anahtar (boşsa yayınlama kapalı). */
   updatePublishToken: process.env.UPDATE_PUBLISH_TOKEN ?? "",
   /** OTA manifestini imzalayan özel anahtar (PEM dosya yolu). Uygulama imzasız güncellemeyi kabul etmez. */

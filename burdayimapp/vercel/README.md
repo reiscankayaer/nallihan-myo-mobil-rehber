@@ -22,6 +22,16 @@ Vercel hesabı olan kişi bir kez yapar:
 
 - Ders programını **PDF'ten** yükleme (Python gerektirir). Excel şablonu çalışır.
 - 4,5 MB'tan büyük dosya yükleme.
-- Telefon uygulamasının APK ve güncelleme dağıtımı.
+- Telefon uygulamasının kendiliğinden güncellenmesi. Yeni sürüm yeni APK ile verilir (aşağıya bakın).
+
+## Android uygulaması (APK)
+
+`vercel/uygulama/` klasöründe APK ve `latest.json` varsa giriş ve kayıt sayfalarında **Android uygulamasını indir** düğmesi çıkar. Klasör yoksa düğme gizlenir.
+
+```json
+{ "version": "1.0.0", "file": "burdayim-1.0.0-4.apk", "size": 66000000, "notes": "", "publishedAt": "2026-12-16T00:00:00.000Z" }
+```
+
+`size` bayt cinsindendir. APK 100 MB'tan küçük olmalı (Vercel sınırı). Bu klasördeki APK repoda tutulur; site GitHub'dan yayınlansa da indirme düğmesi çalışır. Yeni sürümde eski APK'yı silip yenisini koyun ve `latest.json` dosyasını güncelleyin.
 
 Gerçek öğrenci verisiyle kullanmadan önce okulun onayı gerekir: veriler Vercel ve Neon'un sunucularında tutulur.
