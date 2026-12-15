@@ -5,27 +5,16 @@ NE YAPAR?
   Uygulamanın kök (en dış) düzen ve açılış kapısıdır. Tüm ekranlar buradan
   geçerek açılır. Açılış sırasını yönetir:
     1) ErrorBoundary (beklenmeyen hatalarda uygulamanın çökmesini engeller)
-    2) AnimatedSplash (gradyanlı kurumsal açılış ekranı)
+    2) AnimatedSplash (Ankara Üniversitesi mühürlü kurumsal açılış ekranı)
     3) İlk kurulumsa OnboardingScreen (tanıtım slaytları)
     4) ThemedShell (ana navigasyon yığını + global çevrimdışı uyarı modalı)
-
-VERİ AKIŞI:
-  - ThemeProvider tüm uygulamaya açık/koyu renk paleti ve yazı boyutunu dağıtır.
-  - AsyncStorage üzerinden 'nmyo_onboarding_seen' anahtarı okunarak kullanıcının
-    tanıtım ekranını daha önce görüp görmediği belirlenir.
-  - OfflineNoticeModal, ThemedShell içinde durduğu için hangi ekranda olunursa
-    olunsun internet koptuğunda otomatik devreye girer.
-
-ÖNEMLİ BİLEŞENLER:
-  - RootLayout: En dış sarmalayıcı (ErrorBoundary + ThemeProvider).
-  - StartupGate: Splash -> Onboarding -> Ana Uygulama geçiş kontrolü.
-  - ThemedShell: Expo Router Stack navigasyonu + OfflineNoticeModal.
 ================================================================================
 */
 
 import { useEffect, useState } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import * as SplashScreen from 'expo-splash-screen';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform, StyleSheet, View } from 'react-native';
 import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
@@ -36,6 +25,10 @@ import OnboardingScreen from '../src/features/onboarding/OnboardingScreen';
 import ErrorBoundary from '../src/shared/components/ErrorBoundary';
 import OfflineNoticeModal from '../src/shared/components/OfflineNoticeModal';
 import { ThemeProvider, useTheme } from '../src/shared/context/ThemeContext';
+
+if (Platform.OS !== 'web') {
+  SplashScreen.preventAutoHideAsync().catch(() => {});
+}
 
 const ONBOARDING_KEY = 'nmyo_onboarding_seen';
 
@@ -74,6 +67,7 @@ function StartupGate() {
     };
   }, []);
 
+  const appReady = ready && seen !== null;
   const showOnboarding = splashDone && seen === false;
   const showApp = splashDone && seen === true && ready;
 
@@ -81,8 +75,8 @@ function StartupGate() {
     <View style={styles.gate}>
       {!splashDone ? (
         <>
-          <StatusBar style="light" animated />
-          <AnimatedSplash onFinish={() => setSplashDone(true)} />
+          <StatusBar style="dark" animated />
+          <AnimatedSplash ready={appReady} onFinish={() => setSplashDone(true)} />
         </>
       ) : showApp ? (
         <ThemedShell />
@@ -146,12 +140,12 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     height: '100%',
-    backgroundColor: '#0B1633',
+    backgroundColor: '#FFFFFF',
   },
   hold: {
     flex: 1,
     width: '100%',
     height: '100%',
-    backgroundColor: '#0B1633',
+    backgroundColor: '#FFFFFF',
   },
 });

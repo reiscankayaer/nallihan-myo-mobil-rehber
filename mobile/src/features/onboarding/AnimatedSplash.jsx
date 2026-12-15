@@ -2,383 +2,469 @@
 ================================================================================
 DOSYA: mobile/src/features/onboarding/AnimatedSplash.jsx
 NE YAPAR?
-  Özel kurumsal açılış animasyonu:
-    1) Birbirine geçmiş NM logosu anında merkezde belirir.
-    2) Altın mezuniyet kepi yukarıdan düşüp sağ üst köşeye yaylanarak takılır.
-    3) Logo sola kayarken "NALLIHAN" ve "MYO REHBER" harfleri sağa doğru
-       kademeli olarak açılır ve ardından uygulama ekranına geçilir.
+  Ankara Üniversitesi kurumsal mühürlü, sade ve akıcı açılış animasyonu (~4,5 sn).
+  - ready:    Tema ve ilk ayarlar hazır olana kadar kapanışı bekletir.
+  - onFinish: Kapanış solması tamamlandığında çağrılır.
 ================================================================================
 */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   Animated,
   Easing,
+  Image,
   Platform,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import AppLogo from './AppLogo';
+import Svg, {
+  Circle,
+  Defs,
+  LinearGradient,
+  RadialGradient,
+  Rect,
+  Stop,
+} from 'react-native-svg';
+import * as SplashScreen from 'expo-splash-screen';
+import {
+  Literata_400Regular_Italic,
+  Literata_600SemiBold,
+  useFonts,
+} from '@expo-google-fonts/literata';
 
-const GOLD = '#DFB967';
-const GOLD_LIGHT = '#F7E3A8';
-const INK = '#F8FAFC';
-const USE_NATIVE = Platform.OS !== 'web';
-const WORD_LETTERS = 'NALLIHAN'.split('');
+const SEAL = require('../../../assets/ankara-muhur.png');
 
-export default function AnimatedSplash({ onFinish }) {
+const NAVY = '#1B4A87';
+const NAVY_DEEP = '#0C346F';
+const GOLD = '#D9AE4E';
+const GOLD_TEXT = '#8A6516';
+
+const NATIVE = Platform.OS !== 'web';
+const OUT = Easing.bezier(0.2, 0.8, 0.2, 1);
+const IN_OUT = Easing.bezier(0.65, 0, 0.25, 1);
+const SOFT = Easing.out(Easing.quad);
+
+const RING_R = 97;
+const RING_LEN = 2 * Math.PI * RING_R;
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
+const to = (value, toValue, duration, delay = 0, easing = OUT, native = NATIVE) =>
+  Animated.timing(value, { toValue, duration, delay, easing, useNativeDriver: native });
+
+function hideNativeSplash() {
+  if (Platform.OS === 'web') return;
+  try {
+    const result = SplashScreen.hide
+      ? SplashScreen.hide()
+      : SplashScreen.hideAsync && SplashScreen.hideAsync();
+    if (result && result.catch) result.catch(() => {});
+  } catch {
+    // Native splash zaten gizlenmiş olabilir.
+  }
+}
+
+export default function AnimatedSplash({
+  ready = true,
+  onFinish,
+  title = 'Ankara Üniversitesi',
+  subtitle = 'Kurucumuz Atatürk',
+  year = '1946',
+}) {
   const { width, height } = useWindowDimensions();
-  const onFinishRef = useRef(onFinish);
-  onFinishRef.current = onFinish;
+  const seal = Math.min(width * 0.52, 230);
+  const unit = Math.min(width, 480) / 100;
+  const titleSize = Math.min(6.2 * unit, 30);
+  const barW = 28 * unit;
 
-  const isNarrow = width < 380;
-  const logoSize = isNarrow ? 76 : 88;
-  const startCenterShift = isNarrow ? 74 : 92;
+  const letters = useMemo(() => Array.from(title), [title]);
 
-  const logoPop = useRef(new Animated.Value(0)).current;
-  const capDrop = useRef(new Animated.Value(0)).current;
-  const ripple = useRef(new Animated.Value(0)).current;
-  const reveal = useRef(new Animated.Value(0)).current;
-  const subFade = useRef(new Animated.Value(0)).current;
-  const letterAnims = useRef(WORD_LETTERS.map(() => new Animated.Value(0))).current;
-  const cover = useRef(new Animated.Value(1)).current;
+  const [fontsLoaded, fontError] = useFonts({
+    Literata_600SemiBold,
+    Literata_400Regular_Italic,
+  });
+  const fontsReady = fontsLoaded || !!fontError;
+
+  const [t] = useState(() => ({
+    bg: new Animated.Value(0),
+    ring: new Animated.Value(0),
+    disc: new Animated.Value(0),
+    shine: new Animated.Value(0),
+    r1: new Animated.Value(0),
+    r2: new Animated.Value(0),
+    rule: new Animated.Value(0),
+    sub: new Animated.Value(0),
+    year: new Animated.Value(0),
+    bar: new Animated.Value(0),
+  }));
+  const letterVals = useMemo(() => letters.map(() => new Animated.Value(0)), [letters]);
+  const [exit] = useState(() => new Animated.Value(0));
+  const [pulse] = useState(() => new Animated.Value(1));
+
+  const [reduceMotion, setReduceMotion] = useState(null);
+  const [animDone, setAnimDone] = useState(false);
+  const finishRef = useRef(onFinish);
+  finishRef.current = onFinish;
+  const nativeHidden = useRef(false);
 
   useEffect(() => {
-    const animation = Animated.sequence([
-      // 1) NM logosu aniden ve keskin biçimde belirir
-      Animated.spring(logoPop, {
-        toValue: 1,
-        friction: 6,
-        tension: 110,
-        useNativeDriver: USE_NATIVE,
-      }),
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then(setReduceMotion)
+      .catch(() => setReduceMotion(false));
+  }, []);
 
-      // 2) Kep yukarıdan düşüp M'nin sağ üst köşesine takılır + hafif altın halka
-      Animated.parallel([
-        Animated.spring(capDrop, {
-          toValue: 1,
-          friction: 5,
-          tension: 82,
-          useNativeDriver: USE_NATIVE,
-        }),
-        Animated.timing(ripple, {
-          toValue: 1,
-          duration: 520,
-          delay: 140,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: USE_NATIVE,
-        }),
-      ]),
+  useEffect(() => {
+    if (!fontsReady || reduceMotion === null) return undefined;
 
-      // 3) Logo sola otururken harfler sağa doğru kademeli açılır
-      Animated.parallel([
-        Animated.timing(reveal, {
-          toValue: 1,
-          duration: 480,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: USE_NATIVE,
-        }),
+    if (reduceMotion) {
+      Object.values(t).forEach((v) => v.setValue(1));
+      letterVals.forEach((v) => v.setValue(1));
+      const id = setTimeout(() => setAnimDone(true), 700);
+      return () => clearTimeout(id);
+    }
+
+    Object.values(t).forEach((v) => v.setValue(0));
+    letterVals.forEach((v) => v.setValue(0));
+
+    const timeline = Animated.parallel([
+      to(t.bg, 1, 500, 0, SOFT),
+      to(t.ring, 1, 1300, 150, IN_OUT, false),
+      to(t.disc, 1, 1000, 500),
+      to(t.r1, 1, 2100, 900, SOFT),
+      to(t.r2, 1, 2100, 1300, SOFT),
+      to(t.shine, 1, 950, 1550, Easing.inOut(Easing.ease)),
+      Animated.sequence([
+        Animated.delay(1650),
         Animated.stagger(
-          42,
-          letterAnims.map((anim) =>
-            Animated.spring(anim, {
-              toValue: 1,
-              friction: 7,
-              tension: 78,
-              useNativeDriver: USE_NATIVE,
-            }),
-          ),
+          36,
+          letterVals.map((v) => to(v, 1, 460, 0, OUT))
         ),
-        Animated.timing(subFade, {
-          toValue: 1,
-          duration: 420,
-          delay: 260,
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: USE_NATIVE,
-        }),
       ]),
-
-      // Kısa okuma beklemesi
-      Animated.delay(520),
-
-      // 4) Uygulamaya yumuşak çıkış
-      Animated.timing(cover, {
-        toValue: 0,
-        duration: 280,
-        easing: Easing.in(Easing.quad),
-        useNativeDriver: USE_NATIVE,
-      }),
+      to(t.rule, 1, 750, 2450),
+      to(t.sub, 1, 800, 2750, SOFT),
+      to(t.year, 1, 650, 3050, SOFT),
+      to(t.bar, 1, 1600, 2900, Easing.bezier(0.5, 0, 0.3, 1)),
     ]);
 
-    animation.start(({ finished }) => {
-      if (finished) onFinishRef.current?.();
+    timeline.start(({ finished }) => {
+      if (finished) setAnimDone(true);
     });
+    return () => timeline.stop();
+  }, [fontsReady, reduceMotion, t, letterVals]);
 
-    return () => animation.stop();
-  }, [capDrop, cover, letterAnims, logoPop, reveal, ripple, subFade]);
+  useEffect(() => {
+    if (!animDone || ready) return undefined;
+    const loop = Animated.loop(
+      Animated.sequence([
+        to(pulse, 0.35, 600, 0, Easing.inOut(Easing.ease)),
+        to(pulse, 1, 600, 0, Easing.inOut(Easing.ease)),
+      ])
+    );
+    loop.start();
+    return () => {
+      loop.stop();
+      pulse.setValue(1);
+    };
+  }, [animDone, ready, pulse]);
 
-  const logoShiftX = reveal.interpolate({
-    inputRange: [0, 1],
-    outputRange: [startCenterShift, 0],
-  });
+  useEffect(() => {
+    if (!animDone || !ready) return undefined;
+    const fade = to(exit, 1, 450, 0, SOFT);
+    fade.start(({ finished }) => {
+      if (finished && finishRef.current) finishRef.current();
+    });
+    return () => fade.stop();
+  }, [animDone, ready, exit]);
 
-  const capAnimatedStyle = {
-    opacity: capDrop.interpolate({
-      inputRange: [0, 0.15, 1],
-      outputRange: [0, 1, 1],
-    }),
-    transform: [
-      {
-        translateY: capDrop.interpolate({
-          inputRange: [0, 1],
-          outputRange: [-72, 0],
-        }),
-      },
-      {
-        translateX: capDrop.interpolate({
-          inputRange: [0, 1],
-          outputRange: [18, 0],
-        }),
-      },
-      {
-        rotate: capDrop.interpolate({
-          inputRange: [0, 0.7, 1],
-          outputRange: ['-22deg', '28deg', '20deg'],
-        }),
-      },
-      {
-        scale: capDrop.interpolate({
-          inputRange: [0, 1],
-          outputRange: [1.22, 1],
-        }),
-      },
-    ],
+  const onLayout = () => {
+    if (nativeHidden.current) return;
+    nativeHidden.current = true;
+    hideNativeSplash();
   };
 
+  const serif = Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia, serif' });
+  const titleFont = fontsLoaded ? 'Literata_600SemiBold' : serif;
+  const subFont = fontsLoaded ? 'Literata_400Regular_Italic' : serif;
+  const ringBox = seal * 1.14;
+
   return (
-    <Animated.View style={[styles.root, { minHeight: height, opacity: cover }]}>
-      <LinearGradient
-        colors={['#071024', '#102145', '#193263']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.cover}
-      >
-        <View style={styles.stage}>
-          <View style={styles.brandRow}>
-            {/* Sol: NM Logosu + düşen kep */}
+    <Animated.View
+      style={[
+        styles.root,
+        {
+          opacity: exit.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+          transform: [{ scale: exit.interpolate({ inputRange: [0, 1], outputRange: [1, 1.03] }) }],
+        },
+      ]}
+      onLayout={onLayout}
+      accessible
+      accessibilityLabel="Ankara Üniversitesi açılış ekranı"
+    >
+      {/* Arka plan: beyazdan açık maviye geçiş + yumuşak altın ışıma */}
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: t.bg }]} pointerEvents="none">
+        <Svg width={width} height={height}>
+          <Defs>
+            <LinearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#FFFFFF" />
+              <Stop offset="1" stopColor="#E8F0FB" />
+            </LinearGradient>
+            <RadialGradient
+              id="glow"
+              gradientUnits="userSpaceOnUse"
+              cx={width / 2}
+              cy={height * 0.38}
+              r={width * 0.8}
+            >
+              <Stop offset="0" stopColor={GOLD} stopOpacity="0.14" />
+              <Stop offset="1" stopColor={GOLD} stopOpacity="0" />
+            </RadialGradient>
+          </Defs>
+          <Rect width={width} height={height} fill="url(#bg)" />
+          <Rect width={width} height={height} fill="url(#glow)" />
+        </Svg>
+      </Animated.View>
+
+      <View style={[styles.content, { paddingBottom: height * 0.08 }]}>
+        <View style={{ width: seal, height: seal, marginBottom: 8 * unit }}>
+          {/* Yayılan lacivert dalgalar */}
+          {[t.r1, t.r2].map((r, i) => (
             <Animated.View
+              key={i}
+              pointerEvents="none"
               style={[
-                styles.logoHolder,
+                StyleSheet.absoluteFill,
                 {
-                  opacity: logoPop,
-                  transform: [
-                    { translateX: logoShiftX },
-                    {
-                      scale: logoPop.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [0.68, 1],
-                      }),
-                    },
-                  ],
+                  borderWidth: 1,
+                  borderColor: NAVY,
+                  borderRadius: seal / 2,
+                  opacity: r.interpolate({ inputRange: [0, 0.001, 1], outputRange: [0, 0.28, 0] }),
+                  transform: [{ scale: r.interpolate({ inputRange: [0, 1], outputRange: [1, 2.5] }) }],
                 },
               ]}
-            >
+            />
+          ))}
+
+          {/* Kendini çizen altın halka */}
+          <Svg
+            width={ringBox}
+            height={ringBox}
+            viewBox="0 0 200 200"
+            style={{
+              position: 'absolute',
+              left: -seal * 0.07,
+              top: -seal * 0.07,
+              transform: [{ rotate: '-90deg' }],
+            }}
+          >
+            <AnimatedCircle
+              cx="100"
+              cy="100"
+              r={RING_R}
+              fill="none"
+              stroke={GOLD}
+              strokeWidth={1.6}
+              strokeLinecap="round"
+              strokeDasharray={`${RING_LEN} ${RING_LEN}`}
+              strokeDashoffset={t.ring.interpolate({ inputRange: [0, 1], outputRange: [RING_LEN, 0] })}
+              strokeOpacity={t.ring.interpolate({ inputRange: [0, 0.03, 1], outputRange: [0, 1, 1] })}
+            />
+          </Svg>
+
+          {/* Mühür + ışık süzmesi */}
+          <Animated.View
+            style={[
+              styles.discShadow,
+              {
+                borderRadius: seal / 2,
+                opacity: t.disc,
+                transform: [{ scale: t.disc.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) }],
+              },
+            ]}
+          >
+            <View style={{ width: seal, height: seal, borderRadius: seal / 2, overflow: 'hidden' }}>
+              <Image source={SEAL} style={{ width: seal, height: seal }} resizeMode="contain" />
               <Animated.View
                 pointerEvents="none"
-                style={[
-                  styles.rippleRing,
-                  {
-                    width: logoSize,
-                    height: logoSize,
-                    borderRadius: Math.round(logoSize * 0.28),
-                    opacity: ripple.interpolate({
-                      inputRange: [0, 0.35, 1],
-                      outputRange: [0, 0.55, 0],
-                    }),
-                    transform: [
-                      {
-                        scale: ripple.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [0.95, 1.55],
-                        }),
-                      },
-                    ],
-                  },
-                ]}
-              />
-              <AppLogo size={logoSize} capStyle={capAnimatedStyle} />
-            </Animated.View>
-
-            {/* Sağ: Sağa doğru açılan harfler */}
-            <Animated.View
-              style={[
-                styles.wordPanel,
-                {
-                  opacity: reveal,
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  bottom: 0,
+                  width: seal * 0.6,
                   transform: [
                     {
-                      translateX: reveal.interpolate({
+                      translateX: t.shine.interpolate({
                         inputRange: [0, 1],
-                        outputRange: [-28, 0],
+                        outputRange: [-seal * 0.7, seal * 1.15],
                       }),
                     },
+                    { skewX: '-15deg' },
                   ],
-                },
-              ]}
-            >
-              <Animated.Text style={[styles.eyebrow, { opacity: subFade }]}>
-                ANKARA ÜNİVERSİTESİ
-              </Animated.Text>
-
-              <View style={styles.lettersWrap}>
-                {WORD_LETTERS.map((ch, i) => (
-                  <Animated.Text
-                    key={`${ch}-${i}`}
-                    style={[
-                      styles.brandLetter,
-                      isNarrow && styles.brandLetterCompact,
-                      {
-                        opacity: letterAnims[i],
-                        transform: [
-                          {
-                            translateX: letterAnims[i].interpolate({
-                              inputRange: [0, 1],
-                              outputRange: [-16, 0],
-                            }),
-                          },
-                          {
-                            scale: letterAnims[i].interpolate({
-                              inputRange: [0, 1],
-                              outputRange: [0.85, 1],
-                            }),
-                          },
-                        ],
-                      },
-                    ]}
-                  >
-                    {ch}
-                  </Animated.Text>
-                ))}
-              </View>
-
-              <Animated.View
-                style={[
-                  styles.subRow,
-                  {
-                    opacity: subFade,
-                    transform: [
-                      {
-                        translateX: subFade.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [-12, 0],
-                        }),
-                      },
-                    ],
-                  },
-                ]}
+                }}
               >
-                <View style={styles.subRule} />
-                <Text style={styles.subText}>MYO REHBER</Text>
+                <Svg width="100%" height="100%">
+                  <Defs>
+                    <LinearGradient id="shine" x1="0" y1="0" x2="1" y2="0">
+                      <Stop offset="0" stopColor="#FFFFFF" stopOpacity="0" />
+                      <Stop offset="0.5" stopColor="#FFFFFF" stopOpacity="0.8" />
+                      <Stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
+                    </LinearGradient>
+                  </Defs>
+                  <Rect width="100%" height="100%" fill="url(#shine)" />
+                </Svg>
               </Animated.View>
-            </Animated.View>
-          </View>
+            </View>
+          </Animated.View>
         </View>
 
-        <Animated.View style={[styles.footer, { opacity: subFade }]}>
-          <Text style={styles.footerText}>Kampüs ve şehir cebinde</Text>
-        </Animated.View>
-      </LinearGradient>
+        {/* Başlık: harf harf süzülerek giriş */}
+        <View style={styles.titleRow}>
+          {letters.map((ch, i) => {
+            const v = letterVals[i];
+            return (
+              <Animated.Text
+                key={i}
+                style={{
+                  fontFamily: titleFont,
+                  fontSize: titleSize,
+                  fontWeight: fontsLoaded ? '600' : '700',
+                  color: NAVY_DEEP,
+                  opacity: v,
+                  transform: [
+                    { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) },
+                    { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) },
+                  ],
+                }}
+              >
+                {ch === ' ' ? '\u00A0' : ch}
+              </Animated.Text>
+            );
+          })}
+        </View>
+
+        {/* Ortada elmaslı altın ayırıcı çizgi */}
+        <View style={[styles.dividerRow, { marginTop: 4 * unit, marginBottom: 3.5 * unit }]}>
+          <Animated.View
+            style={[
+              styles.dividerLine,
+              { width: 9 * unit, transform: [{ scaleX: t.rule }] },
+            ]}
+          />
+          <Animated.View
+            style={[
+              styles.diamond,
+              { opacity: t.rule, transform: [{ rotate: '45deg' }, { scale: t.rule }] },
+            ]}
+          />
+          <Animated.View
+            style={[
+              styles.dividerLine,
+              { width: 9 * unit, transform: [{ scaleX: t.rule }] },
+            ]}
+          />
+        </View>
+
+        {/* Alt başlık */}
+        <Animated.Text
+          style={{
+            fontFamily: subFont,
+            fontStyle: fontsLoaded ? 'normal' : 'italic',
+            fontSize: Math.min(4.1 * unit, 18),
+            color: GOLD_TEXT,
+            opacity: t.sub,
+            transform: [{ translateY: t.sub.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }],
+          }}
+        >
+          {subtitle}
+        </Animated.Text>
+
+        {/* Kuruluş yılı */}
+        {year ? (
+          <Animated.Text
+            style={{
+              marginTop: 2.2 * unit,
+              fontFamily: titleFont,
+              fontSize: Math.min(3.1 * unit, 13),
+              color: NAVY,
+              letterSpacing: 5,
+              opacity: t.year.interpolate({ inputRange: [0, 1], outputRange: [0, 0.78] }),
+              transform: [{ translateY: t.year.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) }],
+            }}
+          >
+            {year}
+          </Animated.Text>
+        ) : null}
+      </View>
+
+      {/* İlerleme çubuğu */}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.barTrack,
+          { width: barW, left: (width - barW) / 2, bottom: height * 0.075, opacity: t.sub },
+        ]}
+      >
+        <Animated.View
+          style={{
+            width: barW,
+            height: '100%',
+            backgroundColor: GOLD,
+            opacity: pulse,
+            transform: [{ translateX: t.bar.interpolate({ inputRange: [0, 1], outputRange: [-barW, 0] }) }],
+          }}
+        />
+      </Animated.View>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   root: {
-    flex: 1,
-    width: '100%',
-    backgroundColor: '#071024',
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#FFFFFF',
+    zIndex: 999,
+    elevation: 999,
   },
-  cover: {
-    flex: 1,
-    width: '100%',
-    justifyContent: 'space-between',
-    paddingVertical: 56,
-    paddingHorizontal: 20,
-  },
-  stage: {
+  content: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 16,
   },
-  brandRow: {
+  discShadow: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#FFFFFF',
+    shadowColor: NAVY,
+    shadowOpacity: 0.22,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 10,
+  },
+  titleRow: {
     flexDirection: 'row',
+    flexWrap: 'nowrap',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 16,
   },
-  logoHolder: {
-    position: 'relative',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 3,
-  },
-  rippleRing: {
-    position: 'absolute',
-    borderWidth: 2,
-    borderColor: GOLD_LIGHT,
-  },
-  wordPanel: {
-    overflow: 'hidden',
-    paddingRight: 4,
-    gap: 3,
-  },
-  eyebrow: {
-    color: GOLD_LIGHT,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 2.1,
-  },
-  lettersWrap: {
+  dividerRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  brandLetter: {
-    color: INK,
-    fontSize: 25,
-    fontWeight: '900',
-    letterSpacing: 1.1,
-  },
-  brandLetterCompact: {
-    fontSize: 21,
-    letterSpacing: 0.7,
-  },
-  subRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 2,
-  },
-  subRule: {
-    width: 24,
-    height: 2,
-    borderRadius: 1,
+  dividerLine: {
+    height: 1.5,
     backgroundColor: GOLD,
   },
-  subText: {
-    color: GOLD,
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 2.4,
+  diamond: {
+    width: 6,
+    height: 6,
+    marginHorizontal: 8,
+    backgroundColor: GOLD,
   },
-  footer: {
-    alignItems: 'center',
-  },
-  footerText: {
-    color: 'rgba(248, 250, 252, 0.65)',
-    fontSize: 12,
-    letterSpacing: 0.6,
+  barTrack: {
+    position: 'absolute',
+    height: 3,
+    borderRadius: 3,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(27, 74, 135, 0.12)',
   },
 });
