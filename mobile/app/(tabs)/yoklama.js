@@ -27,7 +27,7 @@ import { db } from '../../src/shared/services/firebase';
 import { attendanceBaseUrl } from '../../src/shared/utils/attendanceUrl';
 import { useFirestoreWithCache } from '../../src/shared/utils/offlineCache';
 
-const DEFAULT_URL = process.env.EXPO_PUBLIC_YOKLAMA_URL || 'https://burdayimapp.vercel.app'\;
+const DEFAULT_URL = process.env.EXPO_PUBLIC_YOKLAMA_URL || 'https://burdayimapp.vercel.app';
 
 function listenAttendanceUrl(onNext, onError) {
   return onSnapshot(
