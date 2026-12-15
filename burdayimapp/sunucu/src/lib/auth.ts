@@ -39,17 +39,24 @@ export async function issueSession(req: Request, res: Response, user: AuthUser):
 
 export async function setSessionCookie(req: Request, res: Response, user: AuthUser) {
   const jwt = await signToken(user);
+  const isSecure = req.secure || !!config.publicUrl?.startsWith("https");
   res.cookie(COOKIE, jwt, {
     httpOnly: true,
-    sameSite: "lax",
-    secure: req.secure || !!config.publicUrl?.startsWith("https"),
+    sameSite: isSecure ? "none" : "lax",
+    secure: isSecure,
     maxAge: MAX_AGE_SEC * 1000,
     path: "/",
   });
 }
 
 export function clearSessionCookie(res: Response) {
-  res.clearCookie(COOKIE, { path: "/" });
+  const isSecure = !!config.publicUrl?.startsWith("https");
+  res.clearCookie(COOKIE, {
+    path: "/",
+    httpOnly: true,
+    sameSite: isSecure ? "none" : "lax",
+    secure: isSecure,
+  });
 }
 
 export async function readUser(req: Request): Promise<AuthUser | null> {

@@ -2,33 +2,32 @@
 ================================================================================
 DOSYA: mobile/app/(tabs)/yoklama.js
 NE YAPAR?
-  Yoklama sekmesidir. Telefonda sekmeye basılınca BurdayımAPP açılır; yüklü
-  değilse yoklama sisteminin web sayfası açılır. Geri dönen öğrenci bu ekranda
-  kartı görür ve butonla yeniden geçebilir.
+  BurdayımAPP QR yoklama sistemini doğrudan sekme içinde (telefonda WebView,
+  tarayıcıda iframe) açar. Hem öğrenci hem öğretim elemanı girişi ve QR
+  oluşturma/okutma akışları uygulama içinden yürütülür.
 
 VERİ AKIŞI:
-  - Web adresi settings/contact belgesindeki yoklamaUrl alanından okunur
-    (Yönetim Paneli > Ayarlar). Alan boşsa DEFAULT_URL kullanılır.
-  - Öğrenci girişi, kamera ve yoklama kaydı BurdayımAPP'indir; rehber uygulaması
-    şifre, konum veya yoklama verisi görmez ve saklamaz.
+- Adres settings/contact belgesindeki yoklamaUrl alanından okunur
+  (Yönetim Paneli > Ayarlar). Alan boşsa DEFAULT_URL kullanılır.
 ================================================================================
 */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { doc, onSnapshot } from 'firebase/firestore';
+import Ionicons from '@expo/vector-icons/Ionicons';
 
+import AttendanceEmbed from '../../src/features/attendance/AttendanceEmbed';
 import AttendanceNotice from '../../src/features/attendance/AttendanceNotice';
 import { openAttendance } from '../../src/features/attendance/openAttendance';
+import ScalePressable from '../../src/shared/components/ScalePressable';
 import { useTheme } from '../../src/shared/context/ThemeContext';
 import { db } from '../../src/shared/services/firebase';
-import { attendanceScanUrl } from '../../src/shared/utils/attendanceUrl';
+import { attendanceBaseUrl } from '../../src/shared/utils/attendanceUrl';
 import { useFirestoreWithCache } from '../../src/shared/utils/offlineCache';
 
-const DEFAULT_URL = process.env.EXPO_PUBLIC_YOKLAMA_URL || 'https://burdayimapp.vercel.app';
-const IS_WEB = Platform.OS === 'web';
+const DEFAULT_URL = process.env.EXPO_PUBLIC_YOKLAMA_URL || 'https://burdayimapp.vercel.app'\;
 
 function listenAttendanceUrl(onNext, onError) {
   return onSnapshot(
@@ -39,57 +38,93 @@ function listenAttendanceUrl(onNext, onError) {
 }
 
 export default function YoklamaScreen() {
-  const { colors } = useTheme();
+  const { colors, scaleFont } = useTheme();
   const { data, ready } = useFirestoreWithCache('attendance-url', listenAttendanceUrl);
-  const webUrl = attendanceScanUrl(data?.url || DEFAULT_URL);
-  const [failed, setFailed] = useState(false);
+  const appUrl = attendanceBaseUrl(data?.url || DEFAULT_URL);
+  const embedRef = useRef(null);
+  const [canGoBack, setCanGoBack] = useState(false);
 
-  // Adres sonradan gelirse sekme ikinci kez kendiliğinden açılmasın diye ref'te tutulur
-  const webUrlRef = useRef(webUrl);
-  useEffect(() => {
-    webUrlRef.current = webUrl;
-  }, [webUrl]);
+  const handleOpenExternal = useCallback(() => {
+    if (appUrl) openAttendance(appUrl);
+  }, [appUrl]);
 
-  const open = useCallback(async () => {
-    setFailed(!(await openAttendance(webUrlRef.current)));
+  const handleReload = useCallback(() => {
+    embedRef.current?.reload?.();
   }, []);
 
-  // Telefonda sekmeye her basışta doğrudan geç. Web'de tarayıcı, butona
-  // basılmadan açılan sekmeyi engellediği için yalnızca buton kullanılır.
-  useFocusEffect(
-    useCallback(() => {
-      if (!IS_WEB) open();
-    }, [open]),
-  );
-
-  const unavailable = !webUrl && (IS_WEB ? ready : failed);
+  const handleBack = useCallback(() => {
+    embedRef.current?.goBack?.();
+  }, []);
 
   return (
     <SafeAreaView
       edges={['top', 'left', 'right']}
-      style={[styles.screen, { backgroundColor: colors.background }]}
+      style={[styles.screen, { backgroundColor: colors.headerBg }]}
     >
-      {unavailable ? (
-        <AttendanceNotice
-          icon="qr-code-outline"
-          title="Yoklama çok yakında"
-          text={
-            IS_WEB
-              ? 'Derslerde QR kodla yoklama verme özelliği hazırlanıyor. Sistem açıldığında bu sekmeden kullanabileceksiniz.'
-              : 'Telefonunuzda BurdayımAPP bulunamadı ve web sayfası henüz açılmadı. BurdayımAPP yüklüyse tekrar deneyin.'
-          }
-          actionLabel={IS_WEB ? undefined : 'Tekrar dene'}
-          onAction={open}
-        />
-      ) : (
-        <AttendanceNotice
-          icon="qr-code-outline"
-          title="Derste yoklama ver"
-          text="Tahtaya yansıtılan QR kodu BurdayımAPP ile okutun. Üniversite e-postanızla giriş yapmanız istenir."
-          actionLabel="BurdayımAPP'i aç"
-          onAction={open}
-        />
-      )}
+      <View style={[styles.topBar, { backgroundColor: colors.headerBg }]}>
+        <View style={styles.titleRow}>
+          {canGoBack && Platform.OS !== 'web' ? (
+            <ScalePressable
+              accessibilityRole="button"
+              accessibilityLabel="Geri"
+              onPress={handleBack}
+              scaleTo={0.92}
+              style={styles.iconBtn}
+            >
+              <Ionicons name="chevron-back" size={19} color="#FFFFFF" />
+            </ScalePressable>
+          ) : (
+            <View style={styles.badgeIcon}>
+              <Ionicons name="qr-code-outline" size={17} color="#DFC070" />
+            </View>
+          )}
+          <View>
+            <Text style={styles.eyebrow}>BURDAYIM</Text>
+            <Text style={[styles.heading, { fontSize: scaleFont(15.5) }]}>
+              QR Yoklama Sistemi
+            </Text>
+          </View>
+        </View>
+
+        {appUrl ? (
+          <View style={styles.actions}>
+            <ScalePressable
+              accessibilityRole="button"
+              accessibilityLabel="Yenile"
+              onPress={handleReload}
+              scaleTo={0.92}
+              style={styles.iconBtn}
+            >
+              <Ionicons name="refresh-outline" size={18} color="#FFFFFF" />
+            </ScalePressable>
+            <ScalePressable
+              accessibilityRole="button"
+              accessibilityLabel="Harici tarayıcıda aç"
+              onPress={handleOpenExternal}
+              scaleTo={0.92}
+              style={styles.iconBtn}
+            >
+              <Ionicons name="open-outline" size={18} color="#DFC070" />
+            </ScalePressable>
+          </View>
+        ) : null}
+      </View>
+
+      <View style={[styles.body, { backgroundColor: colors.background }]}>
+        {appUrl ? (
+          <AttendanceEmbed
+            ref={embedRef}
+            url={appUrl}
+            onCanGoBackChange={setCanGoBack}
+          />
+        ) : ready ? (
+          <AttendanceNotice
+            icon="qr-code-outline"
+            title="Yoklama çok yakında"
+            text="Derslerde QR kodla yoklama verme özelliği hazırlanıyor. Sistem adresi yönetim panelinden tanımlandığında burada doğrudan açılacaktır."
+          />
+        ) : null}
+      </View>
     </SafeAreaView>
   );
 }
@@ -97,5 +132,60 @@ export default function YoklamaScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+    minHeight: 0,
+  },
+  topBar: {
+    minHeight: 52,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(223, 192, 112, 0.35)',
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  badgeIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: 'rgba(223, 192, 112, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(223, 192, 112, 0.4)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  eyebrow: {
+    color: '#DFC070',
+    fontSize: 9.5,
+    fontWeight: '700',
+    letterSpacing: 1.5,
+  },
+  heading: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  actions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  iconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(223, 192, 112, 0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  body: {
+    flex: 1,
+    minHeight: 0,
   },
 });
