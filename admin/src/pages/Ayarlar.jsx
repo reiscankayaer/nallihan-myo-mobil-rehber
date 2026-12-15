@@ -2,7 +2,7 @@
 MİMARİ AÇIKLAMA
 Ayarlar, /ayarlar adresindedir. Üst kart settings/contact belgesini
 yazar. Alanlar öğrenci işleri telefonu, santral, kurumsal e-posta,
-adres ve OBS linkidir. Alt kart Firebase Authentication şifresini
+adres, OBS linki ve Burdayım yoklama sistemi adresidir. Alt kart Firebase Authentication şifresini
 değiştirir. En altta sürüm şeridi durur. Çıkış hâlâ üst çubuktadır.
 
 GÜVENLİK NOTU
@@ -10,6 +10,8 @@ GÜVENLİK NOTU
 Yeni şifreden önce mevcut şifre ile oturum tazelenir. Şifre state'te
 durur ve başarıdan sonra silinir. Ham Firebase metni ekrana basılmaz.
 OBS linki boş kalabilir. Doluysa yalnızca http veya https kabul edilir.
+Yoklama adresi boş kalabilir. Doluysa yalnızca https kabul edilir, çünkü
+telefon kamerası güvenli olmayan adreste açılmaz.
 
 REAL-TIME VERİ YÖNETİMİ
 settings/contact onSnapshot ile dinlenir. Personel yazmaya başlamadan
@@ -42,6 +44,7 @@ function emptyContact() {
     address: '',
     obsUrl: DEFAULT_OBS,
     appShareUrl: DEFAULT_SHARE_URL,
+    yoklamaUrl: '',
   }
 }
 
@@ -56,6 +59,7 @@ function contactFromDocument(data) {
   form.address = readText(data.address)
   form.obsUrl = Object.prototype.hasOwnProperty.call(data, 'obsUrl') ? readText(data.obsUrl) : DEFAULT_OBS
   form.appShareUrl = Object.prototype.hasOwnProperty.call(data, 'appShareUrl') ? readText(data.appShareUrl) : DEFAULT_SHARE_URL
+  form.yoklamaUrl = readText(data.yoklamaUrl)
   return form
 }
 
@@ -136,6 +140,7 @@ export default function Ayarlar() {
     const address = contact.address.trim().slice(0, 240)
     const obsUrl = httpUrl(contact.obsUrl)
     const appShareUrl = httpUrl(contact.appShareUrl)
+    const yoklamaUrl = httpUrl(contact.yoklamaUrl)
     if (schoolEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(schoolEmail)) {
       setContactError('Kurumsal e-posta boş kalabilir. Doluysa geçerli bir adres olmalıdır.')
       return
@@ -146,6 +151,10 @@ export default function Ayarlar() {
     }
     if (appShareUrl === null) {
       setContactError('Paylaşım linki http veya https ile başlamalıdır.')
+      return
+    }
+    if (yoklamaUrl === null || (yoklamaUrl && !yoklamaUrl.startsWith('https://'))) {
+      setContactError('Yoklama adresi boş kalabilir. Doluysa https ile başlamalıdır.')
       return
     }
     setContactSaving(true)
@@ -159,6 +168,7 @@ export default function Ayarlar() {
           address,
           obsUrl: obsUrl || DEFAULT_OBS,
           appShareUrl: appShareUrl || DEFAULT_SHARE_URL,
+          yoklamaUrl,
           updatedAt: new Date(),
         },
         { merge: true },
@@ -280,6 +290,21 @@ export default function Ayarlar() {
               maxLength={300}
               onChange={(event) => setContactField('appShareUrl', event.target.value)}
             />
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            Yoklama Sistemi Adresi (BurdayımAPP)
+            <input
+              className={FIELD}
+              type="url"
+              inputMode="url"
+              placeholder="https://"
+              value={contact.yoklamaUrl}
+              maxLength={300}
+              onChange={(event) => setContactField('yoklamaUrl', event.target.value)}
+            />
+            <span className="text-xs font-normal text-slate-500">
+              Telefonunda BurdayımAPP yüklü olmayanlara ve web sürümünde bu adres açılır. Boşsa sekmede “çok yakında” yazar.
+            </span>
           </label>
           {contactError ? (
             <p className="text-sm font-medium text-red-700" role="alert">

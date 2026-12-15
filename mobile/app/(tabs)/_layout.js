@@ -2,9 +2,9 @@
 ================================================================================
 DOSYA: mobile/app/(tabs)/_layout.js
 NE YAPAR?
-  Uygulamanın alt navigasyon (Tab Bar) yapısını tanımlar. Tam 4 ana sekmeden
-  oluşur: Üniversitemiz (index), Yurtlarımız (dorms), Şehrimiz (city) ve
-  Ayarlar (settings).
+  Uygulamanın alt navigasyon (Tab Bar) yapısını tanımlar. Tam 5 ana sekmeden
+  oluşur: Üniversitemiz (index), Yurtlarımız (dorms), Yoklama (yoklama),
+  Şehrimiz (city) ve Ayarlar (settings).
 
 VERİ AKIŞI:
   - Renkler ThemeContext'ten alınır (lacivert zemin, altın aktif vurgu).
@@ -13,16 +13,21 @@ VERİ AKIŞI:
 ================================================================================
 */
 
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
 import * as Haptics from 'expo-haptics';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '../../src/shared/context/ThemeContext';
+
+// Varsayılan yükseklik simge + yazıya dar geliyor ve sekme adları kayboluyordu
+const TAB_BAR_HEIGHT = 62;
 
 const TABS = [
   { name: 'index', title: 'Üniversitemiz', icon: 'school' },
   { name: 'dorms', title: 'Yurtlarımız', icon: 'bed' },
+  { name: 'yoklama', title: 'Yoklama', icon: 'qr-code' },
   { name: 'city', title: 'Şehrimiz', icon: 'map' },
   { name: 'settings', title: 'Ayarlar', icon: 'settings' },
 ];
@@ -42,6 +47,8 @@ function TabIcon({ name, color, focused, size, accent }) {
 
 export default function TabLayout() {
   const { colors, ready } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
 
   if (!ready) return null;
 
@@ -56,12 +63,13 @@ export default function TabLayout() {
           borderTopColor: 'rgba(223, 192, 112, 0.35)',
           borderTopWidth: 1,
           paddingTop: 4,
+          height: TAB_BAR_HEIGHT + insets.bottom,
           elevation: 12,
         },
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: width < 380 ? 9.5 : 10, // dar telefonda "Üniversitemiz" kesilmesin
           fontWeight: '700',
-          letterSpacing: 0.2,
+          letterSpacing: 0,
           marginBottom: Platform.OS === 'web' ? 4 : 2,
         },
       }}

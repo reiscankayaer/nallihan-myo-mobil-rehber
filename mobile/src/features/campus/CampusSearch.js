@@ -39,6 +39,16 @@ const QUICK_SUGGESTIONS = ['Öğrenci İşleri', 'Bilgisayar', 'Kütüphane', 'T
 
 const QUICK_PAGES = [
   {
+    id: 'page-yoklama',
+    kind: 'page',
+    title: 'Yoklama',
+    subtitle: 'QR kodla derse katılım',
+    description: 'Derste tahtaya yansıtılan QR kodu okutarak yoklama ver.',
+    badge: 'Sayfa',
+    route: '/yoklama',
+    keywords: ['yoklama', 'qr', 'karekod', 'devamsizlik', 'burdayim', 'katilim'],
+  },
+  {
     id: 'page-takvim',
     kind: 'page',
     title: 'Akademik Takvim',
