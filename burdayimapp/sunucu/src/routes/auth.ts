@@ -100,8 +100,8 @@ authRouter.post("/login", async (req, res) => {
   res.json({ user: publicUser(user), token });
 });
 
-authRouter.post("/logout", (_req, res) => {
-  clearSessionCookie(res);
+authRouter.post("/logout", (req, res) => {
+  clearSessionCookie(req, res);
   res.json({ ok: true });
 });
 
@@ -110,7 +110,7 @@ authRouter.get("/me", async (req, res) => {
   if (!u) return res.json({ user: null });
   const user = await prisma.user.findUnique({ where: { id: u.id } });
   if (!user) {
-    clearSessionCookie(res);
+    clearSessionCookie(req, res);
     return res.json({ user: null });
   }
   res.json({ user: publicUser(user) });

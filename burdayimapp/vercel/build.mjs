@@ -3,10 +3,11 @@
  *   1. Ayarları denetler (veritabanı adresi, gizli anahtar).
  *   2. Veritabanı tablolarını kurar; ilk kurulumda ders programını ve demo hesaplarını yükler.
  *   3. Web sitesini derler.
- *   4. Sunucuyu tek dosyada toplar ve hepsini Vercel'in beklediği klasöre (.vercel/output) koyar.
+ *   4. Android uygulamasını (vercel/uygulama klasöründe varsa) siteye ekler.
+ *   5. Sunucuyu tek dosyada toplar ve hepsini Vercel'in beklediği klasöre (.vercel/output) koyar.
  */
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,9 +44,22 @@ run(root, ["--filter", "web", "build"]);
 rmSync(out, { recursive: true, force: true });
 cpSync(path.join(root, "web-sitesi", "dist"), path.join(out, "static"), { recursive: true });
 
-// ── 4. SUNUCU ──
 const fn = path.join(out, "functions", "api.func");
 mkdirSync(fn, { recursive: true });
+
+// ── 4. ANDROID UYGULAMASI ──
+// APK düz dosya olarak sunulur; sunucuya yalnızca sürüm bilgisi (latest.json) konur.
+// Giriş sayfası bu bilgiyi görünce "Android uygulamasını indir" düğmesini gösterir.
+const apkDir = path.join(root, "vercel", "uygulama");
+const apk = existsSync(path.join(apkDir, "latest.json")) ? JSON.parse(readFileSync(path.join(apkDir, "latest.json"), "utf8")) : null;
+const apkReady = !!apk && existsSync(path.join(apkDir, apk.file));
+if (apkReady) {
+  cpSync(path.join(apkDir, apk.file), path.join(out, "static", "indir", apk.file));
+  cpSync(path.join(apkDir, "latest.json"), path.join(fn, "app-updates", "apk", "latest.json"));
+}
+console.log(apkReady ? `Android uygulaması eklendi: ${apk.file}` : "Android uygulaması yok; indirme düğmesi gizli kalır.");
+
+// ── 5. SUNUCU ──
 const require = createRequire(path.join(server, "package.json"));
 const { build } = require("esbuild");
 await build({
@@ -79,6 +93,12 @@ writeFileSync(
     version: 3,
     routes: [
       { src: "^/assets/.*", headers: { "cache-control": "public, max-age=31536000, immutable" }, continue: true },
+      ...(apkReady
+        ? [
+            { src: "^/api/app/apk$", status: 302, headers: { Location: `/indir/${apk.file}`, "cache-control": "no-cache" } },
+            { src: "^/indir/.*\\.apk$", headers: { "content-type": "application/vnd.android.package-archive", "content-disposition": `attachment; filename="${apk.file}"` }, continue: true },
+          ]
+        : []),
       { src: "^/api(?:/.*)?$", dest: "/api" },
       { handle: "filesystem" },
       { src: "^/.*$", headers: { "cache-control": "no-cache" }, dest: "/index.html" },

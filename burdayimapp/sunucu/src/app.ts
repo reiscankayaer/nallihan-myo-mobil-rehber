@@ -5,13 +5,13 @@
  */
 import express, { type NextFunction, type Request, type Response } from "express";
 import cookieParser from "cookie-parser";
-import rateLimit from "express-rate-limit";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ZodError } from "zod";
 import { config } from "./lib/config.js";
-import { HttpError } from "./lib/auth.js";
+import { HttpError, blockCrossSite } from "./lib/auth.js";
+import { loginLimits, registerLimits } from "./lib/limits.js";
 import { authRouter } from "./routes/auth.js";
 import { devicesRouter } from "./routes/devices.js";
 import { coursesRouter } from "./routes/courses.js";
@@ -30,6 +30,7 @@ app.disable("x-powered-by");
 app.use("/api/app", appUpdatesRouter);
 app.use(express.json({ limit: "3mb" }));
 app.use(cookieParser());
+app.use("/api", blockCrossSite);
 app.use((_req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "same-origin");
@@ -37,17 +38,9 @@ app.use((_req, res, next) => {
   next();
 });
 
-const authLimiter = rateLimit({
-  windowMs: 15 * 60_000,
-  limit: 30,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: "Çok fazla deneme. Lütfen biraz sonra tekrar deneyin." },
-});
-
 app.get("/api/health", (_req, res) => res.json({ ok: true, time: Date.now() }));
-app.use("/api/auth/login", authLimiter);
-app.use("/api/auth/register", authLimiter);
+app.use("/api/auth/login", loginLimits());
+app.use("/api/auth/register", registerLimits());
 app.use("/api/auth", authRouter);
 app.use("/api/devices", devicesRouter);
 app.use("/api/courses", coursesRouter);

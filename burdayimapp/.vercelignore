@@ -1,0 +1,14 @@
+# Vercel yuklemesi: .gitignore ile ayni, ama APK gonderilir
+node_modules/
+dist/
+.env
+*.local
+sunucu/.pgdata/
+sunucu/public/
+coverage/
+.DS_Store
+sunucu/keys/
+sunucu/data/
+mobil-uygulama/dist-update/
+.vercel/
+.env.local

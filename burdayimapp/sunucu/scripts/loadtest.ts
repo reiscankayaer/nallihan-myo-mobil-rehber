@@ -25,6 +25,9 @@ async function main() {
     data: { code: "LOAD101", name: "Yük Testi", term: `load-${Date.now()}`, instructorId: instructor.id },
   });
   const room = await prisma.classroom.findFirst();
+  // Derslikte koordinat yoksa (lat/lng null) konum hiç gönderilmez; sunucu location alanını null kabul eder.
+  const coords = room && room.lat != null && room.lng != null ? { lat: room.lat, lng: room.lng } : null;
+  console.log(coords ? "Derslik koordinatı var, konum gönderilecek." : "Derslik koordinatı yok, konum gönderilmeyecek.");
   console.log(`${N} öğrenci hazırlanıyor…`);
   const students = [];
   for (let i = 0; i < N; i++) {
@@ -76,7 +79,8 @@ async function main() {
           token,
           deviceKeyId: p.keyId,
           signature: sigs[i],
-          location: room ? { lat: room.lat, lng: room.lng, accuracy: 20 } : null,
+          // Koordinat yoksa null gider; sunucu bu durumda konum kontrolünü atlar (scan.ts: locationSchema nullish).
+          location: coords ? { ...coords, accuracy: 20 } : null,
         }),
       });
       const body = (await r.json()) as { result: string; reason?: string };
