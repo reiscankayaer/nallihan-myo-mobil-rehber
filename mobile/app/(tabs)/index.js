@@ -76,6 +76,7 @@ const SHORTCUTS = [
   { id: "yonetim", title: "Okul Yönetimi", subtitle: "Akademik ve idari kadro", icon: "people-outline", route: "/yonetim" },
   { id: "ulasim", title: "Ulaşım", subtitle: "EGO 677 & ÖTA 577-3", icon: "bus-outline", route: "/ulasim" },
   { id: "duyurular", title: "Duyurular", subtitle: "Tüm okul duyuruları", icon: "megaphone-outline", route: "/duyurular" },
+  { id: "qr-yoklama", title: "QR Yoklama", subtitle: "BurdayımAPP ile yoklama", icon: "qr-code-outline", route: "/(tabs)/yoklama" },
 ];
 
 function getCurrentMonthKey() {
