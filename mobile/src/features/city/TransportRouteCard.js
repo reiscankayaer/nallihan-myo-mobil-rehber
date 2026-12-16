@@ -1,3 +1,24 @@
+/*
+================================================================================
+DOSYA: mobile/src/features/city/TransportRouteCard.js
+NE YAPAR?
+  Şehrimiz > Ulaşım bölümünde bir otobüs hattını (EGO veya seyahat firması)
+  gösteren karttır. Üstte ince altın çizgi, hat türü ve güzergâh, hafta içi /
+  hafta sonu seçici, kalkış ve dönüş saatleri, ücret, not, telefonlar ve
+  orijinal tarife afişi düğmesi bulunur. Renkler tema (useTheme) ve Ankara
+  Üniversitesi lacivert/altın paletinden gelir; açık ve koyu modda okunur.
+
+ÖNEMLİ FONKSİYONLAR:
+  - parseScheduleGroups(value): Panelden gelen saat metnini etiketli gruplara
+    ayırır ("Etiket: 07:00, 09:30 (Beypazarı 10:15)").
+  - ScheduleBlock: Saatleri balon yerine düz, eşit genişlikli rakamlarla ve
+    aralarında orta nokta (·) olacak şekilde yazar; bugünün seçili dönemine ait
+    sıradaki sefer yalnızca kalın yazı ve vurgu rengiyle öne çıkar.
+  - nextIndex(times): Şu anki saatten sonraki ilk seferin sırasını bulur.
+  - isImageSource: Afiş yalnızca güvenli bir görsel kaynağıysa gösterilir.
+================================================================================
+*/
+
 import { useState } from 'react';
 import {
   Image,
@@ -8,11 +29,11 @@ import {
   Text,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import ScalePressable from '../../shared/components/ScalePressable';
 import { useTheme } from '../../shared/context/ThemeContext';
+import { isImageSource } from '../../shared/utils/safeUrl';
 
 const TIME_RE = /\b(?:[01]?\d|2[0-3])[:.][0-5]\d\b/;
 
@@ -86,154 +107,127 @@ function returnDirectionTitle(route, isEgo) {
   return `${route.cityLabel || 'Karşı'}’dan Dönüş`;
 }
 
-function ScheduleBlock({ title, value, palette, scaleFont }) {
+// "07:30" / "7.30 Ekspres" gibi bir metindeki ilk saati dakikaya çevirir
+function toMinutes(text) {
+  const match = String(text).match(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/);
+  if (!match) return null;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+// Şu anki saatten sonraki (veya şu anki) ilk seferin sırasını döner; yoksa -1
+function nextIndex(times) {
+  const now = new Date();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  return times.findIndex((t) => {
+    const m = toMinutes(t);
+    return m !== null && m >= nowMinutes;
+  });
+}
+
+function ScheduleBlock({ title, value, highlightNext, ink, colors, scaleFont }) {
   const groups = parseScheduleGroups(value);
   if (!groups.length) return null;
 
   return (
-    <View style={[styles.scheduleBlock, { backgroundColor: palette.innerBg, borderColor: palette.divider }]}>
-      <Text style={[styles.scheduleTitle, { color: palette.muted, fontSize: scaleFont(11.5) }]}>
+    <View style={[styles.scheduleBlock, { borderTopColor: colors.border }]}>
+      <Text style={[styles.scheduleTitle, { color: colors.textSecondary, fontSize: scaleFont(11.5) }]}>
         {title}
       </Text>
 
-      <View style={styles.groupsWrap}>
-        {groups.map((group, gIdx) => (
-          <View
-            key={`${group.label}-${gIdx}`}
-            style={[
-              styles.groupRow,
-              gIdx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.divider, paddingTop: 8 },
-            ]}
-          >
+      {groups.map((group, gIdx) => {
+        const next = highlightNext ? nextIndex(group.chips) : -1;
+        return (
+          <View key={`${group.label}-${gIdx}`} style={styles.groupRow}>
             {group.label ? (
-              <Text style={[styles.groupLabel, { color: palette.accent, fontSize: scaleFont(11.5) }]}>
+              <Text style={[styles.groupLabel, { color: ink, fontSize: scaleFont(12) }]}>
                 {group.label}
               </Text>
             ) : null}
 
             {group.chips.length > 0 ? (
-              <View style={styles.chipsWrap}>
+              <Text style={[styles.times, { color: colors.textPrimary, fontSize: scaleFont(15), lineHeight: scaleFont(23) }]}>
                 {group.chips.map((t, i) => (
-                  <View
-                    key={`${t}-${i}`}
-                    style={[styles.timeChip, { backgroundColor: palette.chipBg, borderColor: palette.chipBorder }]}
-                  >
-                    <Ionicons name="time-outline" size={12} color={palette.accent} />
-                    <Text style={[styles.timeChipText, { color: palette.title, fontSize: scaleFont(13) }]}>
+                  <Text key={`${t}-${i}`}>
+                    {i > 0 ? <Text style={{ color: colors.textSecondary }}>{'  ·  '}</Text> : null}
+                    <Text
+                      style={
+                        i === next
+                          ? { color: ink, fontWeight: '800' }
+                          : null
+                      }
+                    >
                       {t}
                     </Text>
-                  </View>
+                  </Text>
                 ))}
-                {group.subChips.map((s, i) => (
-                  <View
-                    key={`sub-${s}-${i}`}
-                    style={[styles.subChip, { backgroundColor: palette.subChipBg, borderColor: palette.divider }]}
-                  >
-                    <Ionicons name="location-outline" size={11} color={palette.muted} />
-                    <Text style={[styles.subChipText, { color: palette.body, fontSize: scaleFont(12) }]}>
-                      {s}
-                    </Text>
-                  </View>
-                ))}
-              </View>
+              </Text>
             ) : (
-              <Text style={[styles.plainSchedule, { color: palette.body, fontSize: scaleFont(13) }]}>
+              <Text style={[styles.plainSchedule, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>
                 {group.plainText}
               </Text>
             )}
+
+            {group.subChips.length > 0 ? (
+              <Text style={[styles.subTimes, { color: colors.textSecondary, fontSize: scaleFont(12.5) }]}>
+                {group.subChips.join('  ·  ')}
+              </Text>
+            ) : null}
           </View>
-        ))}
-      </View>
+        );
+      })}
     </View>
   );
 }
 
 export default function TransportRouteCard({ route }) {
-  const { colors, scaleFont } = useTheme();
+  const { colors, isDark, scaleFont } = useTheme();
   const [period, setPeriod] = useState('weekday');
   const [posterOpen, setPosterOpen] = useState(false);
 
-  const isDark = !colors?.background || /^#?[0-5]/i.test(String(colors.background).trim());
   const isEgo = route.cityKey === 'ankara' && route.serviceType === 'ego';
   const hasWeekend = Boolean(route.weekendFromNallihan || route.weekendToNallihan);
   const phoneItems = parsePhones(route.phones);
+  // Afiş yalnızca http(s) veya data:image/ ise gösterilir; aksi hâlde "afiş yok" sayılır
+  const posterImage = isImageSource(route.posterImage) ? route.posterImage.trim() : '';
 
-  const palette = isDark
-    ? {
-        cardBg: isEgo ? '#121E36' : '#1E1510',
-        border: isEgo ? 'rgba(96, 165, 250, 0.35)' : 'rgba(205, 162, 92, 0.34)',
-        title: '#F7EFE2',
-        body: '#D4C7B8',
-        muted: '#A69686',
-        divider: isEgo ? 'rgba(147, 197, 253, 0.18)' : 'rgba(205, 162, 92, 0.2)',
-        innerBg: isEgo ? 'rgba(15, 23, 42, 0.6)' : 'rgba(26, 17, 11, 0.65)',
-        chipBg: isEgo ? 'rgba(30, 64, 175, 0.35)' : 'rgba(140, 89, 48, 0.26)',
-        subChipBg: isEgo ? 'rgba(15, 23, 42, 0.85)' : 'rgba(42, 27, 17, 0.8)',
-        chipBorder: isEgo ? 'rgba(147, 197, 253, 0.4)' : 'rgba(223, 192, 112, 0.38)',
-        accent: isEgo ? '#93C5FD' : '#E6C27A',
-      }
-    : {
-        cardBg: isEgo ? '#F1F6FD' : '#FAF4EA',
-        border: isEgo ? '#BFDBFE' : '#D4BC96',
-        title: '#1E1915',
-        body: '#4A3E35',
-        muted: '#6E5E52',
-        divider: isEgo ? '#DBEAFE' : '#E4D3BA',
-        innerBg: isEgo ? '#FFFFFF' : '#F3E9DA',
-        chipBg: isEgo ? '#EFF6FF' : '#EFE2CE',
-        subChipBg: isEgo ? '#F8FAFC' : '#F7EFE3',
-        chipBorder: isEgo ? '#93C5FD' : '#C9A875',
-        accent: isEgo ? '#1D4ED8' : '#7C4D25',
-      };
+  // Vurgu yazı/ikon rengi: açık modda lacivert, koyu modda altın
+  const ink = isDark ? colors.accent : '#0B2A5B';
+  const segActiveBg = isDark ? colors.accent : '#12234A';
+  const segActiveFg = isDark ? '#0B1633' : '#F8FAFC';
 
   const activeFrom = period === 'weekend' ? route.weekendFromNallihan : route.weekdayFromNallihan;
   const activeTo = period === 'weekend' ? route.weekendToNallihan : route.weekdayToNallihan;
 
+  // Sıradaki sefer yalnızca seçili dönem bugüne denk geliyorsa vurgulanır
+  const day = new Date().getDay();
+  const todayIsWeekend = day === 0 || day === 6;
+  const highlightNext = hasWeekend ? (period === 'weekend') === todayIsWeekend : true;
+
   return (
-    <View style={[styles.card, { backgroundColor: palette.cardBg, borderColor: palette.border }]}>
-      <LinearGradient
-        colors={
-          isEgo
-            ? ['#1E3A8A', '#3B82F6', '#93C5FD', '#3B82F6', '#1E3A8A']
-            : ['#3B2212', '#8C5930', '#C48D4F', '#8C5930', '#3B2212']
-        }
-        start={{ x: 0, y: 0.5 }}
-        end={{ x: 1, y: 0.5 }}
-        style={styles.topTrim}
-      />
+    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <View style={[styles.goldLine, { backgroundColor: colors.accent }]} />
 
       <View style={styles.body}>
-        <View style={styles.badgeRow}>
-          <View
-            style={[
-              styles.typePill,
-              {
-                backgroundColor: isEgo ? '#1D4ED8' : '#4A2C19',
-                borderColor: isEgo ? '#60A5FA' : '#C48D4F',
-              },
-            ]}
-          >
-            <Ionicons name={isEgo ? 'bus' : 'bus-outline'} size={12} color="#FFFFFF" />
-            <Text style={[styles.typeText, { fontSize: scaleFont(11) }]}>
+        <View style={styles.headRow}>
+          <View style={styles.typeRow}>
+            <Ionicons name={isEgo ? 'bus' : 'bus-outline'} size={13} color={ink} />
+            <Text style={[styles.typeText, { color: ink, fontSize: scaleFont(11) }]}>
               {isEgo ? 'EGO Belediye' : 'Seyahat Firması'}
             </Text>
           </View>
-
-          <View style={[styles.cityPill, { borderColor: palette.chipBorder, backgroundColor: palette.chipBg }]}>
-            <Text style={[styles.cityText, { color: palette.accent, fontSize: scaleFont(11) }]}>
-              Nallıhan ↔ {route.cityLabel}
-            </Text>
-          </View>
+          <Text style={[styles.cityText, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
+            Nallıhan ↔ {route.cityLabel}
+          </Text>
         </View>
 
-        <Text style={[styles.title, { color: palette.title, fontSize: scaleFont(17.5) }]}>
+        <Text style={[styles.title, { color: colors.textPrimary, fontSize: scaleFont(17.5) }]}>
           {route.companyName}
         </Text>
 
         {route.activeDays ? (
           <View style={styles.metaLine}>
-            <Ionicons name="calendar-outline" size={14} color={palette.accent} />
-            <Text style={[styles.metaText, { color: palette.body, fontSize: scaleFont(12.5) }]}>
+            <Ionicons name="calendar-outline" size={14} color={ink} />
+            <Text style={[styles.metaText, { color: colors.textSecondary, fontSize: scaleFont(12.5) }]}>
               {route.activeDays}
             </Text>
           </View>
@@ -241,84 +235,78 @@ export default function TransportRouteCard({ route }) {
 
         {route.routeSummary ? (
           <View style={styles.metaLine}>
-            <Ionicons name="git-branch-outline" size={14} color={palette.muted} />
-            <Text style={[styles.metaText, { color: palette.muted, fontSize: scaleFont(12) }]}>
+            <Ionicons name="git-branch-outline" size={14} color={colors.textSecondary} />
+            <Text style={[styles.metaText, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
               {route.routeSummary}
             </Text>
           </View>
         ) : null}
 
         {hasWeekend ? (
-          <View style={[styles.periodRow, { backgroundColor: palette.innerBg, borderColor: palette.divider }]}>
-            <Pressable
-              onPress={() => setPeriod('weekday')}
-              style={[
-                styles.periodBtn,
-                period === 'weekday' && {
-                  backgroundColor: isEgo ? '#1D4ED8' : '#4A2C19',
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.periodLabel,
-                  { color: period === 'weekday' ? '#FFFFFF' : palette.muted, fontSize: scaleFont(12.5) },
-                ]}
-              >
-                Hafta İçi
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setPeriod('weekend')}
-              style={[
-                styles.periodBtn,
-                period === 'weekend' && {
-                  backgroundColor: isEgo ? '#1D4ED8' : '#4A2C19',
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.periodLabel,
-                  { color: period === 'weekend' ? '#FFFFFF' : palette.muted, fontSize: scaleFont(12.5) },
-                ]}
-              >
-                Hafta Sonu
-              </Text>
-            </Pressable>
+          <View style={[styles.periodRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            {[
+              { id: 'weekday', label: 'Hafta İçi' },
+              { id: 'weekend', label: 'Hafta Sonu' },
+            ].map((opt) => {
+              const active = period === opt.id;
+              return (
+                <Pressable
+                  key={opt.id}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => setPeriod(opt.id)}
+                  style={[styles.periodBtn, active && { backgroundColor: segActiveBg }]}
+                >
+                  <Text
+                    style={[
+                      styles.periodLabel,
+                      { color: active ? segActiveFg : colors.textSecondary, fontSize: scaleFont(12.5) },
+                    ]}
+                  >
+                    {opt.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
         ) : null}
 
         <ScheduleBlock
           title="Nallıhan’dan Kalkış"
           value={activeFrom}
-          palette={palette}
+          highlightNext={highlightNext}
+          ink={ink}
+          colors={colors}
           scaleFont={scaleFont}
         />
         <ScheduleBlock
           title={returnDirectionTitle(route, isEgo)}
           value={activeTo}
-          palette={palette}
+          highlightNext={highlightNext}
+          ink={ink}
+          colors={colors}
           scaleFont={scaleFont}
         />
 
         {(route.studentPrice || route.civilPrice) ? (
-          <View style={styles.priceRow}>
+          <View style={[styles.priceRow, { borderTopColor: colors.border }]}>
             {route.studentPrice ? (
-              <Text style={[styles.priceTag, { color: palette.accent, fontSize: scaleFont(12.5) }]}>
-                Öğrenci: {route.studentPrice}
+              <Text style={[styles.priceTag, { color: colors.textPrimary, fontSize: scaleFont(13) }]}>
+                <Text style={{ color: colors.textSecondary, fontWeight: '600' }}>Öğrenci  </Text>
+                {route.studentPrice}
               </Text>
             ) : null}
             {route.civilPrice ? (
-              <Text style={[styles.priceTag, { color: palette.body, fontSize: scaleFont(12.5) }]}>
-                Sivil: {route.civilPrice}
+              <Text style={[styles.priceTag, { color: colors.textPrimary, fontSize: scaleFont(13) }]}>
+                <Text style={{ color: colors.textSecondary, fontWeight: '600' }}>Sivil  </Text>
+                {route.civilPrice}
               </Text>
             ) : null}
           </View>
         ) : null}
 
         {route.notes ? (
-          <Text style={[styles.notes, { color: palette.muted, fontSize: scaleFont(12.5) }]}>
+          <Text style={[styles.notes, { color: colors.textSecondary, fontSize: scaleFont(12.5) }]}>
             {route.notes}
           </Text>
         ) : null}
@@ -328,14 +316,13 @@ export default function TransportRouteCard({ route }) {
             {phoneItems.map((ph) => (
               <ScalePressable
                 key={ph.label}
+                accessibilityRole="button"
+                accessibilityLabel={`Ara ${ph.label}`}
                 onPress={() => Linking.openURL(`${'tel'}:${ph.tel}`).catch(() => {})}
-                style={[
-                  styles.phoneBtn,
-                  { borderColor: palette.chipBorder, backgroundColor: palette.innerBg },
-                ]}
+                style={[styles.phoneBtn, { borderColor: colors.border }]}
               >
-                <Ionicons name="call-outline" size={14} color={palette.accent} />
-                <Text style={[styles.phoneText, { color: palette.title, fontSize: scaleFont(12) }]}>
+                <Ionicons name="call-outline" size={14} color={ink} />
+                <Text style={[styles.phoneText, { color: colors.textPrimary, fontSize: scaleFont(12.5) }]}>
                   {ph.label}
                 </Text>
               </ScalePressable>
@@ -343,16 +330,14 @@ export default function TransportRouteCard({ route }) {
           </View>
         ) : null}
 
-        {route.posterImage ? (
+        {posterImage ? (
           <ScalePressable
+            accessibilityRole="button"
             onPress={() => setPosterOpen(true)}
-            style={[
-              styles.posterBtn,
-              { borderColor: palette.chipBorder, backgroundColor: palette.chipBg },
-            ]}
+            style={[styles.posterBtn, { borderColor: colors.border }]}
           >
-            <Ionicons name="document-text-outline" size={15} color={palette.accent} />
-            <Text style={[styles.posterBtnText, { color: palette.title, fontSize: scaleFont(12.5) }]}>
+            <Ionicons name="document-text-outline" size={15} color={ink} />
+            <Text style={[styles.posterBtnText, { color: colors.textPrimary, fontSize: scaleFont(12.5) }]}>
               Orijinal Tarife Afişini Gör
             </Text>
           </ScalePressable>
@@ -362,7 +347,7 @@ export default function TransportRouteCard({ route }) {
       <Modal visible={posterOpen} transparent animationType="fade" onRequestClose={() => setPosterOpen(false)}>
         <Pressable style={styles.modalBackdrop} onPress={() => setPosterOpen(false)}>
           <View style={styles.modalCard}>
-            <Image source={{ uri: route.posterImage }} resizeMode="contain" style={styles.modalImage} />
+            <Image source={{ uri: posterImage }} resizeMode="contain" style={styles.modalImage} />
             <Pressable style={styles.modalClose} onPress={() => setPosterOpen(false)}>
               <Text style={styles.modalCloseText}>Kapat</Text>
             </Pressable>
@@ -380,42 +365,33 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     marginBottom: 15,
   },
-  topTrim: {
-    height: 4,
+  goldLine: {
+    height: 2,
     width: '100%',
   },
   body: {
     padding: 15,
     gap: 10,
   },
-  badgeRow: {
+  headRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 8,
   },
-  typePill: {
+  typeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
   },
   typeText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  cityPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
   },
   cityText: {
-    fontWeight: '700',
+    fontWeight: '600',
   },
   title: {
     fontWeight: '800',
@@ -446,53 +422,28 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   scheduleBlock: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 11,
-    gap: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 10,
+    gap: 6,
   },
   scheduleTitle: {
     fontWeight: '700',
     textTransform: 'uppercase',
-    letterSpacing: 0.4,
-  },
-  groupsWrap: {
-    gap: 8,
+    letterSpacing: 0.5,
   },
   groupRow: {
-    gap: 6,
+    gap: 2,
   },
   groupLabel: {
     fontWeight: '700',
   },
-  chipsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 7,
+  times: {
+    fontWeight: '500',
+    fontVariant: ['tabular-nums'],
   },
-  timeChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  timeChipText: {
-    fontWeight: '700',
-  },
-  subChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  subChipText: {
-    fontWeight: '600',
+  subTimes: {
+    lineHeight: 18,
+    fontVariant: ['tabular-nums'],
   },
   plainSchedule: {
     lineHeight: 19,
@@ -500,7 +451,10 @@ const styles = StyleSheet.create({
   priceRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 14,
+    columnGap: 18,
+    rowGap: 4,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 10,
   },
   priceTag: {
     fontWeight: '700',
@@ -523,7 +477,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   phoneText: {
-    fontWeight: '700',
+    fontWeight: '600',
   },
   posterBtn: {
     flexDirection: 'row',
@@ -562,7 +516,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   modalCloseText: {
-    color: '#1E1510',
+    color: '#0B1633',
     fontWeight: '800',
   },
 });

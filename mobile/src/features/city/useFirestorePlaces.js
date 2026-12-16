@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../../shared/services/firebase';
+import { isImageSource } from '../../shared/utils/safeUrl';
 
 export const TOURISM_FILTERS = [
   { id: 'all', label: 'Tümü' },
@@ -93,7 +94,8 @@ function cleanUrl(raw) {
   if (url.startsWith('http://')) {
     url = 'https://' + url.slice(7);
   }
-  return url;
+  // Yalnızca https:// veya data:image/ kabul edilir; diğerleri "fotoğraf yok" sayılır
+  return isImageSource(url) ? url : '';
 }
 
 function normalizeCategoryKey(key) {
@@ -136,7 +138,10 @@ function mapDoc(docSnap) {
     categoryLabel,
     name: typeof data.name === 'string' && data.name.trim() ? data.name.trim() : 'Nallıhan Noktası',
     distanceLabel: typeof data.distanceLabel === 'string' ? data.distanceLabel.trim() : '',
-    tags: Array.isArray(data.tags) && data.tags.length > 0 ? data.tags : ['Gezilecek Yer'],
+    // Metin olmayan etiketler (nesne vb.) <Text> içinde çizilince ekranı çökertir; elenir
+    tags: Array.isArray(data.tags) && data.tags.some((t) => typeof t === 'string' && t.trim())
+      ? data.tags.filter((t) => typeof t === 'string' && t.trim())
+      : ['Gezilecek Yer'],
     description:
       (typeof data.customDescription === 'string' && data.customDescription.trim()) ||
       (typeof data.wikiExtract === 'string' && data.wikiExtract.trim()) ||

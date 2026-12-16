@@ -4,7 +4,9 @@ DOSYA: admin/src/pages/Yemekhane.jsx
 NE YAPAR?
   Yönetim panelindeki Yemekhane sayfasıdır. Yöneticinin Öğle ve Akşam aylık
   Excel (.xlsx) dosyalarını sürükle-bırak ile yükleyip önizleyerek Firestore'a
-  yayınlamasını ve yemek ücret tarifesini güncellemesini sağlar.
+  yayınlamasını ve yemek ücret tarifesini güncellemesini sağlar. Sayfada liste
+  olmadığı için ekleme penceresi kullanılmaz; iki sade kart (menü dosyaları ve
+  ücretler) doğrudan sayfada durur.
 
 VERİ AKIŞI:
   1) Seçilen .xlsx dosyası tarayıcıda SheetJS (xlsx) ile bellekte okunur.
@@ -24,11 +26,11 @@ VERİ AKIŞI:
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { doc, onSnapshot, setDoc } from 'firebase/firestore'
+import PageHeader from '../components/PageHeader.jsx'
+import StatusMessage from '../components/StatusMessage.jsx'
+import { BTN_PRIMARY, CARD, CHIP, FIELD } from '../components/ui.js'
 import { db } from '../firebase.js'
 import { formatMonthLabel, mergeMonthlyDays, parseMealExcelFile } from '../utils/menuExcelParser.js'
-
-const FIELD =
-  'h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500'
 
 const PRICES = [
   { key: 'studentLunch', legacy: 'studentLunchPrice', label: 'Öğrenci Öğle', fallback: '50' },
@@ -220,26 +222,32 @@ export default function Yemekhane() {
   const priceStamp = formatStamp(savedAt)
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-5">
-      <h1 className="text-2xl font-semibold text-primary">Yemekhane</h1>
+    <div className="mx-auto flex max-w-4xl flex-col gap-5">
+      <PageHeader
+        title="Yemekhane"
+        description="Aylık menüyü Excel dosyasından yükleyin, önizleyip yayınlayın; yemek ücretlerini aşağıdan güncelleyin."
+      />
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+      <section className={`${CARD} p-5`}>
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-100 pb-4">
           <div>
-            <h2 className="text-base font-semibold text-primary">Aylık Menü Dosyaları (.xlsx)</h2>
-            <p className="text-xs text-slate-600">
+            <h2 className="text-base font-semibold text-primary">Aylık menü dosyaları (.xlsx)</h2>
+            <p className="mt-0.5 text-sm text-slate-600">
               Öğle ve akşam Excel dosyalarını seçin veya sürükleyip bırakın.
             </p>
           </div>
-          <input
-            type="month"
-            value={monthKey}
-            onChange={(e) => setMonthKey(e.target.value)}
-            className="h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm font-medium text-slate-900"
-          />
+          <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+            Ay
+            <input
+              type="month"
+              value={monthKey}
+              onChange={(e) => setMonthKey(e.target.value)}
+              className="h-10 rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-medium text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
+            />
+          </label>
         </div>
 
-        <div className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">
+        <div className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
           {remoteCounts.total > 0 ? (
             <span>
               <strong>{formatMonthLabel(monthKey)}</strong> yayında: <strong>{remoteCounts.lunch}</strong> öğle,{' '}
@@ -263,10 +271,10 @@ export default function Yemekhane() {
             onDrop={(e) => handleDrop('lunch', e)}
             className={`flex cursor-pointer flex-col gap-2 rounded-lg border-2 border-dashed p-4 transition ${
               dragOver === 'lunch'
-                ? 'border-primary bg-blue-50/60'
+                ? 'border-primary bg-primary/5'
                 : lunchParsed
-                  ? 'border-green-400 bg-green-50/40'
-                  : 'border-slate-300 bg-slate-50/70 hover:border-primary'
+                  ? 'border-green-500 bg-green-50/50'
+                  : 'border-slate-300 bg-white hover:border-primary'
             }`}
           >
             <span className="text-sm font-semibold text-primary">Öğle Menüsü (.xlsx)</span>
@@ -292,10 +300,10 @@ export default function Yemekhane() {
             onDrop={(e) => handleDrop('dinner', e)}
             className={`flex cursor-pointer flex-col gap-2 rounded-lg border-2 border-dashed p-4 transition ${
               dragOver === 'dinner'
-                ? 'border-primary bg-blue-50/60'
+                ? 'border-primary bg-primary/5'
                 : dinnerParsed
-                  ? 'border-green-400 bg-green-50/40'
-                  : 'border-slate-300 bg-slate-50/70 hover:border-primary'
+                  ? 'border-green-500 bg-green-50/50'
+                  : 'border-slate-300 bg-white hover:border-primary'
             }`}
           >
             <span className="text-sm font-semibold text-primary">Akşam Menüsü (.xlsx)</span>
@@ -313,16 +321,11 @@ export default function Yemekhane() {
           </label>
         </div>
 
-        {excelError ? (
-          <p className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700" role="alert">
-            {excelError}
-          </p>
-        ) : null}
-
-        {excelNotice ? (
-          <p className="mt-3 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm font-medium text-green-800" role="status">
-            {excelNotice}
-          </p>
+        {excelError || excelNotice ? (
+          <div className="mt-4 flex flex-col gap-2">
+            <StatusMessage tone="error">{excelError}</StatusMessage>
+            <StatusMessage tone="success">{excelNotice}</StatusMessage>
+          </div>
         ) : null}
 
         {previewDays ? (
@@ -335,7 +338,7 @@ export default function Yemekhane() {
                 type="button"
                 onClick={publishMonthlyMenu}
                 disabled={uploading}
-                className="h-10 rounded-md bg-primary px-5 text-sm font-semibold text-white hover:bg-primary/90 disabled:opacity-60"
+                className={BTN_PRIMARY}
               >
                 {uploading ? 'Yayınlanıyor...' : `${formatMonthLabel(monthKey)} Menüsünü Yayınla`}
               </button>
@@ -371,20 +374,16 @@ export default function Yemekhane() {
         ) : null}
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-          <h2 className="text-base font-semibold text-primary">Yemek Ücretleri (TL)</h2>
-          {priceStamp ? (
-            <span className="rounded-md bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900 tabular-nums">
-              Son: {priceStamp}
-            </span>
-          ) : null}
+      <section className={`${CARD} p-5`}>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+          <h2 className="text-base font-semibold text-primary">Yemek ücretleri (TL)</h2>
+          {priceStamp ? <span className={`${CHIP} tabular-nums`}>Son: {priceStamp}</span> : null}
         </div>
 
         <form className="mt-4 flex flex-col gap-4" onSubmit={savePrices}>
           <div className="grid gap-3 sm:grid-cols-2">
             {PRICES.map((price) => (
-              <label key={price.key} className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+              <label key={price.key} className="flex flex-col gap-1.5 text-sm font-medium text-slate-700">
                 {price.label}
                 <input
                   className={FIELD}
@@ -400,22 +399,10 @@ export default function Yemekhane() {
             ))}
           </div>
 
-          {priceNotice ? (
-            <p className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm font-medium text-green-800" role="status">
-              {priceNotice}
-            </p>
-          ) : null}
-          {priceError ? (
-            <p className="text-sm font-medium text-red-700" role="alert">
-              {priceError}
-            </p>
-          ) : null}
+          <StatusMessage tone="success">{priceNotice}</StatusMessage>
+          <StatusMessage tone="error">{priceError}</StatusMessage>
 
-          <button
-            type="submit"
-            disabled={savingPrices}
-            className="h-11 rounded-md bg-primary text-sm font-semibold text-white hover:bg-primary/90 disabled:opacity-60"
-          >
+          <button type="submit" disabled={savingPrices} className={`${BTN_PRIMARY} sm:self-end`}>
             {savingPrices ? 'Kaydediliyor...' : 'Ücretleri Kaydet'}
           </button>
         </form>

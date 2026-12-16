@@ -6,7 +6,8 @@ NE YAPAR?
   Programcılığı, Elektronik Teknolojisi, Yenilenebilir Enerji Teknikerliği,
   Elektrik Enerjisi Üretim, İletim ve Dağıtımı) ve Yönetim/İdari Kadroyu iki
   sekmede listeler. Tek dokunuşla santral araması, e-posta ve AVESİS özgeçmiş
-  bağlantısı sunar.
+  bağlantısı sunar. Görev/program bilgisi rozet değil sade alt satırdır;
+  seçili sekme ve AVESİS düğmesi renklerini useTheme() token'larından alır.
 ================================================================================
 */
 
@@ -206,7 +207,8 @@ function readText(value) {
 }
 
 function mailHref(email) {
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return '';
+  // Yalnızca düz adres: ?, &, %, boşluk, virgül vb. ile mailto parametresi eklenemez
+  if (!/^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(email)) return '';
   return `mailto:${email}`;
 }
 
@@ -264,14 +266,20 @@ function StaffCard({ item, hideDeptBadge = false }) {
         {heading}
       </Text>
 
-      <View style={styles.badges}>
-        {item.roleTitle ? (
-          <Text style={[styles.roleBadge, { fontSize: scaleFont(11.5) }]}>{item.roleTitle}</Text>
-        ) : null}
-        {item.department && !hideDeptBadge ? (
-          <Text style={[styles.deptBadge, { fontSize: scaleFont(11.5) }]}>{item.department}</Text>
-        ) : null}
-      </View>
+      {/* Görev ve program: rozet yerine sade alt satır */}
+      {item.roleTitle || (item.department && !hideDeptBadge) ? (
+        <Text style={[styles.meta, { fontSize: scaleFont(12.5) }]}>
+          {item.roleTitle ? (
+            <Text style={[styles.metaRole, { color: colors.accent }]}>{item.roleTitle}</Text>
+          ) : null}
+          {item.roleTitle && item.department && !hideDeptBadge ? (
+            <Text style={{ color: colors.textSecondary }}>{'  ·  '}</Text>
+          ) : null}
+          {item.department && !hideDeptBadge ? (
+            <Text style={{ color: colors.textSecondary }}>{item.department}</Text>
+          ) : null}
+        </Text>
+      ) : null}
 
       {item.extension ? (
         <View style={styles.infoRow}>
@@ -325,11 +333,13 @@ function StaffCard({ item, hideDeptBadge = false }) {
             accessibilityRole="button"
             accessibilityLabel={`${heading} AVESİS özgeçmişini görüntüle`}
             onPress={() => Linking.openURL(avesis)}
-            style={[styles.actionBtn, styles.avesisBtn]}
+            style={[styles.actionBtn, { backgroundColor: colors.primary, borderColor: colors.accent }]}
           >
-            <Ionicons name="school" size={14} color="#DFC070" />
-            <Text style={[styles.avesisLabel, { fontSize: scaleFont(12) }]}>AVESİS</Text>
-            <Ionicons name="open-outline" size={12} color="#DFC070" />
+            <Ionicons name="school" size={14} color={colors.accentLight} />
+            <Text style={[styles.avesisLabel, { color: colors.onPrimary, fontSize: scaleFont(12) }]}>
+              AVESİS
+            </Text>
+            <Ionicons name="open-outline" size={12} color={colors.accentLight} />
           </ScalePressable>
         ) : null}
       </View>
@@ -435,20 +445,20 @@ export default function YonetimScreen() {
               style={[
                 styles.tab,
                 {
-                  borderColor: selected ? '#C0A058' : colors.border,
-                  backgroundColor: selected ? '#12234A' : colors.card,
+                  borderColor: selected ? colors.accent : colors.border,
+                  backgroundColor: selected ? colors.primary : colors.card,
                 },
               ]}
             >
               <Ionicons
                 name={item.icon}
                 size={16}
-                color={selected ? '#DFC070' : colors.textSecondary}
+                color={selected ? colors.accentLight : colors.textSecondary}
               />
               <Text
                 style={[
                   styles.tabLabel,
-                  { color: selected ? '#FFFFFF' : colors.textPrimary, fontSize: scaleFont(13) },
+                  { color: selected ? colors.onPrimary : colors.textPrimary, fontSize: scaleFont(13) },
                 ]}
               >
                 {item.label}
@@ -505,7 +515,7 @@ export default function YonetimScreen() {
             academicGroups.map((group) => (
               <View key={group.program} style={styles.programSection}>
                 <View style={styles.programHeader}>
-                  <View style={styles.programAccent} />
+                  <View style={[styles.programAccent, { backgroundColor: colors.accent }]} />
                   <Text style={[styles.programTitle, { color: colors.textPrimary, fontSize: scaleFont(14.5) }]}>
                     {group.program}
                   </Text>
@@ -588,30 +598,13 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 28, gap: 14 },
   programSection: { gap: 10 },
   programHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
-  programAccent: { width: 4, height: 18, borderRadius: 2, backgroundColor: '#C0A058' },
+  programAccent: { width: 4, height: 18, borderRadius: 2 },
   programTitle: { flex: 1, fontWeight: '800' },
   empty: { lineHeight: 22, textAlign: 'center', paddingTop: 20 },
   card: { borderWidth: 1, borderRadius: 14, padding: 14, gap: 8 },
   name: { fontWeight: '800' },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  roleBadge: {
-    color: '#0B1633',
-    backgroundColor: '#DFC070',
-    overflow: 'hidden',
-    borderRadius: 999,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    fontWeight: '800',
-  },
-  deptBadge: {
-    color: '#FFFFFF',
-    backgroundColor: '#12234A',
-    overflow: 'hidden',
-    borderRadius: 999,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    fontWeight: '700',
-  },
+  meta: { lineHeight: 18, fontWeight: '600' },
+  metaRole: { fontWeight: '800' },
   infoRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   infoText: { flex: 1, lineHeight: 19 },
   actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 },
@@ -625,9 +618,5 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   actionLabel: { fontWeight: '700' },
-  avesisBtn: {
-    backgroundColor: '#12234A',
-    borderColor: '#C0A058',
-  },
-  avesisLabel: { color: '#FFFFFF', fontWeight: '800' },
+  avesisLabel: { fontWeight: '800' },
 });

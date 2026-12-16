@@ -109,24 +109,22 @@ function listenAnnouncements(onNext, onError) {
   );
 }
 
-function sourceBadgeStyle(source, colors) {
-  if (source === 'myo') {
-    return { bg: 'rgba(29, 78, 216, 0.16)', text: '#60A5FA', border: 'rgba(96, 165, 250, 0.35)' };
-  }
-  if (source === 'oidb') {
-    return { bg: 'rgba(180, 83, 9, 0.18)', text: '#FBBF24', border: 'rgba(251, 191, 36, 0.35)' };
-  }
-  return { bg: colors.accentSoft, text: colors.accent, border: colors.border };
+// Kaynak işareti: turuncu/mavi balon yerine küçük renkli nokta + düz yazı.
+// Renkler tema token'larından; lacivert ton koyu modda açık maviye döner.
+function sourceDotColor(source, colors, isDark) {
+  if (source === 'myo') return isDark ? '#8FB0EA' : '#12234A';
+  if (source === 'oidb') return colors.accent;
+  return colors.textSecondary;
 }
 
 function AnnouncementCard({ item, onPreviewImage }) {
-  const { colors, scaleFont } = useTheme();
+  const { colors, isDark, scaleFont } = useTheme();
   const date = formatDate(item.timestampMs);
   const title = item.baslik || 'Başlıksız duyuru';
   const summary = item.ozet || '';
   const link = safeHttpUrl(item.link);
   const imageUri = safeImageUrl(item.gorsel);
-  const badge = sourceBadgeStyle(item.source, colors);
+  const dotColor = sourceDotColor(item.source, colors, isDark);
 
   return (
     <View
@@ -156,18 +154,21 @@ function AnnouncementCard({ item, onPreviewImage }) {
 
       <View style={styles.cardBody}>
         <View style={styles.cardTop}>
-          <View style={styles.cardBadges}>
+          <View style={styles.cardMeta}>
             {item.urgent ? (
-              <Text style={[styles.urgent, { backgroundColor: colors.accent }]}>ACİL</Text>
+              <View style={styles.metaItem}>
+                <Ionicons name="alert-circle" size={14} color={colors.danger} />
+                <Text style={[styles.urgent, { color: colors.danger, fontSize: scaleFont(11.5) }]}>
+                  ACİL
+                </Text>
+              </View>
             ) : null}
             {item.sourceLabel ? (
-              <View
-                style={[
-                  styles.sourcePill,
-                  { backgroundColor: badge.bg, borderColor: badge.border },
-                ]}
-              >
-                <Text style={[styles.sourceText, { color: badge.text, fontSize: scaleFont(11) }]}>
+              <View style={styles.metaItem}>
+                <View style={[styles.sourceDot, { backgroundColor: dotColor }]} />
+                <Text
+                  style={[styles.sourceText, { color: colors.textSecondary, fontSize: scaleFont(11.5) }]}
+                >
                   {item.sourceLabel}
                 </Text>
               </View>
@@ -214,8 +215,9 @@ function AnnouncementCard({ item, onPreviewImage }) {
 export default function DuyurularScreen() {
   const router = useRouter();
   const { colors, scaleFont } = useTheme();
+  // Ana sayfa 'duyurular' anahtarına farklı biçimde kayıt yazar; çakışmasın diye ayrı anahtar
   const { data, ready, isOffline, refresh } = useFirestoreWithCache(
-    'duyurular',
+    'duyurular-liste',
     listenAnnouncements,
   );
   const official = useOfficialAnnouncements();
@@ -434,23 +436,11 @@ const styles = StyleSheet.create({
   zoomText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
   cardBody: { padding: 14, gap: 7 },
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  cardBadges: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
-  urgent: {
-    color: '#12234A',
-    fontSize: 11,
-    fontWeight: '800',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 999,
-    overflow: 'hidden',
-  },
-  sourcePill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  sourceText: { fontWeight: '700' },
+  cardMeta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12, flexShrink: 1 },
+  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  urgent: { fontWeight: '800', letterSpacing: 0.6 },
+  sourceDot: { width: 7, height: 7, borderRadius: 4 },
+  sourceText: { fontWeight: '700', letterSpacing: 0.3, textTransform: 'uppercase' },
   date: { fontWeight: '600' },
   title: { fontWeight: '700' },
   summary: { lineHeight: 20 },

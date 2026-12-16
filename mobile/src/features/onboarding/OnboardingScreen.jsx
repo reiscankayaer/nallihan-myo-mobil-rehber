@@ -1,264 +1,429 @@
+/*
+================================================================================
+DOSYA: mobile/src/features/onboarding/OnboardingScreen.jsx
+NE YAPAR?
+  İlk açılışta (ve Ayarlar > "Tanıtım Turunu Tekrar İzle" ile) gösterilen
+  4 slaytlık kurumsal tanıtım ekranıdır. Her slaytta sade bir çizim
+  (OnboardingMockup), tek başlık ve tek kısa açıklama bulunur.
+
+  Düzen:
+    - Üst satır: ilerleme çubuğu (4 parça) + sessiz "Geç" bağlantısı
+    - Orta: yatay kaydırılabilir slaytlar (telefonda parmakla kaydırma)
+    - Alt: geri düğmesi + birincil düğme ("Devam" → son slaytta "Başla")
+  Geniş ekranlarda (tablet/masaüstü tarayıcı) içerik ortalanır ve en fazla
+  MAX_WIDTH genişliğe yayılır. Yazılar kullanıcının yazı boyutu ayarına
+  (scaleFont) uyar. Açık modda açık zemin, koyu modda gece laciverti zemin
+  kullanılır; çizim kartı iki modda da lacivert/altındır.
+
+ANİMASYON:
+  React Native'in kendi Animated API'si kullanılır (projede Reanimated yok).
+  Kaydırma konumu Animated.event ile tek bir değere (scrollX) bağlanır;
+  ilerleme çubuğu dolgusu ve slayt içeriğinin hafif kayma/solma efekti bu
+  değerden türetilir. Yalnızca transform ve opacity canlandırılır, hiçbir
+  animasyon dokunmayı engellemez. "Hareketi azalt" açıksa düğmeyle geçişler
+  animasyonsuz yapılır.
+
+SÖZLEŞME:
+  - onDone(): Tanıtım bitince ya da "Geç" ile çağrılır.
+  - Önce AsyncStorage'a nmyo_onboarding_seen = 'true' yazılır (kök düzen
+    _layout.js bu anahtarı okuyarak tanıtımı bir daha göstermez).
+================================================================================
+*/
+
 import { useEffect, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   Animated,
   Easing,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
+import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useTheme } from '../../shared/context/ThemeContext';
 import OnboardingMockup from './OnboardingMockup';
 
-const NAVY = '#0B1633';
-const GOLD = '#DFB967';
-const INK = '#F8FAFC';
 const SEEN_KEY = 'nmyo_onboarding_seen';
 const USE_NATIVE = Platform.OS !== 'web';
+const MAX_WIDTH = 480;
+const SEGMENT = 22;
+const SEGMENT_GAP = 6;
+
+// Marka paleti (iki modda da sabit vurgu renkleri)
+const NAVY = '#0B2A5B';
+const GOLD = '#DFC070';
+const GOLD_DEEP = '#C9A227';
+
+// Açık / koyu mod zemin ve yazı çiftleri (tanıtım ekranına özel)
+const LIGHT = {
+  background: '#F5F7FB',
+  title: NAVY,
+  body: '#475569',
+  eyebrow: '#5B6B85',
+  muted: '#DCE3EE',
+  fill: NAVY,
+  buttonBg: NAVY,
+  buttonText: '#FFFFFF',
+  ghostBorder: '#DCE3EE',
+  ghostIcon: NAVY,
+  skip: '#475569',
+};
+const DARK = {
+  background: '#0A1428',
+  title: '#F8FAFC',
+  body: '#CBD5E1',
+  eyebrow: '#94A3B8',
+  muted: '#273652',
+  fill: GOLD,
+  buttonBg: GOLD,
+  buttonText: NAVY,
+  ghostBorder: '#273652',
+  ghostIcon: GOLD,
+  skip: '#CBD5E1',
+};
 
 const SLIDES = [
   {
     id: 'campus',
-    step: '1 / 4',
     tag: 'Üniversitemiz',
-    title: 'Kampüs Tek Ekranda',
-    body: 'Tanıtım videosuna dokunup büyüt; altındaki kısayollarla OBS, bölümler ve duyurulara tek tıkla ulaş.',
-    callouts: [
-      { icon: 'expand-outline', title: 'Videoya Dokun', desc: 'Tam ekran kampüs tanıtımı açılır' },
-      { icon: 'school-outline', title: 'Kısayol Kutuları', desc: 'OBS, bölümler ve anlık duyurular' },
-    ],
+    title: 'Kampüs tek ekranda',
+    body: 'Güncel duyurular, günün yemek menüsü ve sık kullanılan bağlantılar ana sayfada bir arada.',
   },
   {
-    id: 'dining',
-    step: '2 / 4',
-    tag: 'Yemekhane & Yurtlar',
-    title: 'Günün Menüsü ve Barınma',
-    body: 'Her günün yemeğini ve öğrenci ücretini gör; yurt kartlarından tek tuşla ara veya yol tarifi al.',
-    callouts: [
-      { icon: 'restaurant-outline', title: 'Aylık Menü', desc: 'Gün gün yemek ve güncel fiyatlar' },
-      { icon: 'call-outline', title: 'Yurt Kartları', desc: 'Tek dokunuşla arama ve harita' },
-    ],
+    id: 'dorms',
+    tag: 'Yurtlarımız ve Yoklama',
+    title: 'Barınma ve yoklama',
+    body: 'Yurt ve lojman seçeneklerini inceleyin; derslerde yoklamaya QR kod ile katılın.',
   },
   {
     id: 'city',
-    step: '3 / 4',
-    tag: 'Şehrimiz & Ulaşım',
-    title: 'Otobüs Saatleri ve Nallıhan',
-    body: 'EGO 677 ve ÖTA 577-3 saatlerini takip et; Nallıhan gezilecek yerlerini haritada anında aç.',
-    callouts: [
-      { icon: 'bus-outline', title: 'Canlı Saatler', desc: 'EGO 677 & ÖTA 577-3 seferleri' },
-      { icon: 'navigate-outline', title: 'Haritada Aç', desc: 'Kuş Cenneti ve tarihi rotalar' },
-    ],
+    tag: 'Şehrimiz',
+    title: "Nallıhan'ı keşfedin",
+    body: 'Otobüs saatlerine, ulaşım bilgilerine ve gezilecek yerlere kolayca ulaşın.',
   },
   {
     id: 'offline',
-    step: '4 / 4',
-    tag: 'Çevrimdışı & Ayarlar',
-    title: 'İnternetsiz de Yanında',
-    body: 'İnternetin yokken bile kayıtlı menü ve sefer saatleri açılır; temayı ve yazı boyutunu ayarlayabilirsin.',
-    callouts: [
-      { icon: 'cloud-done-outline', title: 'Akıllı Önbellek', desc: 'Çevrimdışı menü ve saat erişimi' },
-      { icon: 'contrast-outline', title: 'Kişisel Görünüm', desc: 'Koyu/açık tema ve yazı boyutu' },
-    ],
+    tag: 'Çevrimdışı ve Ayarlar',
+    title: 'İnternet olmadan da yanınızda',
+    body: "Son yüklenen bilgiler ve mini oyunlar çevrimdışı da açılır; tema ve yazı boyutunu Ayarlar'dan değiştirebilirsiniz.",
   },
 ];
 
 export default function OnboardingScreen({ onDone }) {
-  const { width, height } = useWindowDimensions();
+  const { isDark, scaleFont } = useTheme();
+  const tone = isDark ? DARK : LIGHT;
+
   const scrollRef = useRef(null);
   const indexRef = useRef(0);
   const [index, setIndex] = useState(0);
   const [saving, setSaving] = useState(false);
-  const [frameHeight, setFrameHeight] = useState(Math.max(300, height - 160));
+  const [stage, setStage] = useState({ width: 0, height: 0 });
+  const [reduceMotion, setReduceMotion] = useState(false);
 
-  const enterAnim = useRef(new Animated.Value(1)).current;
-  const calloutAnim = useRef(new Animated.Value(1)).current;
-  const pulse = useRef(new Animated.Value(0)).current;
+  const scrollX = useRef(new Animated.Value(0)).current;
+  const intro = useRef(new Animated.Value(0)).current;
 
-  const compact = frameHeight < 430 || height < 640;
+  const pageWidth = Math.max(stage.width, 1);
+  const pageWidthRef = useRef(pageWidth);
+  pageWidthRef.current = pageWidth;
   const last = index === SLIDES.length - 1;
 
+  // Açılışta içeriği kısa ve yumuşak bir solma + yukarı kayma ile getir
   useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 1050, easing: Easing.inOut(Easing.sin), useNativeDriver: USE_NATIVE }),
-        Animated.timing(pulse, { toValue: 0, duration: 1050, easing: Easing.inOut(Easing.sin), useNativeDriver: USE_NATIVE }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [pulse]);
+    Animated.timing(intro, {
+      toValue: 1,
+      duration: 380,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: USE_NATIVE,
+    }).start();
+  }, [intro]);
 
+  // Sistemde "Hareketi azalt" açıksa düğme geçişlerini animasyonsuz yap
   useEffect(() => {
-    enterAnim.setValue(0);
-    calloutAnim.setValue(0);
-    Animated.parallel([
-      Animated.timing(enterAnim, { toValue: 1, duration: 300, easing: Easing.out(Easing.cubic), useNativeDriver: USE_NATIVE }),
-      Animated.spring(calloutAnim, { toValue: 1, delay: 90, friction: 7, tension: 75, useNativeDriver: USE_NATIVE }),
-    ]).start();
-  }, [index, enterAnim, calloutAnim]);
+    let active = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => {
+        if (active) setReduceMotion(Boolean(enabled));
+      })
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', setReduceMotion);
+    return () => {
+      active = false;
+      sub?.remove?.();
+    };
+  }, []);
 
+  // Pencere/sahne genişliği değişince (döndürme, tarayıcı boyutu) mevcut slaytta kal
   useEffect(() => {
-    scrollRef.current?.scrollTo({ x: indexRef.current * width, animated: false });
-  }, [width]);
+    if (stage.width > 0) {
+      scrollRef.current?.scrollTo({ x: indexRef.current * stage.width, animated: false });
+    }
+  }, [stage.width]);
 
   function goTo(next) {
     const clamped = Math.min(SLIDES.length - 1, Math.max(0, next));
     indexRef.current = clamped;
     setIndex(clamped);
-    scrollRef.current?.scrollTo({ x: clamped * width, animated: true });
+    scrollRef.current?.scrollTo({ x: clamped * pageWidth, animated: !reduceMotion });
   }
 
-  function onScroll(event) {
-    const next = Math.round(event.nativeEvent.contentOffset.x / Math.max(width, 1));
+  // Kaydırma konumundan aktif slaytı hesapla (parmakla kaydırma ve web)
+  function syncIndex(event) {
+    const next = Math.round(event.nativeEvent.contentOffset.x / pageWidthRef.current);
     if (next === indexRef.current || next < 0 || next >= SLIDES.length) return;
     indexRef.current = next;
     setIndex(next);
   }
 
+  // Olay işleyicisi bir kez oluşturulur; yerel sürücü bağlantısı her çizimde yenilenmez
+  const onScroll = useRef(
+    Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
+      useNativeDriver: USE_NATIVE,
+      listener: (event) => syncIndexRef.current(event),
+    }),
+  ).current;
+  const syncIndexRef = useRef(syncIndex);
+  syncIndexRef.current = syncIndex;
+
   async function finish() {
     if (saving) return;
     setSaving(true);
-    try { await AsyncStorage.setItem(SEEN_KEY, 'true'); } catch {}
+    try {
+      await AsyncStorage.setItem(SEEN_KEY, 'true');
+    } catch {}
     onDone();
   }
 
-  return (
-    <LinearGradient colors={['#071024', '#0F2044', '#162C5B']} style={styles.gradient}>
-      <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={styles.screen}>
-        <View style={styles.topRow}>
-          <View style={styles.stepPill}>
-            <Text style={styles.stepText}>{SLIDES[index].step} • {SLIDES[index].tag}</Text>
-          </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Tanıtımı geç" onPress={finish} style={styles.skip}>
-            <Text style={styles.skipLabel}>Geç</Text>
-          </Pressable>
-        </View>
+  // Yazı boyutuna göre metin bloğu için yer ayır; kalan alan çizime kalır
+  const titleSize = scaleFont(stage.height < 460 ? 22 : 26);
+  const bodySize = scaleFont(15);
+  const textReserve = titleSize * 2.6 + bodySize * 1.5 * 3 + scaleFont(13) + 56;
+  const artHeight = Math.min(300, Math.max(0, stage.height - textReserve));
+  const showArt = artHeight >= 130;
 
-        <View style={styles.stage} onLayout={(e) => setFrameHeight(e.nativeEvent.layout.height)}>
-          <ScrollView
-            ref={scrollRef}
-            horizontal
-            pagingEnabled
-            bounces={false}
-            showsHorizontalScrollIndicator={false}
-            onScroll={onScroll}
-            scrollEventThrottle={16}
-            style={{ width, height: frameHeight }}
-          >
-            {SLIDES.map((slide, sIdx) => {
-              const current = sIdx === index;
-              return (
-                <View key={slide.id} style={[styles.slide, { width, height: frameHeight }, compact && styles.slideCompact]}>
+  const introStyle = {
+    opacity: intro,
+    transform: [{ translateY: intro.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
+  };
+
+  return (
+    <View style={[styles.root, { backgroundColor: tone.background }]}>
+      <StatusBar style={isDark ? 'light' : 'dark'} animated />
+      <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={styles.safe}>
+        <Animated.View style={[styles.column, introStyle]}>
+          {/* Üst satır: ilerleme göstergesi + Geç */}
+          <View style={styles.topRow}>
+            <View
+              style={styles.progress}
+              accessible
+              accessibilityRole="progressbar"
+              accessibilityLabel={`Adım ${index + 1} / ${SLIDES.length}`}
+            >
+              {SLIDES.map((slide, i) => (
+                <View key={slide.id} style={[styles.segment, { backgroundColor: tone.muted }]}>
                   <Animated.View
                     style={[
-                      styles.visual,
-                      current && {
-                        opacity: enterAnim,
-                        transform: [{ translateY: enterAnim.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }],
+                      styles.segmentFill,
+                      {
+                        backgroundColor: tone.fill,
+                        transform: [
+                          {
+                            translateX: scrollX.interpolate({
+                              inputRange: [(i - 1) * pageWidth, i * pageWidth],
+                              outputRange: [-SEGMENT, 0],
+                              extrapolate: 'clamp',
+                            }),
+                          },
+                        ],
                       },
                     ]}
-                  >
-                    <OnboardingMockup slideId={slide.id} pulse={pulse} compact={compact} />
-
-                    <Animated.View
-                      style={[
-                        styles.callouts,
-                        current && {
-                          opacity: calloutAnim,
-                          transform: [{ translateY: calloutAnim.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }],
-                        },
-                      ]}
-                    >
-                      {slide.callouts.map((c) => (
-                        <View key={c.title} style={[styles.callout, compact && styles.calloutCompact]}>
-                          <Ionicons name="arrow-forward-circle" size={16} color={GOLD} />
-                          <View style={styles.calloutBody}>
-                            <View style={styles.calloutHead}>
-                              <Ionicons name={c.icon} size={12} color={GOLD} />
-                              <Text style={styles.calloutTitle}>{c.title}</Text>
-                            </View>
-                            <Text style={styles.calloutDesc}>{c.desc}</Text>
-                          </View>
-                        </View>
-                      ))}
-                    </Animated.View>
-                  </Animated.View>
-
-                  <View style={styles.copy}>
-                    <Text style={[styles.title, compact && styles.titleCompact]}>{slide.title}</Text>
-                    <Text style={[styles.body, compact && styles.bodyCompact]}>{slide.body}</Text>
-                  </View>
+                  />
                 </View>
-              );
-            })}
-          </ScrollView>
-        </View>
-
-        <View style={[styles.footer, compact && styles.footerCompact]}>
-          <View style={styles.pager}>
-            <Pressable disabled={index === 0} onPress={() => goTo(index - 1)} style={styles.arrow}>
-              <Ionicons name="chevron-back" size={22} color={index === 0 ? 'rgba(248,250,252,0.3)' : GOLD} />
-            </Pressable>
-            <View style={styles.dots}>
-              {SLIDES.map((s, dot) => (
-                <Pressable key={s.id} onPress={() => goTo(dot)} hitSlop={8} style={styles.dotHit}>
-                  <View style={[styles.dot, dot === index && styles.dotActive]} />
-                </Pressable>
               ))}
             </View>
-            <Pressable disabled={last} onPress={() => goTo(index + 1)} style={styles.arrow}>
-              <Ionicons name="chevron-forward" size={22} color={last ? 'rgba(248,250,252,0.3)' : GOLD} />
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Tanıtımı geç"
+              onPress={finish}
+              hitSlop={6}
+              disabled={last}
+              accessibilityElementsHidden={last}
+              importantForAccessibility={last ? 'no-hide-descendants' : 'auto'}
+              style={({ pressed }) => [styles.skip, { opacity: last ? 0 : pressed ? 0.55 : 1 }]}
+            >
+              <Text style={[styles.skipLabel, { color: tone.skip, fontSize: scaleFont(15) }]}>Geç</Text>
             </Pressable>
           </View>
-          <Pressable onPress={() => (last ? finish() : goTo(index + 1))} style={styles.next}>
-            <Text style={styles.nextLabel}>{last ? 'Uygulamaya Başla' : 'İleri'}</Text>
-            <Ionicons name={last ? 'checkmark-circle' : 'arrow-forward'} size={18} color={NAVY} />
-          </Pressable>
-        </View>
+
+          {/* Slaytlar */}
+          <View
+            style={styles.stage}
+            onLayout={(e) => {
+              const { width, height } = e.nativeEvent.layout;
+              setStage((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
+            }}
+          >
+            {stage.width > 0 ? (
+              <Animated.ScrollView
+                ref={scrollRef}
+                horizontal
+                pagingEnabled
+                bounces={false}
+                showsHorizontalScrollIndicator={false}
+                onScroll={onScroll}
+                scrollEventThrottle={16}
+                style={styles.scroller}
+              >
+                {SLIDES.map((slide, i) => {
+                  const range = [(i - 1) * pageWidth, i * pageWidth, (i + 1) * pageWidth];
+                  const fade = scrollX.interpolate({ inputRange: range, outputRange: [0, 1, 0], extrapolate: 'clamp' });
+                  const artShift = scrollX.interpolate({ inputRange: range, outputRange: [24, 0, -24], extrapolate: 'clamp' });
+                  const textShift = scrollX.interpolate({ inputRange: range, outputRange: [48, 0, -48], extrapolate: 'clamp' });
+
+                  return (
+                    <View
+                      key={slide.id}
+                      style={[styles.slide, { width: stage.width, height: stage.height }]}
+                      accessibilityElementsHidden={i !== index}
+                      importantForAccessibility={i === index ? 'auto' : 'no-hide-descendants'}
+                    >
+                      {showArt ? (
+                        <Animated.View style={[styles.art, { opacity: fade, transform: [{ translateX: artShift }] }]}>
+                          <OnboardingMockup slideId={slide.id} height={artHeight} />
+                        </Animated.View>
+                      ) : null}
+
+                      <Animated.View style={[styles.copy, { opacity: fade, transform: [{ translateX: textShift }] }]}>
+                        <View style={styles.eyebrowRow}>
+                          <View style={styles.eyebrowBar} />
+                          <Text style={[styles.eyebrow, { color: tone.eyebrow, fontSize: scaleFont(13) }]}>
+                            {slide.tag}
+                          </Text>
+                        </View>
+                        <Text
+                          accessibilityRole="header"
+                          style={[
+                            styles.title,
+                            { color: tone.title, fontSize: titleSize, lineHeight: Math.round(titleSize * 1.25) },
+                          ]}
+                        >
+                          {slide.title}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.body,
+                            { color: tone.body, fontSize: bodySize, lineHeight: Math.round(bodySize * 1.5) },
+                          ]}
+                        >
+                          {slide.body}
+                        </Text>
+                      </Animated.View>
+                    </View>
+                  );
+                })}
+              </Animated.ScrollView>
+            ) : null}
+          </View>
+
+          {/* Alt satır: geri + birincil düğme */}
+          <View style={styles.footer}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Önceki slayt"
+              disabled={index === 0}
+              onPress={() => goTo(index - 1)}
+              style={({ pressed }) => [
+                styles.back,
+                { borderColor: tone.ghostBorder, opacity: index === 0 ? 0 : pressed ? 0.6 : 1 },
+              ]}
+            >
+              <Ionicons name="chevron-back" size={20} color={tone.ghostIcon} />
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={last ? 'Başla' : 'Devam'}
+              disabled={saving}
+              onPress={() => (last ? finish() : goTo(index + 1))}
+              style={({ pressed }) => [
+                styles.primary,
+                { backgroundColor: tone.buttonBg, transform: [{ scale: pressed ? 0.98 : 1 }], opacity: pressed ? 0.92 : 1 },
+              ]}
+            >
+              <Text style={[styles.primaryLabel, { color: tone.buttonText, fontSize: scaleFont(16) }]}>
+                {last ? 'Başla' : 'Devam'}
+              </Text>
+              <Ionicons name={last ? 'checkmark' : 'arrow-forward'} size={18} color={tone.buttonText} />
+            </Pressable>
+          </View>
+        </Animated.View>
       </SafeAreaView>
-    </LinearGradient>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  gradient: { flex: 1 },
-  screen: { flex: 1, minHeight: 0, overflow: 'hidden' },
-  topRow: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
-  stepPill: { backgroundColor: 'rgba(223,185,103,0.16)', borderWidth: 1, borderColor: 'rgba(223,185,103,0.4)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3.5 },
-  stepText: { color: GOLD, fontSize: 11, fontWeight: '700' },
-  skip: { minWidth: 48, minHeight: 36, alignItems: 'flex-end', justifyContent: 'center' },
-  skipLabel: { color: GOLD, fontSize: 14, fontWeight: '700' },
+  root: { flex: 1 },
+  safe: { flex: 1, minHeight: 0, alignItems: 'center' },
+  column: {
+    flex: 1,
+    minHeight: 0,
+    width: '100%',
+    maxWidth: MAX_WIDTH,
+    paddingTop: 8,
+    paddingBottom: 16,
+  },
+  topRow: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 24,
+  },
+  progress: { flexDirection: 'row', alignItems: 'center', gap: SEGMENT_GAP },
+  segment: { width: SEGMENT, height: 4, borderRadius: 2, overflow: 'hidden' },
+  segmentFill: { width: SEGMENT, height: 4, borderRadius: 2 },
+  skip: { minWidth: 44, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center' },
+  skipLabel: { fontWeight: '600', letterSpacing: 0.2 },
   stage: { flex: 1, minHeight: 0 },
-  slide: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, gap: 12 },
-  slideCompact: { gap: 8, paddingHorizontal: 14 },
-  visual: { width: '100%', maxWidth: 350, alignItems: 'center', gap: 8 },
-  callouts: { width: '100%', gap: 5 },
-  callout: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(10,20,43,0.78)', borderWidth: 1, borderColor: 'rgba(223,185,103,0.35)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },
-  calloutCompact: { paddingVertical: 4.5 },
-  calloutBody: { flex: 1, gap: 1 },
-  calloutHead: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  calloutTitle: { color: GOLD, fontSize: 11.5, fontWeight: '800' },
-  calloutDesc: { color: 'rgba(248,250,252,0.85)', fontSize: 11 },
-  copy: { alignItems: 'center', gap: 4, maxWidth: 350 },
-  title: { color: INK, fontSize: 20, fontWeight: '800', textAlign: 'center' },
-  titleCompact: { fontSize: 17 },
-  body: { color: 'rgba(248,250,252,0.84)', fontSize: 13, lineHeight: 18, textAlign: 'center' },
-  bodyCompact: { fontSize: 12, lineHeight: 16.5 },
-  footer: { paddingHorizontal: 18, paddingBottom: 10, gap: 6 },
-  footerCompact: { paddingBottom: 6, gap: 4 },
-  pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  arrow: { width: 38, height: 32, alignItems: 'center', justifyContent: 'center' },
-  dots: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dotHit: { minWidth: 22, minHeight: 22, alignItems: 'center', justifyContent: 'center' },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(248,250,252,0.32)' },
-  dotActive: { width: 22, backgroundColor: GOLD },
-  next: { minHeight: 44, borderRadius: 11, backgroundColor: GOLD, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  nextLabel: { color: NAVY, fontSize: 15, fontWeight: '800' },
+  scroller: { flex: 1 },
+  slide: { paddingHorizontal: 24, paddingTop: 16, justifyContent: 'center', gap: 28 },
+  art: { width: '100%' },
+  copy: { gap: 10 },
+  eyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  eyebrowBar: { width: 18, height: 2, borderRadius: 1, backgroundColor: GOLD_DEEP },
+  eyebrow: { fontWeight: '600', letterSpacing: 0.4 },
+  title: { fontWeight: '700', letterSpacing: -0.3 },
+  body: { fontWeight: '400' },
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 24,
+    paddingTop: 12,
+  },
+  back: {
+    width: 52,
+    height: 52,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primary: {
+    flex: 1,
+    minHeight: 52,
+    borderRadius: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  primaryLabel: { fontWeight: '700', letterSpacing: 0.2 },
 });

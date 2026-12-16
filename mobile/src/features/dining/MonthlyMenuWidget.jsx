@@ -5,10 +5,13 @@ NE YAPAR?
   Hem Ana Sayfa'da hem Yemekhane ekranında kullanılan aylık yemek menüsü
   bileşenidir. Üstte kaydırılabilir gün/tarih şeridi, altında Öğle/Akşam
   sekmeleri, sağa-sola kaydırılabilir kalori bilgili yemek listesi ve anlık
-  saate göre canlı yemekhane servis durumu rozeti gösterir.
+  saate göre canlı yemekhane servis durumu satırı gösterir. Servis durumu ve
+  toplam kalori balon değil düz yazıdır; renkler useTheme() token'larından
+  gelir (öğle noktası altın, akşam noktası lacivert / koyu modda açık mavi).
 
 VERİ AKIŞI:
 - Dışarıdan `menu` prop'u alır ({ monthLabel, days: { 'YYYY-MM-DD': { lunch, dinner } } }).
+    menu null ise (o ayın menüsü yoksa) "menü henüz yüklenmedi" kutusu gösterilir.
 - İlk açılışta bugünün tarihini seçer; saat 13:30 (öğle bitişi) sonrasıysa
     veya o gün öğle servisi yoksa otomatik Akşam Menüsü sekmesine geçer.
 - Her 60 saniyede bir cihaz saatini kontrol ederek canlı servis durumunu
@@ -181,9 +184,12 @@ function MealSlide({ type, meal, width, onSwitchMeal }) {
           </Text>
         </View>
         {meal.totalKcal ? (
-          <View style={styles.totalKcalBadge}>
-            <Text style={styles.totalKcalText}>{meal.totalKcal} kkal</Text>
-          </View>
+          <Text style={[styles.totalKcalText, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
+            Toplam{' '}
+            <Text style={[styles.totalKcalValue, { color: colors.textPrimary }]}>
+              {meal.totalKcal} kkal
+            </Text>
+          </Text>
         ) : null}
       </View>
 
@@ -221,8 +227,10 @@ export default function MonthlyMenuWidget({
   onOpenPrices,
   onOpenFullMenu,
 }) {
-  const { colors, scaleFont } = useTheme();
+  const { colors, isDark, scaleFont } = useTheme();
   const [pagerWidth, setPagerWidth] = useState(0);
+  // Akşam noktası: lacivert; koyu modda ve seçili (lacivert zemin) hücrede açık mavi
+  const dinnerDot = isDark ? '#8FB0EA' : '#12234A';
   const [now, setNow] = useState(() => new Date());
 
   const dateStripRef = useRef(null);
@@ -388,21 +396,9 @@ export default function MonthlyMenuWidget({
         )}
       </View>
 
-      {/* Canlı Yemekhane Servis Durumu Şeridi */}
+      {/* Canlı Yemekhane Servis Durumu: zeminsiz, nokta + düz yazı */}
       {liveStatus ? (
-        <View
-          style={[
-            styles.liveStrip,
-            {
-              backgroundColor: liveStatus.isOpen
-                ? 'rgba(22, 163, 74, 0.12)'
-                : colors.surface,
-              borderColor: liveStatus.isOpen
-                ? 'rgba(22, 163, 74, 0.35)'
-                : colors.border,
-            },
-          ]}
-        >
+        <View style={styles.liveStrip}>
           <View
             style={[
               styles.liveDot,
@@ -423,187 +419,215 @@ export default function MonthlyMenuWidget({
         </View>
       ) : null}
 
-      {/* Yatay Gün & Tarih Şeridi */}
-      <View
-        style={[
-          styles.stripContainer,
-          { borderBottomColor: colors.border },
-        ]}
-      >
-        <ScrollView
-          ref={dateStripRef}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.dateStrip}
-        >
-          {dateKeys.map((key) => {
-            const dt = parseDateKey(key);
-            const isSelected = key === selectedDate;
-            const isToday = key === todayKey;
-            const rec = menu?.days?.[key];
-            const hasLunch = Boolean(rec?.lunch);
-            const hasDinner = Boolean(rec?.dinner);
+      {/* Menü yoksa (ay yüklenmediyse) tarih şeridi yerine bilgi kutusu */}
+      {dateKeys.length === 0 ? (
+        <View style={styles.emptyBox}>
+          <Ionicons name="restaurant-outline" size={24} color={colors.accent} />
+          <Text
+            style={[
+              styles.emptyTitle,
+              { color: colors.textPrimary, fontSize: scaleFont(14) },
+            ]}
+          >
+            Bu ayın menüsü henüz yüklenmedi
+          </Text>
+          <Text
+            style={[
+              styles.emptySub,
+              { color: colors.textSecondary, fontSize: scaleFont(12) },
+            ]}
+          >
+            Güncel menü yüklendiğinde burada görünecektir.
+          </Text>
+        </View>
+      ) : (
+        <>
+          {/* Yatay Gün & Tarih Şeridi */}
+          <View
+            style={[
+              styles.stripContainer,
+              { borderBottomColor: colors.border },
+            ]}
+          >
+            <ScrollView
+              ref={dateStripRef}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.dateStrip}
+            >
+              {dateKeys.map((key) => {
+                const dt = parseDateKey(key);
+                const isSelected = key === selectedDate;
+                const isToday = key === todayKey;
+                const rec = menu?.days?.[key];
+                const hasLunch = Boolean(rec?.lunch);
+                const hasDinner = Boolean(rec?.dinner);
 
-            return (
-              <Pressable
-                key={key}
-                accessibilityRole="button"
-                accessibilityState={{ selected: isSelected }}
-                onPress={() => handleSelectDate(key)}
+                return (
+                  <Pressable
+                    key={key}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isSelected }}
+                    onPress={() => handleSelectDate(key)}
+                    style={[
+                      styles.dayCell,
+                      isSelected && [
+                        styles.dayCellActive,
+                        { backgroundColor: colors.primary, borderColor: colors.accent },
+                      ],
+                      !isSelected && isToday && { borderColor: colors.accent, borderWidth: 1 },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.dayShort,
+                        {
+                          color: isSelected
+                            ? colors.accentLight
+                            : !hasLunch
+                            ? colors.textSecondary
+                            : colors.textPrimary,
+                          fontSize: scaleFont(11),
+                        },
+                      ]}
+                    >
+                      {TR_DAYS_SHORT[dt.getDay()]}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.dayNum,
+                        {
+                          color: isSelected
+                            ? colors.onPrimary
+                            : !hasLunch
+                            ? colors.textSecondary
+                            : colors.textPrimary,
+                          fontSize: scaleFont(15),
+                        },
+                      ]}
+                    >
+                      {dt.getDate()}
+                    </Text>
+                    <View style={styles.dots}>
+                      {hasLunch ? (
+                        <View
+                          style={[
+                            styles.dot,
+                            { backgroundColor: isSelected ? colors.accentLight : colors.accent },
+                          ]}
+                        />
+                      ) : null}
+                      {hasDinner ? (
+                        <View
+                          style={[
+                            styles.dot,
+                            { backgroundColor: isSelected ? '#8FB0EA' : dinnerDot },
+                          ]}
+                        />
+                      ) : null}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+
+          {/* Öğle / Akşam Alt Çizgili Sekmeler */}
+          <View style={[styles.tabsRow, { borderBottomColor: colors.border }]}>
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: activeTab === 0 }}
+              onPress={() => switchMeal(0)}
+              style={[
+                styles.tabBtn,
+                activeTab === 0 && { borderBottomColor: colors.accent, borderBottomWidth: 2.5 },
+              ]}
+            >
+              <Ionicons
+                name="sunny-outline"
+                size={15}
+                color={activeTab === 0 ? colors.accent : colors.textSecondary}
+              />
+              <Text
                 style={[
-                  styles.dayCell,
-                  isSelected && styles.dayCellActive,
-                  !isSelected && isToday && { borderColor: colors.accent, borderWidth: 1 },
+                  styles.tabText,
+                  {
+                    color: activeTab === 0 ? colors.textPrimary : colors.textSecondary,
+                    fontSize: scaleFont(14),
+                  },
                 ]}
               >
-                <Text
-                  style={[
-                    styles.dayShort,
-                    {
-                      color: isSelected
-                        ? '#DFC070'
-                        : !hasLunch
-                        ? colors.textSecondary
-                        : colors.textPrimary,
-                      fontSize: scaleFont(11),
-                    },
-                  ]}
-                >
-                  {TR_DAYS_SHORT[dt.getDay()]}
-                </Text>
-                <Text
-                  style={[
-                    styles.dayNum,
-                    {
-                      color: isSelected
-                        ? '#FFFFFF'
-                        : !hasLunch
-                        ? colors.textSecondary
-                        : colors.textPrimary,
-                      fontSize: scaleFont(15),
-                    },
-                  ]}
-                >
-                  {dt.getDate()}
-                </Text>
-                <View style={styles.dots}>
-                  {hasLunch ? (
-                    <View
-                      style={[
-                        styles.dot,
-                        { backgroundColor: isSelected ? '#DFC070' : '#D97706' },
-                      ]}
-                    />
-                  ) : null}
-                  {hasDinner ? (
-                    <View
-                      style={[
-                        styles.dot,
-                        { backgroundColor: isSelected ? '#93C5FD' : '#3B82F6' },
-                      ]}
-                    />
-                  ) : null}
-                </View>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
+                Öğle Menüsü
+              </Text>
+            </Pressable>
 
-      {/* Öğle / Akşam Alt Çizgili Sekmeler */}
-      <View style={[styles.tabsRow, { borderBottomColor: colors.border }]}>
-        <Pressable
-          accessibilityRole="tab"
-          accessibilityState={{ selected: activeTab === 0 }}
-          onPress={() => switchMeal(0)}
-          style={[
-            styles.tabBtn,
-            activeTab === 0 && { borderBottomColor: colors.accent, borderBottomWidth: 2.5 },
-          ]}
-        >
-          <Ionicons
-            name="sunny-outline"
-            size={15}
-            color={activeTab === 0 ? colors.accent : colors.textSecondary}
-          />
-          <Text
-            style={[
-              styles.tabText,
-              {
-                color: activeTab === 0 ? colors.textPrimary : colors.textSecondary,
-                fontSize: scaleFont(14),
-              },
-            ]}
-          >
-            Öğle Menüsü
-          </Text>
-        </Pressable>
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: activeTab === 1 }}
+              onPress={() => switchMeal(1)}
+              style={[
+                styles.tabBtn,
+                activeTab === 1 && { borderBottomColor: colors.accent, borderBottomWidth: 2.5 },
+              ]}
+            >
+              <Ionicons
+                name="moon-outline"
+                size={15}
+                color={activeTab === 1 ? colors.accent : colors.textSecondary}
+              />
+              <Text
+                style={[
+                  styles.tabText,
+                  {
+                    color: activeTab === 1 ? colors.textPrimary : colors.textSecondary,
+                    fontSize: scaleFont(14),
+                  },
+                ]}
+              >
+                Akşam Menüsü
+              </Text>
+            </Pressable>
+          </View>
 
-        <Pressable
-          accessibilityRole="tab"
-          accessibilityState={{ selected: activeTab === 1 }}
-          onPress={() => switchMeal(1)}
-          style={[
-            styles.tabBtn,
-            activeTab === 1 && { borderBottomColor: colors.accent, borderBottomWidth: 2.5 },
-          ]}
-        >
-          <Ionicons
-            name="moon-outline"
-            size={15}
-            color={activeTab === 1 ? colors.accent : colors.textSecondary}
-          />
-          <Text
-            style={[
-              styles.tabText,
-              {
-                color: activeTab === 1 ? colors.textPrimary : colors.textSecondary,
-                fontSize: scaleFont(14),
-              },
-            ]}
+          {/* Sağa-Sola Kaydırılabilir Kart İçeriği */}
+          <View
+            style={styles.pagerWrap}
+            onLayout={(e) => {
+              const w = Math.round(e.nativeEvent.layout.width);
+              if (w > 0 && w !== pagerWidth) setPagerWidth(w);
+            }}
           >
-            Akşam Menüsü
-          </Text>
-        </Pressable>
-      </View>
-
-      {/* Sağa-Sola Kaydırılabilir Kart İçeriği */}
-      <View
-        style={styles.pagerWrap}
-        onLayout={(e) => {
-          const w = Math.round(e.nativeEvent.layout.width);
-          if (w > 0 && w !== pagerWidth) setPagerWidth(w);
-        }}
-      >
-        {pagerWidth > 0 ? (
-          <ScrollView
-            ref={pagerRef}
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            decelerationRate="fast"
-            snapToInterval={pagerWidth}
-            disableIntervalMomentum
-            scrollEventThrottle={16}
-            onScroll={(e) => syncTabFromOffset(e.nativeEvent.contentOffset.x)}
-            onScrollEndDrag={(e) => handleScrollSettled(e.nativeEvent.contentOffset.x)}
-            onMomentumScrollEnd={(e) => handleScrollSettled(e.nativeEvent.contentOffset.x)}
-          >
-            <MealSlide
-              type="lunch"
-              meal={dayRecord?.lunch}
-              width={pagerWidth}
-              onSwitchMeal={switchMeal}
-            />
-            <MealSlide
-              type="dinner"
-              meal={dayRecord?.dinner}
-              width={pagerWidth}
-              onSwitchMeal={switchMeal}
-            />
-          </ScrollView>
-        ) : null}
-      </View>
+            {pagerWidth > 0 ? (
+              <ScrollView
+                ref={pagerRef}
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={false}
+                decelerationRate="fast"
+                snapToInterval={pagerWidth}
+                disableIntervalMomentum
+                scrollEventThrottle={16}
+                onScroll={(e) => syncTabFromOffset(e.nativeEvent.contentOffset.x)}
+                onScrollEndDrag={(e) => handleScrollSettled(e.nativeEvent.contentOffset.x)}
+                onMomentumScrollEnd={(e) => handleScrollSettled(e.nativeEvent.contentOffset.x)}
+              >
+                <MealSlide
+                  type="lunch"
+                  meal={dayRecord?.lunch}
+                  width={pagerWidth}
+                  onSwitchMeal={switchMeal}
+                />
+                <MealSlide
+                  type="dinner"
+                  meal={dayRecord?.dinner}
+                  width={pagerWidth}
+                  onSwitchMeal={switchMeal}
+                />
+              </ScrollView>
+            ) : null}
+          </View>
+        </>
+      )}
 
       {/* Alt Aksiyon Butonları (Yalnızca Ana Sayfada Gösterilir) */}
       {onOpenPrices || onOpenFullMenu ? (
@@ -614,12 +638,13 @@ export default function MonthlyMenuWidget({
               onPress={onOpenFullMenu}
               style={[
                 styles.actionBtn,
-                styles.primaryAction,
-                { borderColor: 'rgba(192, 160, 88, 0.5)' },
+                { backgroundColor: colors.primary, borderColor: colors.primary },
               ]}
             >
-              <Ionicons name="restaurant-outline" size={16} color="#DFC070" />
-              <Text style={[styles.primaryActionText, { fontSize: scaleFont(13) }]}>
+              <Ionicons name="restaurant-outline" size={16} color={colors.accentLight} />
+              <Text
+                style={[styles.primaryActionText, { color: colors.onPrimary, fontSize: scaleFont(13) }]}
+              >
                 Yemek Listesi
               </Text>
             </Pressable>
@@ -684,10 +709,7 @@ const styles = StyleSheet.create({
   liveStrip: {
     marginHorizontal: 14,
     marginBottom: 4,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 4,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
@@ -718,9 +740,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   dayCellActive: {
-    backgroundColor: '#12234A',
     borderWidth: 1,
-    borderColor: '#C0A058',
   },
   dayShort: {
     fontWeight: '600',
@@ -778,17 +798,10 @@ const styles = StyleSheet.create({
   metaTime: {
     fontWeight: '600',
   },
-  totalKcalBadge: {
-    backgroundColor: '#12234A',
-    borderWidth: 1,
-    borderColor: 'rgba(192, 160, 88, 0.6)',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-  },
   totalKcalText: {
-    color: '#DFC070',
-    fontSize: 11,
+    fontWeight: '600',
+  },
+  totalKcalValue: {
     fontWeight: '800',
   },
   list: {
@@ -855,11 +868,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
-  primaryAction: {
-    backgroundColor: '#12234A',
-  },
   primaryActionText: {
-    color: '#FFFFFF',
     fontWeight: '700',
   },
   secondaryActionText: {

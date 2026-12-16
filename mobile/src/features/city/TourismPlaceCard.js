@@ -1,3 +1,20 @@
+/*
+================================================================================
+DOSYA: mobile/src/features/city/TourismPlaceCard.js
+NE YAPAR?
+  Şehrimiz > Gezilecek Yerler kartıdır. Üstte ince altın çizgi, fotoğraf
+  başlığı (0 / 1 / çok fotoğraf), ad, etiketler, açıklama, öğrenci notu ve
+  tam genişlik "Yol Tarifi Al" düğmesi yer alır. Renkler tema (useTheme) ve
+  Ankara Üniversitesi lacivert/altın paletinden gelir; açık ve koyu modda okunur.
+
+ÖNEMLİ FONKSİYONLAR:
+  - tagStyleFor(tag): Etiketi kırmızı (yasak), yeşil (doğa), mavi (göl), altın
+    (genel) veya gri (ücretsiz) sade tonlardan birine ve bir ikona eşler.
+  - SmartPhotoHeader: Fotoğraf sayısına göre başlık / tek görsel / galeri çizer.
+  - openDirections(place): Apple / Google Haritalar yol tarifini açar.
+================================================================================
+*/
+
 import { useRef, useState } from 'react';
 import {
   Image,
@@ -18,78 +35,56 @@ import { useTheme } from '../../shared/context/ThemeContext';
 
 const PHOTO_HEIGHT = 215;
 
+// Etiket tonları: az sayıda, birbirinden ayırt edilen ve iki modda da okunan renkler
+const TAG_TONES = {
+  red: {
+    dark: { bg: 'rgba(248, 113, 113, 0.14)', border: 'rgba(248, 113, 113, 0.4)', fg: '#FCA5A5' },
+    light: { bg: '#FDECEC', border: '#F3C4C4', fg: '#B91C1C' },
+  },
+  green: {
+    dark: { bg: 'rgba(74, 222, 128, 0.12)', border: 'rgba(74, 222, 128, 0.35)', fg: '#86EFAC' },
+    light: { bg: '#EAF6EE', border: '#BFE3CB', fg: '#166534' },
+  },
+  blue: {
+    dark: { bg: 'rgba(96, 165, 250, 0.14)', border: 'rgba(96, 165, 250, 0.4)', fg: '#93C5FD' },
+    light: { bg: '#EAF2FB', border: '#BFD5EE', fg: '#1E4F8A' },
+  },
+  gold: {
+    dark: { bg: 'rgba(223, 192, 112, 0.14)', border: 'rgba(223, 192, 112, 0.4)', fg: '#DFC070' },
+    light: { bg: '#F7F1E0', border: '#E3D3A3', fg: '#0B2A5B' },
+  },
+  slate: {
+    dark: { bg: 'rgba(203, 213, 225, 0.1)', border: 'rgba(203, 213, 225, 0.3)', fg: '#CBD5E1' },
+    light: { bg: '#EEF2F7', border: '#D5DDE8', fg: '#334155' },
+  },
+};
+
 function tagStyleFor(tag, isDark) {
   const t = String(tag || '').toLocaleLowerCase('tr');
+  let icon = 'compass-outline';
+  let tone = 'gold';
   if (t.includes('yakılmaz') || t.includes('yasak')) {
-    return {
-      icon: 'ban-outline',
-      bg: isDark ? 'rgba(185, 68, 68, 0.22)' : '#FCEAEA',
-      border: isDark ? 'rgba(229, 138, 138, 0.45)' : '#E5B4B4',
-      fg: isDark ? '#F2A3A3' : '#9E2A2B',
-    };
+    icon = 'ban-outline';
+    tone = 'red';
+  } else if (t.includes('mangal') || t.includes('ateş')) {
+    icon = 'flame-outline';
+  } else if (t.includes('kamp') || t.includes('piknik') || t.includes('yürüyüş')) {
+    icon = t.includes('kamp') ? 'trail-sign-outline' : t.includes('yürüyüş') ? 'walk-outline' : 'leaf-outline';
+    tone = 'green';
+  } else if (t.includes('göl')) {
+    icon = 'water-outline';
+    tone = 'blue';
+  } else if (t.includes('kafe') || t.includes('çay')) {
+    icon = 'cafe-outline';
+  } else if (t.includes('fotoğraf')) {
+    icon = 'camera-outline';
+  } else if (t.includes('tarih')) {
+    icon = 'business-outline';
+  } else if (t.includes('ücretsiz')) {
+    icon = 'ticket-outline';
+    tone = 'slate';
   }
-  if (t.includes('mangal') || t.includes('ateş')) {
-    return {
-      icon: 'flame-outline',
-      bg: isDark ? 'rgba(217, 119, 6, 0.22)' : '#FEF0DC',
-      border: isDark ? 'rgba(245, 158, 11, 0.45)' : '#E7C18A',
-      fg: isDark ? '#F7C273' : '#9A4E08',
-    };
-  }
-  if (t.includes('kamp') || t.includes('piknik') || t.includes('yürüyüş')) {
-    return {
-      icon: t.includes('kamp') ? 'trail-sign-outline' : t.includes('yürüyüş') ? 'walk-outline' : 'leaf-outline',
-      bg: isDark ? 'rgba(74, 135, 92, 0.24)' : '#EAF4EC',
-      border: isDark ? 'rgba(143, 198, 154, 0.42)' : '#B7D8BE',
-      fg: isDark ? '#A5D8B0' : '#2C633B',
-    };
-  }
-  if (t.includes('göl')) {
-    return {
-      icon: 'water-outline',
-      bg: isDark ? 'rgba(56, 130, 178, 0.24)' : '#E8F3FA',
-      border: isDark ? 'rgba(137, 188, 224, 0.42)' : '#B4D4EA',
-      fg: isDark ? '#9BC9EA' : '#1F5C85',
-    };
-  }
-  if (t.includes('kafe') || t.includes('çay')) {
-    return {
-      icon: 'cafe-outline',
-      bg: isDark ? 'rgba(156, 107, 59, 0.28)' : '#F5EAE0',
-      border: isDark ? 'rgba(212, 168, 112, 0.45)' : '#DEC2A6',
-      fg: isDark ? '#E8C59B' : '#6F4322',
-    };
-  }
-  if (t.includes('fotoğraf')) {
-    return {
-      icon: 'camera-outline',
-      bg: isDark ? 'rgba(194, 152, 82, 0.22)' : '#F8F0DC',
-      border: isDark ? 'rgba(223, 192, 112, 0.45)' : '#E0CA93',
-      fg: isDark ? '#E9CE88' : '#7A5915',
-    };
-  }
-  if (t.includes('tarih')) {
-    return {
-      icon: 'business-outline',
-      bg: isDark ? 'rgba(194, 152, 82, 0.22)' : '#F8F0DC',
-      border: isDark ? 'rgba(223, 192, 112, 0.45)' : '#E0CA93',
-      fg: isDark ? '#E9CE88' : '#7A5915',
-    };
-  }
-  if (t.includes('ücretsiz')) {
-    return {
-      icon: 'ticket-outline',
-      bg: isDark ? 'rgba(168, 148, 124, 0.2)' : '#F3ECE4',
-      border: isDark ? 'rgba(205, 185, 160, 0.35)' : '#D9CBB9',
-      fg: isDark ? '#DFCFC0' : '#5E4938',
-    };
-  }
-  return {
-    icon: 'compass-outline',
-    bg: isDark ? 'rgba(194, 152, 82, 0.2)' : '#F6EEE0',
-    border: isDark ? 'rgba(223, 192, 112, 0.4)' : '#DFCBA3',
-    fg: isDark ? '#E5C77B' : '#73531A',
-  };
+  return { icon, ...TAG_TONES[tone][isDark ? 'dark' : 'light'] };
 }
 
 function openDirections(place) {
@@ -119,25 +114,25 @@ function SmartPhotoHeader({ photos, distanceLabel, categoryLabel, isDark, scaleF
     scrollRef.current?.scrollTo({ x: clamped * slideWidth, animated: true });
   };
 
-  // 0 fotoğraf: Boş siyah kutu yerine sıcak nostaljik ceviz başlık şeridi
+  // 0 fotoğraf: Boş siyah kutu yerine sade lacivert / açık gri başlık şeridi
   if (count === 0) {
     return (
       <LinearGradient
-        colors={isDark ? ['#2C1C13', '#3D2618', '#261810'] : ['#EFE3D1', '#E5D3BA', '#EFE3D1']}
+        colors={isDark ? ['#0E1C3D', '#162C5B', '#0E1C3D'] : ['#EDF1F7', '#E3E9F3', '#EDF1F7']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.noPhotoHeader}
       >
         <View style={styles.noPhotoRow}>
-          <View style={[styles.badgePill, { backgroundColor: isDark ? 'rgba(20, 12, 8, 0.72)' : 'rgba(62, 36, 20, 0.88)' }]}>
-            <Ionicons name="compass-outline" size={12} color="#E6C27A" />
+          <View style={styles.badgePill}>
+            <Ionicons name="compass-outline" size={12} color="#DFC070" />
             <Text style={[styles.badgeText, { fontSize: scaleFont(11) }]}>
               {categoryLabel}
             </Text>
           </View>
           {distanceLabel ? (
-            <View style={[styles.badgePill, { backgroundColor: isDark ? 'rgba(20, 12, 8, 0.72)' : 'rgba(62, 36, 20, 0.88)' }]}>
-              <Ionicons name="location-outline" size={12} color="#E6C27A" />
+            <View style={styles.badgePill}>
+              <Ionicons name="location-outline" size={12} color="#DFC070" />
               <Text style={[styles.badgeText, { fontSize: scaleFont(11) }]}>
                 {distanceLabel}
               </Text>
@@ -154,13 +149,13 @@ function SmartPhotoHeader({ photos, distanceLabel, categoryLabel, isDark, scaleF
       <View style={styles.photoBox}>
         <Image source={{ uri: photos[0].url }} resizeMode="cover" style={styles.singlePhoto} />
         <LinearGradient
-          colors={['rgba(18,10,6,0.55)', 'transparent', 'rgba(18,10,6,0.35)']}
+          colors={['rgba(11,22,51,0.55)', 'transparent', 'rgba(11,22,51,0.35)']}
           style={StyleSheet.absoluteFill}
         />
         <View style={styles.overlayTop}>
           {distanceLabel ? (
             <View style={styles.overlayPill}>
-              <Ionicons name="location-outline" size={12} color="#E6C27A" />
+              <Ionicons name="location-outline" size={12} color="#DFC070" />
               <Text style={[styles.badgeText, { fontSize: scaleFont(11) }]}>{distanceLabel}</Text>
             </View>
           ) : <View />}
@@ -204,12 +199,12 @@ function SmartPhotoHeader({ photos, distanceLabel, categoryLabel, isDark, scaleF
       <View pointerEvents="none" style={styles.overlayTop}>
         {distanceLabel ? (
           <View style={styles.overlayPill}>
-            <Ionicons name="location-outline" size={12} color="#E6C27A" />
+            <Ionicons name="location-outline" size={12} color="#DFC070" />
             <Text style={[styles.badgeText, { fontSize: scaleFont(11) }]}>{distanceLabel}</Text>
           </View>
         ) : <View />}
         <View style={styles.overlayPill}>
-          <Ionicons name="images-outline" size={12} color="#E6C27A" />
+          <Ionicons name="images-outline" size={12} color="#DFC070" />
           <Text style={[styles.badgeText, { fontSize: scaleFont(11) }]}>
             {activeIndex + 1} / {count}
           </Text>
@@ -221,7 +216,7 @@ function SmartPhotoHeader({ photos, distanceLabel, categoryLabel, isDark, scaleF
         onPress={() => goTo(activeIndex - 1)}
         style={[styles.navArrow, styles.navLeft]}
       >
-        <Ionicons name="chevron-back" size={18} color="#F7EFE2" />
+        <Ionicons name="chevron-back" size={18} color="#F8FAFC" />
       </Pressable>
 
       <Pressable
@@ -229,7 +224,7 @@ function SmartPhotoHeader({ photos, distanceLabel, categoryLabel, isDark, scaleF
         onPress={() => goTo(activeIndex + 1)}
         style={[styles.navArrow, styles.navRight]}
       >
-        <Ionicons name="chevron-forward" size={18} color="#F7EFE2" />
+        <Ionicons name="chevron-forward" size={18} color="#F8FAFC" />
       </Pressable>
 
       <View pointerEvents="none" style={styles.dotsRow}>
@@ -248,36 +243,8 @@ function SmartPhotoHeader({ photos, distanceLabel, categoryLabel, isDark, scaleF
 }
 
 export default function TourismPlaceCard({ place }) {
-  const { colors, scaleFont } = useTheme();
+  const { colors, isDark, scaleFont } = useTheme();
   const [expanded, setExpanded] = useState(false);
-
-  const isDark = !colors?.background || /^#?[0-5]/i.test(String(colors.background).trim());
-
-  const palette = isDark
-    ? {
-        cardBg: '#1E1510',
-        innerBorder: 'rgba(205, 162, 92, 0.34)',
-        title: '#F7EFE2',
-        body: '#CBB9A4',
-        muted: '#A6907A',
-        divider: 'rgba(205, 162, 92, 0.2)',
-        tipBg: 'rgba(156, 107, 59, 0.16)',
-        tipBorder: 'rgba(223, 192, 112, 0.35)',
-        btnBg: '#3B2314',
-        btnBorder: '#C79A52',
-      }
-    : {
-        cardBg: '#FAF4EA',
-        innerBorder: '#D4BC96',
-        title: '#2A1A10',
-        body: '#574232',
-        muted: '#7B624E',
-        divider: '#E4D3BA',
-        tipBg: '#F1E5D2',
-        tipBorder: '#C9A875',
-        btnBg: '#4A2C19',
-        btnBorder: '#9A6937',
-      };
 
   const summary =
     place.description && place.description.length > 135 && !expanded
@@ -288,14 +255,9 @@ export default function TourismPlaceCard({ place }) {
     (place.description && place.description.length > 135) || Boolean(place.studentTip);
 
   return (
-    <View style={[styles.card, { backgroundColor: palette.cardBg, borderColor: palette.innerBorder }]}>
-      {/* Üst Cilalı Ceviz Çıta */}
-      <LinearGradient
-        colors={['#3B2212', '#8C5930', '#C48D4F', '#8C5930', '#3B2212']}
-        start={{ x: 0, y: 0.5 }}
-        end={{ x: 1, y: 0.5 }}
-        style={styles.woodTrim}
-      />
+    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      {/* Üstte ince altın çizgi */}
+      <View style={[styles.goldLine, { backgroundColor: colors.accent }]} />
 
       <SmartPhotoHeader
         photos={place.photos || []}
@@ -306,7 +268,7 @@ export default function TourismPlaceCard({ place }) {
       />
 
       <View style={styles.body}>
-        <Text style={[styles.title, { color: palette.title, fontSize: scaleFont(18) }]}>
+        <Text style={[styles.title, { color: colors.textPrimary, fontSize: scaleFont(18) }]}>
           {place.name}
         </Text>
 
@@ -330,7 +292,7 @@ export default function TourismPlaceCard({ place }) {
         ) : null}
 
         {summary ? (
-          <Text style={[styles.desc, { color: palette.body, fontSize: scaleFont(13.5) }]}>
+          <Text style={[styles.desc, { color: colors.textSecondary, fontSize: scaleFont(13.5) }]}>
             {summary}
           </Text>
         ) : null}
@@ -339,16 +301,16 @@ export default function TourismPlaceCard({ place }) {
           <View
             style={[
               styles.tipBox,
-              { backgroundColor: palette.tipBg, borderColor: palette.tipBorder },
+              { backgroundColor: colors.accentSoft, borderColor: colors.border },
             ]}
           >
             <View style={styles.tipHeader}>
-              <Ionicons name="sparkles-outline" size={14} color="#DFC070" />
-              <Text style={[styles.tipLabel, { color: palette.title, fontSize: scaleFont(12) }]}>
+              <Ionicons name="sparkles-outline" size={14} color={isDark ? colors.accent : '#0B2A5B'} />
+              <Text style={[styles.tipLabel, { color: colors.textPrimary, fontSize: scaleFont(12) }]}>
                 Öğrenci Notu
               </Text>
             </View>
-            <Text style={[styles.tipText, { color: palette.body, fontSize: scaleFont(13) }]}>
+            <Text style={[styles.tipText, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>
               {place.studentTip}
             </Text>
           </View>
@@ -359,12 +321,9 @@ export default function TourismPlaceCard({ place }) {
           accessibilityRole="button"
           accessibilityLabel={`${place.name} için yol tarifi al`}
           onPress={() => openDirections(place)}
-          style={[
-            styles.directionsBtn,
-            { backgroundColor: palette.btnBg, borderColor: palette.btnBorder },
-          ]}
+          style={styles.directionsBtn}
         >
-          <Ionicons name="navigate-outline" size={16} color="#E8C67D" />
+          <Ionicons name="navigate-outline" size={16} color="#DFC070" />
           <Text style={[styles.directionsText, { fontSize: scaleFont(13.5) }]}>
             Yol Tarifi Al
           </Text>
@@ -373,27 +332,20 @@ export default function TourismPlaceCard({ place }) {
         {hasExtra ? (
           <Pressable
             onPress={() => setExpanded((v) => !v)}
-            style={[styles.expandRow, { borderTopColor: palette.divider }]}
+            style={[styles.expandRow, { borderTopColor: colors.border }]}
           >
-            <Text style={[styles.expandText, { color: palette.muted, fontSize: scaleFont(12.5) }]}>
+            <Text style={[styles.expandText, { color: colors.textSecondary, fontSize: scaleFont(12.5) }]}>
               {expanded ? 'Detayı gizle' : 'Detay & Öğrenci Notu'}
             </Text>
             <Ionicons
               name={expanded ? 'chevron-up' : 'chevron-down'}
               size={16}
-              color={palette.muted}
+              color={colors.textSecondary}
             />
           </Pressable>
         ) : null}
       </View>
 
-      {/* Alt Cilalı Ceviz Çıta */}
-      <LinearGradient
-        colors={['#3B2212', '#8C5930', '#C48D4F', '#8C5930', '#3B2212']}
-        start={{ x: 0, y: 0.5 }}
-        end={{ x: 1, y: 0.5 }}
-        style={styles.woodTrim}
-      />
     </View>
   );
 }
@@ -405,8 +357,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     marginBottom: 16,
   },
-  woodTrim: {
-    height: 4,
+  goldLine: {
+    height: 2,
     width: '100%',
   },
   noPhotoHeader: {
@@ -424,7 +376,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: PHOTO_HEIGHT,
     position: 'relative',
-    backgroundColor: '#160F0B',
+    backgroundColor: '#0B1633',
   },
   singlePhoto: {
     width: '100%',
@@ -447,7 +399,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
-    backgroundColor: 'rgba(26, 15, 9, 0.78)',
+    backgroundColor: 'rgba(11, 22, 51, 0.78)',
     borderWidth: 1,
     borderColor: 'rgba(223, 192, 112, 0.35)',
   },
@@ -458,9 +410,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
+    backgroundColor: 'rgba(11, 22, 51, 0.88)',
   },
   badgeText: {
-    color: '#F6E8CE',
+    color: '#F8FAFC',
     fontWeight: '700',
   },
   navArrow: {
@@ -470,7 +423,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: 'rgba(26, 15, 9, 0.68)',
+    backgroundColor: 'rgba(11, 22, 51, 0.68)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -495,7 +448,7 @@ const styles = StyleSheet.create({
   },
   dotActive: {
     width: 18,
-    backgroundColor: '#E6C27A',
+    backgroundColor: '#DFC070',
   },
   dotInactive: {
     width: 6,
@@ -555,9 +508,11 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     marginTop: 2,
+    backgroundColor: '#12234A',
+    borderColor: 'rgba(223, 192, 112, 0.55)',
   },
   directionsText: {
-    color: '#FDF6E9',
+    color: '#F8FAFC',
     fontWeight: '700',
     letterSpacing: 0.2,
   },

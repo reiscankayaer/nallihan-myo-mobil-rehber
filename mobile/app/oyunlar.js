@@ -128,6 +128,7 @@ export default function OyunlarScreen() {
         </ScalePressable>
         <Text
           accessibilityRole="header"
+          numberOfLines={1}
           style={[styles.heading, { color: colors.textPrimary, fontSize: scaleFont(20) }]}
         >
           {currentMeta ? currentMeta.title : 'Oyun Merkezi'}

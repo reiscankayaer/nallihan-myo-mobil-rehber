@@ -9,6 +9,10 @@ NE YAPAR?
   - createDeck(): 8 ikonu çiftleyip Fisher-Yates algoritmasıyla rastgele karıştırır.
   - handleFlip(index): İki kartı karşılaştırır; eşleşmezse 650 ms bekleyip kapatır
     ve bu sürede 3. karta basılmasını locked kilidiyle engeller.
+
+OYUN SONU:
+  - 8 çiftin hepsi bulununca GameOverOverlay tüm oyun alanını örter; hamle,
+    süre ve en iyi skor gösterilir, tek yol "Tekrar Oyna" olur.
 ================================================================================
 */
 
@@ -19,6 +23,7 @@ import * as Haptics from 'expo-haptics';
 
 import ScalePressable from '../../shared/components/ScalePressable';
 import { useTheme } from '../../shared/context/ThemeContext';
+import GameOverOverlay from './GameOverOverlay';
 
 const SYMBOLS = [
   { key: 'code', icon: 'code-slash', label: 'Yazılım', color: '#38BDF8' },
@@ -141,19 +146,19 @@ export default function MemoryGame({ bestMoves = null, onBestMoves }) {
       <View style={[styles.statsRow, { maxWidth: gridWidth }]}>
         <View style={[styles.statBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.statLabel, { color: colors.textSecondary }]}>HAMLE</Text>
-          <Text style={[styles.statVal, { color: colors.textPrimary, fontSize: scaleFont(17) }]}>
+          <Text numberOfLines={1} style={[styles.statVal, { color: colors.textPrimary, fontSize: scaleFont(17) }]}>
             {moves}
           </Text>
         </View>
         <View style={[styles.statBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.statLabel, { color: colors.textSecondary }]}>SÜRE</Text>
-          <Text style={[styles.statVal, { color: colors.textPrimary, fontSize: scaleFont(17) }]}>
+          <Text numberOfLines={1} style={[styles.statVal, { color: colors.textPrimary, fontSize: scaleFont(17) }]}>
             {seconds}s
           </Text>
         </View>
         <View style={[styles.statBox, { backgroundColor: colors.card, borderColor: colors.accent }]}>
           <Text style={[styles.statLabel, { color: colors.accent }]}>EN İYİ</Text>
-          <Text style={[styles.statVal, { color: colors.textPrimary, fontSize: scaleFont(17) }]}>
+          <Text numberOfLines={1} style={[styles.statVal, { color: colors.textPrimary, fontSize: scaleFont(17) }]}>
             {best !== null ? best : '—'}
           </Text>
         </View>
@@ -202,30 +207,29 @@ export default function MemoryGame({ bestMoves = null, onBestMoves }) {
         })}
       </View>
 
+      <Text style={[styles.hint, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
+        {matchedPairs}/{SYMBOLS.length} çift bulundu — en az hamleyle tüm kampüs ikonlarını eşleştir.
+      </Text>
+
+      {/* Oyun Sonu: tüm oyun alanını örten tek katman (en son çizilir) */}
       {completed ? (
-        <View style={[styles.winBox, { backgroundColor: '#12234A', borderColor: '#DFC070' }]}>
-          <Ionicons name="trophy" size={24} color="#DFC070" />
-          <View style={styles.winTextWrap}>
-            <Text style={styles.winTitle}>Tebrikler — Hepsi Eşleşti</Text>
-            <Text style={styles.winSub}>
-              {moves} hamlede, {seconds} saniyede tamamladın.
-            </Text>
-          </View>
-          <ScalePressable onPress={resetGame} style={styles.winBtn}>
-            <Text style={styles.winBtnText}>Yeni</Text>
-          </ScalePressable>
-        </View>
-      ) : (
-        <Text style={[styles.hint, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
-          {matchedPairs}/{SYMBOLS.length} çift bulundu — en az hamleyle tüm kampüs ikonlarını eşleştir.
-        </Text>
-      )}
+        <GameOverOverlay
+          icon="trophy"
+          title="Tebrikler, Hepsi Eşleşti"
+          stats={[
+            { label: 'HAMLE', value: moves },
+            { label: 'SÜRE', value: `${seconds}s` },
+            { label: 'EN İYİ', value: best !== null ? best : '—', highlight: true },
+          ]}
+          onRestart={resetGame}
+        />
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', gap: 14 },
+  wrap: { alignItems: 'center', gap: 14, position: 'relative' },
   statsRow: { width: '100%', flexDirection: 'row', gap: 8, alignItems: 'center' },
   statBox: { flex: 1, borderWidth: 1, borderRadius: 12, paddingVertical: 8, alignItems: 'center' },
   statLabel: { fontSize: 10, fontWeight: '800', letterSpacing: 0.8 },
@@ -233,11 +237,5 @@ const styles = StyleSheet.create({
   resetBtn: { width: 46, height: 46, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   card: { borderWidth: 1.5, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  winBox: { width: '100%', maxWidth: 348, borderWidth: 1, borderRadius: 14, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  winTextWrap: { flex: 1, gap: 2 },
-  winTitle: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 },
-  winSub: { color: '#CBD5E1', fontSize: 12 },
-  winBtn: { backgroundColor: '#DFC070', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
-  winBtnText: { color: '#0B1633', fontWeight: '800', fontSize: 13 },
   hint: { textAlign: 'center', lineHeight: 18 },
 });

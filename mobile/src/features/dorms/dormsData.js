@@ -3,8 +3,9 @@
 DOSYA: mobile/src/features/dorms/dormsData.js
 NE YAPAR?
   Nallıhan MYO öğrencilerinin konaklayabileceği yurt ve lojmanların yerel
-  başlangıç kataloğunu (KYK, Kız Öğrenci Lojmanı vb.) tutar. Firestore bağlantısı
-  olmadığında yedek kaynak olarak kullanılır.
+  başlangıç kataloğunu (KYK, Kız Öğrenci Lojmanı vb.) tutar. Yurt ekranı
+  (app/(tabs)/dorms.js) şu an yalnızca bu dosyayı okur; Firestore'daki
+  `dormitories` koleksiyonu uygulamada henüz kullanılmaz.
 ================================================================================
 */
 

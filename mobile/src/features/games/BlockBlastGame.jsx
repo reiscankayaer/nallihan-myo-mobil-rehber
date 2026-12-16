@@ -19,6 +19,10 @@ ALGORİTMA VE VERİ AKIŞI:
   - simulatePlacement(): Parçayı yerleştirip patlayacak hatları temizler.
   - computePreviewAt(): Sürüklenen parçanın tahtada oturacağı konumu hesaplar.
   - applyPlacement(): Hamleyi işler, kombo/skor hesaplar ve rekoru günceller.
+
+OYUN SONU:
+  - Hiçbir parça sığmadığında GameOverOverlay tüm oyun alanını (skor satırı,
+    tahta, tepsi) örter; sürükleme kapanır ve tek yol "Tekrar Oyna" olur.
 ================================================================================
 */
 
@@ -37,6 +41,7 @@ import * as Haptics from 'expo-haptics';
 
 import ScalePressable from '../../shared/components/ScalePressable';
 import { useTheme } from '../../shared/context/ThemeContext';
+import GameOverOverlay from './GameOverOverlay';
 
 const GRID_SIZE = 8;
 
@@ -365,6 +370,7 @@ export default function BlockBlastGame({ bestScore = 0, onBestScore }) {
     streak,
     selectedIdx,
     dragPreview,
+    gameOver,
     applyPlacement,
     computePreviewAt,
     measureBoxes,
@@ -374,8 +380,11 @@ export default function BlockBlastGame({ bestScore = 0, onBestScore }) {
   const panResponders = useRef(
     [0, 1, 2].map((slotIdx) =>
       PanResponder.create({
-        onStartShouldSetPanResponder: () => Boolean(latestRef.current.tray[slotIdx]),
-        onMoveShouldSetPanResponder: () => Boolean(latestRef.current.tray[slotIdx]),
+        // Oyun bittiyse tepsideki parçalar sürüklenemez
+        onStartShouldSetPanResponder: () =>
+          !latestRef.current.gameOver && Boolean(latestRef.current.tray[slotIdx]),
+        onMoveShouldSetPanResponder: () =>
+          !latestRef.current.gameOver && Boolean(latestRef.current.tray[slotIdx]),
         onPanResponderGrant: (evt) => {
           const piece = latestRef.current.tray[slotIdx];
           if (!piece) return;
@@ -599,17 +608,6 @@ export default function BlockBlastGame({ bestScore = 0, onBestScore }) {
             })}
           </View>
         ))}
-
-        {gameOver ? (
-          <View style={styles.overlay}>
-            <Ionicons name="cube-outline" size={34} color="#DFC070" />
-            <Text style={styles.overlayTitle}>Yer Kalmadı</Text>
-            <Text style={styles.overlaySub}>Skorun: {score}</Text>
-            <ScalePressable onPress={resetGame} style={styles.overlayBtn}>
-              <Text style={styles.overlayBtnText}>Tekrar Oyna</Text>
-            </ScalePressable>
-          </View>
-        ) : null}
       </View>
 
       {/* 3'lu Parca Tepsisi */}
@@ -649,10 +647,24 @@ export default function BlockBlastGame({ bestScore = 0, onBestScore }) {
       </View>
 
       {/* Suruklenen Hayalet Parca */}
-      {dragState && ghostStyle ? (
+      {dragState && ghostStyle && !gameOver ? (
         <View pointerEvents="none" style={[styles.ghost, ghostStyle]}>
           <MiniPiece piece={dragState.piece} cellSize={cellSize} />
         </View>
+      ) : null}
+
+      {/* Oyun Sonu: tüm oyun alanını örten tek katman (en son çizilir) */}
+      {gameOver ? (
+        <GameOverOverlay
+          icon="cube-outline"
+          title="Yer Kalmadı"
+          message="Tepsideki parçaların hiçbiri tahtaya sığmıyor."
+          stats={[
+            { label: 'SKOR', value: score },
+            { label: 'REKOR', value: best, highlight: true },
+          ]}
+          onRestart={resetGame}
+        />
       ) : null}
     </View>
   );
@@ -718,7 +730,6 @@ const styles = StyleSheet.create({
   board: {
     borderWidth: 1.5,
     borderRadius: 14,
-    position: 'relative',
   },
   boardRow: {
     flexDirection: 'row',
@@ -756,22 +767,4 @@ const styles = StyleSheet.create({
     elevation: 20,
     opacity: 0.94,
   },
-  overlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(11, 22, 51, 0.88)',
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  overlayTitle: { color: '#FFFFFF', fontSize: 22, fontWeight: '800' },
-  overlaySub: { color: '#DFC070', fontSize: 16, fontWeight: '700' },
-  overlayBtn: {
-    marginTop: 6,
-    backgroundColor: '#DFC070',
-    borderRadius: 999,
-    paddingHorizontal: 22,
-    paddingVertical: 10,
-  },
-  overlayBtnText: { color: '#0B1633', fontWeight: '800', fontSize: 14 },
 });

@@ -244,7 +244,8 @@ export default function AyarlarScreen() {
       doc(db, 'settings', 'contact'),
       (snap) => {
         const url = snap.exists() ? String(snap.data()?.appShareUrl || '').trim() : '';
-        setShareUrl(url || DEFAULT_APP_URL);
+        // Yalnızca http(s) bağlantısı paylaşılır; aksi hâlde yerleşik adres kullanılır
+        setShareUrl(/^https?:\/\//i.test(url) ? url : DEFAULT_APP_URL);
       },
       () => {},
     );
@@ -567,15 +568,6 @@ const styles = StyleSheet.create({
     flex: 1,
     lineHeight: 19,
     fontWeight: '600',
-  },
-  signature: {
-    alignItems: 'center',
-    gap: 3,
-    paddingVertical: 8,
-  },
-  signatureText: {
-    textAlign: 'center',
-    lineHeight: 18,
   },
   modalText: {
     lineHeight: 22,

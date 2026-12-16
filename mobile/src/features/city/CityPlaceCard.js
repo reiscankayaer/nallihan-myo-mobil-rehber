@@ -4,8 +4,11 @@ DOSYA: mobile/src/features/city/CityPlaceCard.js
 NE YAPAR?
   Şehrimiz sekmesindeki Nallıhan ulaşım, sosyal yaşam ve gezi noktalarını
   gösteren mekan kartıdır. İki görünüm destekler:
-    1) Özellik bazlı (Var/Yok ızgaralı) sosyal/spor mekan kartı
+    1) Özellik bazlı sosyal/spor mekan kartı: her özellik solda adı, sağda
+       ikon + "Evet / Hayır" yazısıyla sade bir bilgi satırı olarak listelenir
     2) Açılır-kapanır ayrıntılı standart mekan kartı
+  Renkler tema (useTheme) ve Ankara Üniversitesi lacivert/altın paletinden
+  gelir; açık ve koyu modda okunur.
 
 VERİ AKIŞI:
   - Dışarıdan `place` nesnesi alır (cityData.js).
@@ -15,6 +18,9 @@ VERİ AKIŞI:
 ÖNEMLİ FONKSİYONLAR:
   - mapUrl(place): Koordinat veya arama metninden Google Haritalar URL'i üretir.
   - DetailBody: Güzergâh, durak, imkân, saat ve ücret detaylarını listeler.
+  - MetaItem: Konum, saat, puan ve fiyat bilgisini balonsuz ikon + yazı olarak
+    gösterir.
+  - FeatureRow: Özellik adı + Evet (yeşil onay) / Hayır (kırmızı çarpı) satırı.
 ================================================================================
 */
 
@@ -27,7 +33,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import ScalePressable from '../../shared/components/ScalePressable';
@@ -58,7 +63,7 @@ function openSource(url) {
   Linking.openURL(url);
 }
 
-function DetailBody({ place, colors, scaleFont }) {
+function DetailBody({ place, colors, ink, scaleFont }) {
   return (
     <View style={styles.detail}>
       {place.detail ? (
@@ -139,7 +144,7 @@ function DetailBody({ place, colors, scaleFont }) {
           onPress={() => openSource(place.sourceUrl)}
           style={[styles.source, { borderColor: colors.border }]}
         >
-          <Ionicons name="open-outline" size={16} color={colors.accent} />
+          <Ionicons name="open-outline" size={16} color={ink} />
           <Text style={[styles.sourceLabel, { color: colors.textPrimary, fontSize: scaleFont(13) }]}>
             {place.sourceLabel}
           </Text>
@@ -149,8 +154,59 @@ function DetailBody({ place, colors, scaleFont }) {
   );
 }
 
+// Balonsuz meta bilgisi: küçük ikon + düz yazı
+function MetaItem({ icon, text, iconColor, textColor, scaleFont }) {
+  return (
+    <View style={styles.metaItem}>
+      <Ionicons name={icon} size={14} color={iconColor} />
+      <Text style={[styles.metaText, { color: textColor, fontSize: scaleFont(12.5) }]}>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+// Özellik satırı: solda ad (+ not), sağda onay/çarpı ikonu ve Evet/Hayır yazısı
+function FeatureRow({ item, first, colors, isDark, scaleFont }) {
+  const yes = Boolean(item.available);
+  // Açık modda tema yeşili beyaz zeminde soluk kaldığı için bir ton koyusu kullanılır
+  const statusColor = yes ? (isDark ? colors.success : '#15803D') : colors.danger;
+
+  return (
+    <View
+      style={[
+        styles.featureRow,
+        !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+      ]}
+    >
+      <View style={styles.featureTextWrap}>
+        <Text style={[styles.featureLabel, { color: colors.textPrimary, fontSize: scaleFont(13.5) }]}>
+          {item.label}
+        </Text>
+        {item.note ? (
+          <Text style={[styles.featureNote, { color: colors.textSecondary, fontSize: scaleFont(11.5) }]}>
+            {item.note}
+          </Text>
+        ) : null}
+      </View>
+      <View
+        style={styles.featureStatus}
+        accessible
+        accessibilityLabel={`${item.label}: ${yes ? 'Evet' : 'Hayır'}`}
+      >
+        <Ionicons name={yes ? 'checkmark-circle' : 'close-circle'} size={16} color={statusColor} />
+        <Text style={[styles.featureStatusText, { color: statusColor, fontSize: scaleFont(13) }]}>
+          {yes ? 'Evet' : 'Hayır'}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 export default function CityPlaceCard({ place }) {
-  const { colors, scaleFont } = useTheme();
+  const { colors, isDark, scaleFont } = useTheme();
+  // Vurgu yazı/ikon rengi: açık modda lacivert, koyu modda altın (beyazda altın soluk kalır)
+  const ink = isDark ? colors.accent : '#0B2A5B';
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const progress = useRef(new Animated.Value(0)).current;
@@ -193,131 +249,55 @@ export default function CityPlaceCard({ place }) {
     setOpen(true);
   }
 
-  // ===== ÖZELLİK BAZLI (VAR / YOK) SOSYAL & SPOR KARTI (NOSTALJİK PALET + SADE DÜZEN) =====
+  // ===== ÖZELLİK BAZLI (EVET / HAYIR) SOSYAL & SPOR KARTI =====
   if (hasFeatures) {
-    const isDark = !colors?.background || /^#?[0-5]/i.test(String(colors.background).trim());
-    const p = isDark
-      ? {
-          cardBg: '#1E1510',
-          border: 'rgba(205, 162, 92, 0.34)',
-          title: '#F7EFE2',
-          body: '#D4C7B8',
-          muted: '#A69686',
-          boxBg: 'rgba(26, 17, 11, 0.68)',
-          boxBorder: 'rgba(205, 162, 92, 0.22)',
-          pillBg: '#4A2C19',
-          pillBorder: 'rgba(223, 192, 112, 0.45)',
-          accent: '#E6C27A',
-          badgeBg: '#E6C27A',
-          badgeText: '#1E1510',
-        }
-      : {
-          cardBg: '#FAF4EA',
-          border: '#D4BC96',
-          title: '#1E1915',
-          body: '#4A3E35',
-          muted: '#6E5E52',
-          boxBg: '#F3E9DA',
-          boxBorder: '#DFCBB0',
-          pillBg: '#4A2C19',
-          pillBorder: '#C48D4F',
-          accent: '#7C4D25',
-          badgeBg: '#E6C27A',
-          badgeText: '#1E1510',
-        };
-
     return (
-      <View style={[styles.card, { backgroundColor: p.cardBg, borderColor: p.border }]}>
-        <LinearGradient
-          colors={['#3B2212', '#8C5930', '#C48D4F', '#8C5930', '#3B2212']}
-          start={{ x: 0, y: 0.5 }}
-          end={{ x: 1, y: 0.5 }}
-          style={{ height: 4, width: '100%' }}
-        />
+      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <View style={[styles.goldLine, { backgroundColor: colors.accent }]} />
         {hasPhotos ? <DormPhotoSlider photos={place.photos} /> : null}
 
         <View style={styles.body}>
           <Text
             accessibilityRole="header"
-            style={[styles.name, { color: p.title, fontSize: scaleFont(17) }]}
+            style={[styles.name, { color: colors.textPrimary, fontSize: scaleFont(17) }]}
           >
             {place.name}
           </Text>
 
-          <View style={styles.metaRow}>
-            {place.locationTag ? (
-              <View style={[styles.metaPill, { backgroundColor: p.badgeBg }]}>
-                <Ionicons name="business-outline" size={13} color={p.badgeText} />
-                <Text style={[styles.metaPillDark, { color: p.badgeText, fontSize: scaleFont(12) }]}>
-                  {place.locationTag}
-                </Text>
-              </View>
-            ) : null}
+          {place.locationTag || place.hours || place.rating || place.priceRange ? (
+            <View style={styles.metaRow}>
+              {place.locationTag ? (
+                <MetaItem icon="business-outline" text={place.locationTag} iconColor={ink} textColor={colors.textSecondary} scaleFont={scaleFont} />
+              ) : null}
+              {place.hours ? (
+                <MetaItem icon="time-outline" text={place.hours} iconColor={ink} textColor={colors.textSecondary} scaleFont={scaleFont} />
+              ) : null}
+              {place.rating ? (
+                <MetaItem icon="star" text={place.rating} iconColor={colors.accent} textColor={colors.textSecondary} scaleFont={scaleFont} />
+              ) : null}
+              {place.priceRange ? (
+                <MetaItem icon="wallet-outline" text={place.priceRange} iconColor={ink} textColor={colors.textSecondary} scaleFont={scaleFont} />
+              ) : null}
+            </View>
+          ) : null}
 
-            {place.hours ? (
-              <View
-                style={[
-                  styles.metaPill,
-                  { backgroundColor: p.pillBg, borderWidth: 1, borderColor: p.pillBorder },
-                ]}
-              >
-                <Ionicons name="time-outline" size={13} color="#E6C27A" />
-                <Text style={[styles.metaPillLight, { color: '#FDF6E9', fontSize: scaleFont(12) }]}>
-                  {place.hours}
-                </Text>
-              </View>
-            ) : null}
-
-            {place.rating ? (
-              <View style={[styles.metaPill, { backgroundColor: p.boxBg, borderWidth: 1, borderColor: p.boxBorder }]}>
-                <Ionicons name="star" size={13} color="#E6C27A" />
-                <Text style={[styles.metaPillText, { color: p.title, fontSize: scaleFont(12) }]}>
-                  {place.rating}
-                </Text>
-              </View>
-            ) : null}
-
-            {place.priceRange ? (
-              <View style={[styles.metaPill, { backgroundColor: p.boxBg, borderWidth: 1, borderColor: p.boxBorder }]}>
-                <Ionicons name="wallet-outline" size={13} color={p.accent} />
-                <Text style={[styles.metaPillText, { color: p.title, fontSize: scaleFont(12) }]}>
-                  {place.priceRange}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-
-          <View style={styles.featureGrid}>
-            {place.features.map((item) => (
-              <View key={item.label} style={styles.featureCell}>
-                <View style={[styles.featureBox, { backgroundColor: p.boxBg, borderColor: p.boxBorder }]}>
-                  <View style={styles.featureTextWrap}>
-                    <Text style={[styles.featureLabel, { color: p.title, fontSize: scaleFont(11) }]}>
-                      {item.label}
-                    </Text>
-                    {item.note ? (
-                      <Text style={[styles.featureNote, { color: p.muted, fontSize: scaleFont(10) }]}>
-                        {item.note}
-                      </Text>
-                    ) : null}
-                  </View>
-                  <View
-                    style={[
-                      styles.statusPill,
-                      { backgroundColor: item.available ? '#15803D' : '#991B1B' },
-                    ]}
-                  >
-                    <Text style={styles.statusText}>{item.available ? 'Var' : 'Yok'}</Text>
-                  </View>
-                </View>
-              </View>
+          <View style={[styles.featureList, { borderColor: colors.border }]}>
+            {place.features.map((item, idx) => (
+              <FeatureRow
+                key={item.label}
+                item={item}
+                first={idx === 0}
+                colors={colors}
+                isDark={isDark}
+                scaleFont={scaleFont}
+              />
             ))}
           </View>
 
           {place.address ? (
             <View style={styles.addressRow}>
-              <Ionicons name="location-outline" size={16} color={p.accent} />
-              <Text style={[styles.addressText, { color: p.body, fontSize: scaleFont(12) }]}>
+              <Ionicons name="location-outline" size={16} color={ink} />
+              <Text style={[styles.addressText, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
                 {place.address}
               </Text>
             </View>
@@ -333,14 +313,14 @@ export default function CityPlaceCard({ place }) {
               style={[
                 styles.action,
                 {
-                  backgroundColor: p.pillBg,
-                  borderColor: p.pillBorder,
+                  backgroundColor: '#12234A',
+                  borderColor: 'rgba(223, 192, 112, 0.55)',
                   opacity: directions ? 1 : 0.45,
                 },
               ]}
             >
-              <Ionicons name="navigate-outline" size={16} color="#E6C27A" />
-              <Text numberOfLines={1} style={[styles.actionLabel, { color: '#FDF6E9', fontSize: scaleFont(13) }]}>
+              <Ionicons name="navigate-outline" size={16} color="#DFC070" />
+              <Text numberOfLines={1} style={[styles.actionLabel, { color: '#FFFFFF', fontSize: scaleFont(13) }]}>
                 Yol Tarifi Al
               </Text>
             </ScalePressable>
@@ -350,10 +330,10 @@ export default function CityPlaceCard({ place }) {
                 accessibilityRole="button"
                 accessibilityLabel={`Ara ${place.phoneDisplay}`}
                 onPress={() => openPhone(place.phoneTel)}
-                style={[styles.action, { borderColor: p.pillBorder, backgroundColor: p.boxBg }]}
+                style={[styles.action, { borderColor: colors.border, backgroundColor: 'transparent' }]}
               >
-                <Ionicons name="call-outline" size={16} color={p.accent} />
-                <Text numberOfLines={1} style={[styles.actionLabel, { color: p.title, fontSize: scaleFont(13) }]}>
+                <Ionicons name="call-outline" size={16} color={ink} />
+                <Text numberOfLines={1} style={[styles.actionLabel, { color: colors.textPrimary, fontSize: scaleFont(13) }]}>
                   Ara
                 </Text>
               </ScalePressable>
@@ -365,10 +345,10 @@ export default function CityPlaceCard({ place }) {
               accessibilityRole="link"
               accessibilityLabel={place.sourceLabel}
               onPress={() => openSource(place.sourceUrl)}
-              style={[styles.source, { borderColor: p.boxBorder }]}
+              style={[styles.source, { borderColor: colors.border }]}
             >
-              <Ionicons name="open-outline" size={16} color={p.accent} />
-              <Text style={[styles.sourceLabel, { color: p.title, fontSize: scaleFont(13) }]}>
+              <Ionicons name="open-outline" size={16} color={ink} />
+              <Text style={[styles.sourceLabel, { color: colors.textPrimary, fontSize: scaleFont(13) }]}>
                 {place.sourceLabel}
               </Text>
             </ScalePressable>
@@ -456,7 +436,7 @@ export default function CityPlaceCard({ place }) {
               { borderColor: colors.border, backgroundColor: 'transparent', opacity: canCall ? 1 : 0.45 },
             ]}
           >
-            <Ionicons name="call-outline" size={16} color={colors.accent} />
+            <Ionicons name="call-outline" size={16} color={ink} />
             <Text numberOfLines={1} style={[styles.actionLabel, { color: colors.textPrimary, fontSize: scaleFont(13) }]}>
               Ara
             </Text>
@@ -473,16 +453,16 @@ export default function CityPlaceCard({ place }) {
           onPress={toggle}
           style={[styles.toggle, { borderTopColor: colors.border }]}
         >
-          <Text style={[styles.toggleLabel, { color: colors.accent, fontSize: scaleFont(14) }]}>
+          <Text style={[styles.toggleLabel, { color: ink, fontSize: scaleFont(14) }]}>
             {open ? 'Ayrıntıyı gizle' : 'Ayrıntıyı gör'}
           </Text>
           <Animated.View style={{ transform: [{ rotate: turn }] }}>
-            <Ionicons name="chevron-down" size={18} color={colors.accent} />
+            <Ionicons name="chevron-down" size={18} color={ink} />
           </Animated.View>
         </ScalePressable>
 
         <Animated.View style={{ opacity: progress, transform: [{ translateY: shift }] }}>
-          {mounted ? <DetailBody place={place} colors={colors} scaleFont={scaleFont} /> : null}
+          {mounted ? <DetailBody place={place} colors={colors} ink={ink} scaleFont={scaleFont} /> : null}
         </Animated.View>
       </View>
     </View>
@@ -503,49 +483,35 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     lineHeight: 23,
   },
+  goldLine: {
+    height: 2,
+    width: '100%',
+  },
   metaRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    columnGap: 14,
+    rowGap: 4,
   },
-  metaPill: {
+  metaItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    gap: 5,
   },
-  metaPillDark: {
-    color: '#0B1633',
-    fontWeight: '700',
+  metaText: {
+    fontWeight: '600',
   },
-  metaPillLight: {
-    color: '#FFFFFF',
-    fontWeight: '700',
+  featureList: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  metaPillText: {
-    fontWeight: '700',
-  },
-  featureGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginHorizontal: -4,
-  },
-  featureCell: {
-    width: '50%',
-    padding: 4,
-  },
-  featureBox: {
-    minHeight: 46,
-    borderWidth: 1,
-    borderRadius: 9,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
+  featureRow: {
+    minHeight: 38,
+    paddingVertical: 7,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 4,
+    gap: 10,
   },
   featureTextWrap: {
     flex: 1,
@@ -553,21 +519,19 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   featureLabel: {
-    fontWeight: '700',
+    fontWeight: '600',
   },
   featureNote: {
-    lineHeight: 13,
+    lineHeight: 15,
   },
-  statusPill: {
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+  featureStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     flexShrink: 0,
   },
-  statusText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: '800',
+  featureStatusText: {
+    fontWeight: '700',
   },
   addressRow: {
     flexDirection: 'row',

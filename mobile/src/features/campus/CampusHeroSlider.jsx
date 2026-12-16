@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
@@ -206,7 +206,7 @@ export default function CampusHeroSlider() {
 
         <LinearGradient
           pointerEvents="none"
-          colors={['rgba(255, 206, 128, 0.24)', 'rgba(232, 165, 84, 0.06)', 'transparent']}
+          colors={['rgba(223, 192, 112, 0.24)', 'rgba(201, 162, 39, 0.06)', 'transparent']}
           start={{ x: 1, y: 0 }}
           end={{ x: 0.25, y: 0.75 }}
           style={[styles.backlight, { zIndex: 3 }]}
@@ -295,7 +295,7 @@ const styles = StyleSheet.create({
   frame: { width: '100%', height: HEIGHT, borderRadius: 0, overflow: 'hidden', backgroundColor: '#0E1629' },
   img: { width: '100%', height: '100%' },
   overlayImg: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  warmTint: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(214, 148, 72, 0.1)' },
+  warmTint: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(223, 192, 112, 0.1)' },
   backlight: { ...StyleSheet.absoluteFillObject },
   topVignette: { position: 'absolute', top: 0, left: 0, right: 0, height: 44 },
   videoBadge: {

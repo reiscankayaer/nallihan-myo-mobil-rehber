@@ -16,6 +16,10 @@ ALGORİTMA VE VERİ AKIŞI:
   - transpose(board): Satır ve sütunları yer değiştirir (dikey hamleler için).
   - moveBoard(board, dir): Seçilen yöndeki yeni tahtayı ve kazanılan puanı döner.
   - hasAnyMove(board): Boş kare veya birleşebilir komşu kalıp kalmadığını denetler.
+
+OYUN SONU:
+  - Hamle kalmadığında GameOverOverlay tüm oyun alanını (skor satırı, geri al,
+    tahta, yön tuşları) örter; tek yol "Tekrar Oyna" olur.
 ================================================================================
 */
 
@@ -33,6 +37,7 @@ import * as Haptics from 'expo-haptics';
 
 import ScalePressable from '../../shared/components/ScalePressable';
 import { useTheme } from '../../shared/context/ThemeContext';
+import GameOverOverlay from './GameOverOverlay';
 
 const SIZE = 4;
 
@@ -348,16 +353,6 @@ export default function Game2048({ bestScore = 0, onBestScore }) {
             })}
           </View>
         ))}
-
-        {gameOver ? (
-          <View style={styles.overlay}>
-            <Text style={styles.overlayTitle}>Hamle Kalmadı</Text>
-            <Text style={styles.overlaySub}>Skorun: {score}</Text>
-            <ScalePressable onPress={resetGame} style={styles.overlayBtn}>
-              <Text style={styles.overlayBtnText}>Tekrar Oyna</Text>
-            </ScalePressable>
-          </View>
-        ) : null}
       </View>
 
       {/* Yon Tuslari (Hem Web hem tek el kullanim icin) */}
@@ -397,12 +392,26 @@ export default function Game2048({ bestScore = 0, onBestScore }) {
       <Text style={[styles.hint, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
         Aynı sayıları birleştirerek 2048 hedefine ulaş. Kaydırabilir, yön tuşlarını veya klavyeyi kullanabilirsin.
       </Text>
+
+      {/* Oyun Sonu: tüm oyun alanını örten tek katman (en son çizilir) */}
+      {gameOver ? (
+        <GameOverOverlay
+          icon="grid-outline"
+          title="Hamle Kalmadı"
+          message="Tahta doldu ve birleşebilecek komşu taş kalmadı."
+          stats={[
+            { label: 'SKOR', value: score },
+            { label: 'REKOR', value: best, highlight: true },
+          ]}
+          onRestart={resetGame}
+        />
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', gap: 14 },
+  wrap: { alignItems: 'center', gap: 14, position: 'relative' },
   statsRow: { width: '100%', maxWidth: 340, flexDirection: 'row', gap: 8, alignItems: 'center' },
   statBox: { flex: 1, borderWidth: 1, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10, alignItems: 'center' },
   statLabel: { fontSize: 10, fontWeight: '800', letterSpacing: 1 },
@@ -410,15 +419,10 @@ const styles = StyleSheet.create({
   toolBtn: { width: 46, height: 46, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   banner: { width: '100%', maxWidth: 340, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 8 },
   bannerText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
-  board: { borderWidth: 1.5, borderRadius: 16, position: 'relative' },
+  board: { borderWidth: 1.5, borderRadius: 16 },
   boardRow: { flexDirection: 'row' },
   tile: { borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   tileText: { fontWeight: '800' },
-  overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(11, 22, 51, 0.86)', borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 8 },
-  overlayTitle: { color: '#FFFFFF', fontSize: 22, fontWeight: '800' },
-  overlaySub: { color: '#DFC070', fontSize: 16, fontWeight: '700' },
-  overlayBtn: { marginTop: 6, backgroundColor: '#DFC070', borderRadius: 999, paddingHorizontal: 22, paddingVertical: 10 },
-  overlayBtnText: { color: '#0B1633', fontWeight: '800', fontSize: 14 },
   dpad: { alignItems: 'center', gap: 8 },
   dpadMiddle: { flexDirection: 'row', gap: 8 },
   dpadBtn: { width: 52, height: 44, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

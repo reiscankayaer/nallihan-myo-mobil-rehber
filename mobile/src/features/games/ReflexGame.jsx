@@ -147,13 +147,13 @@ export default function ReflexGame({ bestMs = null, onBestMs }) {
       <View style={styles.statsRow}>
         <View style={[styles.statBox, { backgroundColor: colors.card, borderColor: colors.accent }]}>
           <Text style={[styles.statLabel, { color: colors.accent }]}>EN HIZLI</Text>
-          <Text style={[styles.statVal, { color: colors.textPrimary, fontSize: scaleFont(17) }]}>
+          <Text numberOfLines={1} style={[styles.statVal, { color: colors.textPrimary, fontSize: scaleFont(17) }]}>
             {best !== null ? `${best} ms` : '—'}
           </Text>
         </View>
         <View style={[styles.statBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.statLabel, { color: colors.textSecondary }]}>SON 5 ORT.</Text>
-          <Text style={[styles.statVal, { color: colors.textPrimary, fontSize: scaleFont(17) }]}>
+          <Text numberOfLines={1} style={[styles.statVal, { color: colors.textPrimary, fontSize: scaleFont(17) }]}>
             {avgMs !== null ? `${avgMs} ms` : '—'}
           </Text>
         </View>

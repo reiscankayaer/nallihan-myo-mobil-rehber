@@ -8,7 +8,11 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Derslerde QR yoklama kodunu okutmak için kamera kullanılır.",
+        "NSLocationWhenInUseUsageDescription": "Yoklama sırasında derslikte olduğunuzu doğrulamak için konumunuz kullanılır."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -17,7 +21,12 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "package": "com.reiscan.nallihanmyorehber"
+      "package": "com.reiscan.nallihanmyorehber",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION"
+      ]
     },
     "web": {
       "favicon": "./assets/ankara-logo.png",

@@ -1,0 +1,129 @@
+/*
+================================================================================
+DOSYA: docs/firestore.rules.onerilen
+NE YAPAR?
+  Kökteki `firestore.rules` dosyasının SIKILAŞTIRILMIŞ ÖNERİSİDİR. Yayında olan
+  kural bu değildir; yayına almak proje sahibinin kararıdır.
+
+MEVCUT KURALDAN FARKI:
+- Yazma yine yalnızca `admin: true` yetkisi taşıyan hesaplara açıktır.
+- Ek olarak, uygulamanın açtığı adres alanları denetlenir:
+    * settings/contact.yoklamaUrl: boş ya da yalnızca burdayimapp.vercel.app
+      veya ankara.edu.tr alan adlarında bir https adresi olabilir (uygulama ve
+      panel de aynı kısıtı uygular).
+    * obsUrl, appShareUrl, duyuru `link`, yurt `mapUrl`, kadro `avesisUrl`:
+      boş ya da http(s) ile başlayan bir adres olmalıdır.
+- Silme işlemleri değişmedi (yalnızca admin).
+
+UYARI: Bu dosya 16 Aralık 2026 denetiminde elle okunarak kontrol edildi ama
+ÇALIŞTIRILARAK DENENMEDİ (Firestore emülatörü Java 11+ ister, denetim
+bilgisayarında Java 8 vardı). Yayına almadan önce Firebase Console > Firestore >
+Rules > "Rules Playground" ile bir duyuru kaydı ve Ayarlar kaydı deneyin.
+
+YAYIN SIRASI (sıra bozulursa panel yazamaz):
+  1) admin/scripts/set-admin-claim.mjs ile her yönetici hesabına yetki verin.
+  2) Panelde çıkış yapıp yeniden girin.
+  3) Bu metni Firebase Console > Firestore Database > Rules sekmesine yapıştırıp
+     yayınlayın.
+================================================================================
+*/
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Kullanıcının oturum açtığını ve token'ında admin=true custom claim'i taşıdığını doğrular
+    function isAdmin() {
+      return request.auth != null && request.auth.token.admin == true;
+    }
+
+    // Alan yoksa, boşsa ya da makul uzunlukta bir http(s) adresiyse geçer.
+    // Yalnızca şema denetlenir: javascript:, intent:, file:, data: reddedilir.
+    function optionalHttpUrl(field) {
+      return !(field in request.resource.data)
+        || request.resource.data[field] == ''
+        || (request.resource.data[field] is string
+            && request.resource.data[field].size() <= 8192
+            && request.resource.data[field].matches('(?i)https?://.*'));
+    }
+
+    // settings/contact.yoklamaUrl, kamera ve konum izni olan gömülü pencerede açılır.
+    // Yalnızca BurdayımAPP adresi ve ankara.edu.tr alan adları kabul edilir.
+    function validYoklamaUrl() {
+      return !('yoklamaUrl' in request.resource.data)
+        || request.resource.data.yoklamaUrl == ''
+        || (request.resource.data.yoklamaUrl is string
+            && request.resource.data.yoklamaUrl.size() <= 2048
+            && request.resource.data.yoklamaUrl.matches(
+                 'https://(burdayimapp[.]vercel[.]app|([a-z0-9-]+[.])*ankara[.]edu[.]tr)(:[0-9]{1,5})?([/?#].*)?'));
+    }
+
+    // Okul duyuruları
+    match /duyurular/{docId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && optionalHttpUrl('link');
+      allow delete: if isAdmin();
+    }
+
+    // Bölümler
+    match /departments/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Yurtlar
+    match /dormitories/{docId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && optionalHttpUrl('mapUrl');
+      allow delete: if isAdmin();
+    }
+
+    // Okul yönetimi ve akademik kadro
+    match /staff/{docId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && optionalHttpUrl('avesisUrl');
+      allow delete: if isAdmin();
+    }
+
+    // Ulaşım
+    match /transportation/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Yemekhane ücretleri ve aylık menüler
+    match /dining/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Akademik takvim
+    match /academicCalendar/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Genel ayarlar (settings/contact) ve şehir tanıtım slaytları (settings/citySlides)
+    match /settings/{docId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && (docId != 'contact'
+            || (validYoklamaUrl()
+                && optionalHttpUrl('obsUrl')
+                && optionalHttpUrl('appShareUrl')));
+      allow delete: if isAdmin();
+    }
+
+    // Gezilecek yerler
+    match /places/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Varsayılan güvenlik kilidi: Yukarıda listelenmeyen her belgeye erişimi reddet
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

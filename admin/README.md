@@ -1,16 +1,23 @@
-# React + Vite
+# Nallıhan MYO Yönetim Paneli
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Nallıhan MYO Mobil Rehber uygulamasının içeriğini (duyurular, yemekhane menüsü, yurtlar, ulaşım, gezilecek yerler, bölümler, akademik takvim, okul yönetimi ve ayarlar) yöneten React 19 + Vite + Tailwind CSS web panelidir. Firebase Authentication ile giriş yapılır; yazma yetkisi yalnızca `admin: true` custom claim taşıyan hesaplara açıktır. Proje genel anlatımı için kökteki [`README.md`](../README.md) dosyasına bakın.
 
-Currently, two official plugins are available:
+## Komutlar
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```bash
+npm install      # bağımlılıkları kur
+npm run dev      # geliştirme sunucusu (Vite)
+npm test         # birim testleri (Vitest)
+npm run build    # üretim derlemesi (dist/)
+```
 
-## React Compiler
+## Yönetici yetkisi (admin claim)
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Bir hesabın panelde yazabilmesi için `admin: true` claim'i atanmalıdır. Servis hesabı anahtarını repo dışında tutun:
 
-## Expanding the ESLint configuration
+```bash
+GOOGLE_APPLICATION_CREDENTIALS=/tam/yol/servis-hesabi.json \
+  node scripts/set-admin-claim.mjs personel@ornek.com
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Claim'in etkinleşmesi için ilgili kullanıcı panelden çıkış yapıp yeniden giriş yapmalıdır. Ayrıntılar kökteki `README.md` içinde "Yönetici Yetkisi" bölümündedir.

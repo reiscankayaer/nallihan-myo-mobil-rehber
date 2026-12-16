@@ -6,6 +6,8 @@ NE YAPAR?
   aranabilir ve filtrelenebilir kartlar hâlinde sunar. Okul açılışı, uyum
   haftası, vizeler, finaller ve tatiller üstte "Öne Çıkan Tarihler" bölümünde
   vurgulanır. İsteğe bağlı eklenen takvim görseli de tam ekran açılabilir.
+  Kartlarda kategori ve tarih balonsuz, düz yazıdır; kategori rengi yalnız
+  ikon ve sol çizgidedir ve tema token'larından (useTheme) gelir.
 ================================================================================
 */
 
@@ -34,16 +36,26 @@ import { db } from '../src/shared/services/firebase';
 import { useTheme } from '../src/shared/context/ThemeContext';
 import { OfflineBanner, useFirestoreWithCache } from '../src/shared/utils/offlineCache';
 
+// Kategori tonu: mor/turuncu yerine tema token'ları (lacivert-altın kimliği).
+// tone değeri EventCard içinde colors'tan çözülür; açık/koyu modda okunur kalır.
 const CATEGORY_INFO = {
-  acilis: { label: 'Okul Açılışı', icon: 'school-outline', color: '#2563EB', bg: 'rgba(37,99,235,0.14)' },
-  uyum: { label: 'Uyum Haftası', icon: 'sparkles-outline', color: '#7C3AED', bg: 'rgba(124,58,237,0.14)' },
-  vize: { label: 'Vize', icon: 'document-text-outline', color: '#D97706', bg: 'rgba(217,119,6,0.16)' },
-  final: { label: 'Final', icon: 'ribbon-outline', color: '#E11D48', bg: 'rgba(225,29,72,0.14)' },
-  butunleme: { label: 'Bütünleme', icon: 'refresh-circle-outline', color: '#EA580C', bg: 'rgba(234,88,12,0.14)' },
-  tatil: { label: 'Tatil', icon: 'sunny-outline', color: '#059669', bg: 'rgba(5,150,105,0.14)' },
-  kayit: { label: 'Kayıt / Ders', icon: 'clipboard-outline', color: '#0284C7', bg: 'rgba(2,132,199,0.14)' },
-  diger: { label: 'Genel', icon: 'calendar-outline', color: '#64748B', bg: 'rgba(100,116,139,0.14)' },
+  acilis: { label: 'Okul Açılışı', icon: 'school-outline', tone: 'accent' },
+  uyum: { label: 'Uyum Haftası', icon: 'sparkles-outline', tone: 'accent' },
+  vize: { label: 'Vize', icon: 'document-text-outline', tone: 'danger' },
+  final: { label: 'Final', icon: 'ribbon-outline', tone: 'danger' },
+  butunleme: { label: 'Bütünleme', icon: 'refresh-circle-outline', tone: 'danger' },
+  tatil: { label: 'Tatil', icon: 'sunny-outline', tone: 'success' },
+  kayit: { label: 'Kayıt / Ders', icon: 'clipboard-outline', tone: 'navy' },
+  diger: { label: 'Genel', icon: 'calendar-outline', tone: 'muted' },
 };
+
+function toneColor(tone, colors, isDark) {
+  if (tone === 'accent') return colors.accent;
+  if (tone === 'danger') return colors.danger;
+  if (tone === 'success') return colors.success;
+  if (tone === 'navy') return isDark ? '#8FB0EA' : '#12234A';
+  return colors.textSecondary;
+}
 
 const TERM_ORDER = [
   { key: 'guz', label: 'Güz Yarıyılı' },
@@ -70,7 +82,14 @@ function listenCalendar(onNext, onError) {
         typeof data.imageData === 'string' && data.imageData.startsWith('data:image/')
           ? data.imageData
           : '';
-      const events = Array.isArray(data.events) ? data.events : [];
+      // Boş/nesne olmayan satırlar ve metin olmayan başlık/tarih alanları ekranı
+      // çökertmesin diye ayıklanır (EventCard bunları <Text> içinde çizer)
+      const asText = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '');
+      const events = Array.isArray(data.events)
+        ? data.events
+            .filter((ev) => ev && typeof ev === 'object')
+            .map((ev) => ({ ...ev, title: asText(ev.title), dateText: asText(ev.dateText) }))
+        : [];
       const title = typeof data.title === 'string' && data.title ? data.title : 'Akademik Takvim';
       onNext({ title, events, imageData });
     },
@@ -79,8 +98,9 @@ function listenCalendar(onNext, onError) {
 }
 
 function EventCard({ item, highlight }) {
-  const { colors, scaleFont } = useTheme();
+  const { colors, isDark, scaleFont } = useTheme();
   const meta = CATEGORY_INFO[item.category] || CATEGORY_INFO.diger;
+  const tone = toneColor(meta.tone, colors, isDark);
 
   return (
     <View
@@ -89,24 +109,22 @@ function EventCard({ item, highlight }) {
         {
           backgroundColor: colors.card,
           borderColor: highlight ? colors.accent : colors.border,
-          borderLeftColor: meta.color,
+          borderLeftColor: tone,
         },
       ]}
     >
+      {/* Kategori ve tarih: balon yok, etiket + değer düz yazı */}
       <View style={styles.cardTop}>
-        <View style={[styles.catBadge, { backgroundColor: meta.bg }]}>
-          <Ionicons name={meta.icon} size={13} color={meta.color} />
-          <Text style={[styles.catText, { color: meta.color, fontSize: scaleFont(11) }]}>
+        <View style={styles.catRow}>
+          <Ionicons name={meta.icon} size={14} color={tone} />
+          <Text style={[styles.catText, { color: colors.textSecondary, fontSize: scaleFont(11.5) }]}>
             {meta.label}
           </Text>
         </View>
         {item.dateText ? (
-          <View style={[styles.datePill, { backgroundColor: colors.surface }]}>
-            <Ionicons name="time-outline" size={12} color={colors.accent} />
-            <Text style={[styles.dateText, { color: colors.textPrimary, fontSize: scaleFont(12) }]}>
-              {item.dateText}
-            </Text>
-          </View>
+          <Text style={[styles.dateText, { color: colors.textPrimary, fontSize: scaleFont(12.5) }]}>
+            {item.dateText}
+          </Text>
         ) : null}
       </View>
 
@@ -392,10 +410,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 },
-  catBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
-  catText: { fontWeight: '800' },
-  datePill: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
-  dateText: { fontWeight: '700' },
+  catRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  catText: { fontWeight: '700', letterSpacing: 0.3, textTransform: 'uppercase' },
+  dateText: { fontWeight: '800', textAlign: 'right', flexShrink: 1 },
   cardTitle: { fontWeight: '700', lineHeight: 20 },
   noResult: { textAlign: 'center', marginTop: 28 },
   imageCard: { borderWidth: 1, borderRadius: 12, overflow: 'hidden', padding: 8 },
@@ -409,7 +426,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#E6C27A',
+    backgroundColor: '#DFC070',
     alignItems: 'center',
     justifyContent: 'center',
   },
