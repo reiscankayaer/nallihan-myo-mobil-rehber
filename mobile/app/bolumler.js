@@ -22,7 +22,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { collection, onSnapshot } from 'firebase/firestore';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -180,6 +180,7 @@ function DepartmentCard({ item, onPress }) {
 
 function DepartmentDetailModal({ item, onClose }) {
   const { colors, scaleFont } = useTheme();
+  const insets = useSafeAreaInsets();
   if (!item) return null;
 
   const program = findStaticProgram(item.name);
@@ -217,7 +218,7 @@ function DepartmentDetailModal({ item, onClose }) {
 
           <ScrollView
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.modalBody}
+            contentContainerStyle={[styles.modalBody, { paddingBottom: 28 + insets.bottom }]}
           >
             <View style={[styles.infoRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <Text style={[styles.infoLine, { color: colors.textPrimary, fontSize: scaleFont(13) }]}>
@@ -497,7 +498,6 @@ const styles = StyleSheet.create({
   },
   modalBody: {
     padding: 16,
-    paddingBottom: 28,
     gap: 12,
   },
   infoRow: {

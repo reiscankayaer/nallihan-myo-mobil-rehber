@@ -5,6 +5,11 @@ NE YAPAR?
   BurdayımAPP QR yoklama sistemini doğrudan sekme içinde (telefonda WebView,
   tarayıcıda iframe) açar. Hem öğrenci hem öğretim elemanı girişi ve QR
   oluşturma/okutma akışları uygulama içinden yürütülür.
+  BurdayımAPP kendi üst ve alt menüsünü çizdiği için bu sekmede alt sekme çubuğu
+  gizlenir (bkz. _layout.js) ve uzun başlık yerine tek satırlık ince lacivert
+  şerit gösterilir: solda "‹ Rehber" (ana sekmeye döner; iPhone'da tek çıkış
+  yolu), sağda yenile ve tarayıcıda aç. Android geri tuşu önce gömülü sayfada
+  geri gider, gidemiyorsa ana sekmeye döner.
 
 VERİ AKIŞI:
 - Adres settings/contact belgesindeki yoklamaUrl alanından okunur
@@ -16,8 +21,9 @@ VERİ AKIŞI:
 */
 
 import { useCallback, useRef, useState } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { doc, onSnapshot } from 'firebase/firestore';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
@@ -49,6 +55,7 @@ export default function YoklamaScreen() {
   const appUrl =
     attendanceBaseUrl(data?.url, EXTRA_HOSTS) || attendanceBaseUrl(DEFAULT_URL, EXTRA_HOSTS);
   const embedRef = useRef(null);
+  const router = useRouter();
   const [canGoBack, setCanGoBack] = useState(false);
 
   const handleOpenExternal = useCallback(() => {
@@ -59,12 +66,29 @@ export default function YoklamaScreen() {
     embedRef.current?.reload?.();
   }, []);
 
-  const handleBack = useCallback(() => {
-    embedRef.current?.goBack?.();
-  }, []);
+  const goHome = useCallback(() => router.replace('/'), [router]);
+
+  // Sekmeler arka planda bağlı kaldığı için geri tuşu yalnızca bu sekme odaktayken dinlenir
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== 'android') return undefined;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (canGoBack) embedRef.current?.goBack?.();
+        else goHome();
+        return true;
+      });
+      return () => sub.remove();
+    }, [canGoBack, goHome]),
+  );
 
   const Container = Platform.OS === 'web' ? View : SafeAreaView;
-  const containerProps = Platform.OS === 'web' ? {} : { edges: ['top', 'left', 'right'] };
+  // Alt sekme çubuğu bu sekmede yok: iPhone'da sayfa ekran altına uzanır (BurdayımAPP
+  // menüsü env(safe-area-inset-bottom) ile ev çubuğunu kendisi boşaltır); Android'de
+  // WebView sistem gezinme çubuğunun üstünde biter
+  const containerProps =
+    Platform.OS === 'web'
+      ? {}
+      : { edges: Platform.OS === 'ios' ? ['top', 'left', 'right'] : ['top', 'left', 'right', 'bottom'] };
 
   return (
     <Container
@@ -72,29 +96,16 @@ export default function YoklamaScreen() {
       style={[styles.screen, { backgroundColor: colors.headerBg }]}
     >
       <View style={[styles.topBar, { backgroundColor: colors.headerBg }]}>
-        <View style={styles.titleRow}>
-          {canGoBack && Platform.OS !== 'web' ? (
-            <ScalePressable
-              accessibilityRole="button"
-              accessibilityLabel="Geri"
-              onPress={handleBack}
-              scaleTo={0.92}
-              style={styles.iconBtn}
-            >
-              <Ionicons name="chevron-back" size={19} color="#FFFFFF" />
-            </ScalePressable>
-          ) : (
-            <View style={styles.badgeIcon}>
-              <Ionicons name="qr-code-outline" size={17} color="#DFC070" />
-            </View>
-          )}
-          <View>
-            <Text style={styles.eyebrow}>BURDAYIM</Text>
-            <Text style={[styles.heading, { fontSize: scaleFont(15.5) }]}>
-              QR Yoklama Sistemi
-            </Text>
-          </View>
-        </View>
+        <ScalePressable
+          accessibilityRole="button"
+          accessibilityLabel="Rehbere dön"
+          onPress={goHome}
+          scaleTo={0.95}
+          style={styles.homeBtn}
+        >
+          <Ionicons name="chevron-back" size={20} color="#DFC070" />
+          <Text style={[styles.homeText, { fontSize: scaleFont(15) }]}>Rehber</Text>
+        </ScalePressable>
 
         {appUrl ? (
           <View style={styles.actions}>
@@ -103,18 +114,20 @@ export default function YoklamaScreen() {
               accessibilityLabel="Yenile"
               onPress={handleReload}
               scaleTo={0.92}
+              hitSlop={6}
               style={styles.iconBtn}
             >
-              <Ionicons name="refresh-outline" size={18} color="#FFFFFF" />
+              <Ionicons name="refresh-outline" size={17} color="#FFFFFF" />
             </ScalePressable>
             <ScalePressable
               accessibilityRole="button"
               accessibilityLabel="Harici tarayıcıda aç"
               onPress={handleOpenExternal}
               scaleTo={0.92}
+              hitSlop={6}
               style={styles.iconBtn}
             >
-              <Ionicons name="open-outline" size={18} color="#DFC070" />
+              <Ionicons name="open-outline" size={17} color="#DFC070" />
             </ScalePressable>
           </View>
         ) : null}
@@ -146,49 +159,36 @@ const styles = StyleSheet.create({
     minHeight: 0,
   },
   topBar: {
-    minHeight: 52,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    minHeight: 44,
+    paddingLeft: 4,
+    paddingRight: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(223, 192, 112, 0.35)',
   },
-  titleRow: {
+  homeBtn: {
+    minHeight: 44,
+    minWidth: 44,
+    paddingHorizontal: 6,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 2,
   },
-  badgeIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: 'rgba(223, 192, 112, 0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(223, 192, 112, 0.4)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  eyebrow: {
-    color: '#DFC070',
-    fontSize: 9.5,
-    fontWeight: '700',
-    letterSpacing: 1.5,
-  },
-  heading: {
+  homeText: {
     color: '#FFFFFF',
     fontWeight: '700',
   },
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 12,
   },
   iconBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: 'rgba(255, 255, 255, 0.12)',
     borderWidth: 1,
     borderColor: 'rgba(223, 192, 112, 0.35)',

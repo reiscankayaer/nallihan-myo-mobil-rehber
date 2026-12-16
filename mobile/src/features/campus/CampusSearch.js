@@ -274,6 +274,7 @@ export default function CampusSearch({ visible = false, onClose = () => {}, phon
           style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
         >
           {query.trim().length === 0 ? (
             <View style={styles.emptyBlock}>

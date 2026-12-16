@@ -313,7 +313,10 @@ function AnnouncementRecord({ item, onNotice }) {
       <FormModal
         open={open}
         title="Duyuruyu düzenle"
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          setError('')
+          setOpen(false)
+        }}
         onSubmit={handleSave}
         submitLabel="Değişiklikleri Kaydet"
         savingLabel="Kaydediliyor"

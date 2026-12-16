@@ -1,8 +1,10 @@
 import { forwardRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 
 import { useTheme } from '../../shared/context/ThemeContext';
+import { attendanceHost } from '../../shared/utils/attendanceUrl';
+import { isAttendanceDownloadUrl } from '../../shared/utils/attendanceDownload';
 
 const AttendanceEmbed = forwardRef(function AttendanceEmbed({ url, onCanGoBackChange }, ref) {
   const { colors } = useTheme();
@@ -22,6 +24,13 @@ const AttendanceEmbed = forwardRef(function AttendanceEmbed({ url, onCanGoBackCh
         allowsInlineMediaPlayback
         mediaPlaybackRequiresUserAction={false}
         mediaCapturePermissionGrantType="grantIfSameHostElsePrompt"
+        allowsBackForwardNavigationGestures
+        onShouldStartLoadWithRequest={(request) => {
+          // APK indirmesi WebView'de sayfayı bozar: sistem tarayıcısına verilir, WebView yerinde kalır
+          if (!isAttendanceDownloadUrl(request.url, [attendanceHost(url)])) return true;
+          Linking.openURL(request.url).catch(() => {});
+          return false;
+        }}
         onLoadStart={() => setLoading(true)}
         onLoadEnd={() => setLoading(false)}
         onNavigationStateChange={(nav) => {
@@ -50,7 +59,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   loader: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
   },

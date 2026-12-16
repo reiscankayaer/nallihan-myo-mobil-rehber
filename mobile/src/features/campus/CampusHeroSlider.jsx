@@ -295,8 +295,8 @@ const styles = StyleSheet.create({
   frame: { width: '100%', height: HEIGHT, borderRadius: 0, overflow: 'hidden', backgroundColor: '#0E1629' },
   img: { width: '100%', height: '100%' },
   overlayImg: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  warmTint: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(223, 192, 112, 0.1)' },
-  backlight: { ...StyleSheet.absoluteFillObject },
+  warmTint: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(223, 192, 112, 0.1)' },
+  backlight: { ...StyleSheet.absoluteFill },
   topVignette: { position: 'absolute', top: 0, left: 0, right: 0, height: 44 },
   videoBadge: {
     position: 'absolute',

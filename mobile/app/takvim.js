@@ -23,7 +23,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { doc, onSnapshot } from 'firebase/firestore';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -137,6 +137,7 @@ function EventCard({ item, highlight }) {
 
 export default function TakvimScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { colors, scaleFont } = useTheme();
   const calendar = useFirestoreWithCache('academic-calendar-v2', listenCalendar);
 
@@ -295,7 +296,11 @@ export default function TakvimScreen() {
           </Text>
         </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        >
           {/* Arama/filtre yokken en üstte Öne Çıkan Tarihler */}
           {!isSearchingOrFiltered && featuredEvents.length > 0 ? (
             <View style={styles.section}>
@@ -346,8 +351,9 @@ export default function TakvimScreen() {
 
       {/* İsteğe Bağlı Takvim Görseli Modalı */}
       <Modal visible={imageOpen} transparent animationType="fade" onRequestClose={() => setImageOpen(false)}>
-        <View style={styles.modalBackdrop}>
-          <Pressable onPress={() => setImageOpen(false)} style={styles.modalClose}>
+        {/* Modal tüm ekranı kaplar: kapat düğmesi çentik/Dynamic Island altına itilir */}
+        <View style={[styles.modalBackdrop, { paddingTop: insets.top + 46, paddingBottom: insets.bottom }]}>
+          <Pressable onPress={() => setImageOpen(false)} style={[styles.modalClose, { top: Math.max(44, insets.top + 8) }]}>
             <Ionicons name="close" size={22} color="#12234A" />
           </Pressable>
           <ScrollView maximumZoomScale={4} minimumZoomScale={1} contentContainerStyle={styles.modalScroll}>
@@ -417,10 +423,9 @@ const styles = StyleSheet.create({
   noResult: { textAlign: 'center', marginTop: 28 },
   imageCard: { borderWidth: 1, borderRadius: 12, overflow: 'hidden', padding: 8 },
   inlineImg: { width: '100%', height: 420 },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(5,8,16,0.95)', paddingTop: 46 },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(5,8,16,0.95)' },
   modalClose: {
     position: 'absolute',
-    top: 44,
     right: 16,
     zIndex: 10,
     width: 38,

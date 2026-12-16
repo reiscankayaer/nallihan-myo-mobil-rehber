@@ -497,6 +497,7 @@ export default function YonetimScreen() {
         <ScrollView
           contentContainerStyle={styles.list}
           keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl

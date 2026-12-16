@@ -406,7 +406,10 @@ function StaffRecord({ item, onNotice }) {
         open={open}
         title="Kaydı düzenle"
         description={label}
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          setError('')
+          setOpen(false)
+        }}
         onSubmit={handleSave}
         submitLabel="Değişiklikleri Kaydet"
         savingLabel="Kaydediliyor"
@@ -554,7 +557,10 @@ export default function Yonetim() {
         open={createOpen}
         title="Yeni kişi"
         description="Ad soyad zorunludur; kategori kişinin hangi listede görüneceğini belirler."
-        onClose={() => setCreateOpen(false)}
+        onClose={() => {
+          setFormError('')
+          setCreateOpen(false)
+        }}
         onSubmit={handleCreate}
         submitLabel="Kaydı ekle"
         savingLabel="Kaydediliyor"

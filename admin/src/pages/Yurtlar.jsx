@@ -285,7 +285,10 @@ function DormRecord({ item, onNotice, onError }) {
         open={open}
         title="Kaydı düzenle"
         description={item.name || undefined}
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          setError('')
+          setOpen(false)
+        }}
         onSubmit={handleSave}
         submitLabel="Değişiklikleri Kaydet"
         savingLabel="Kaydediliyor"

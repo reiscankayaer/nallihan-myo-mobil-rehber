@@ -202,7 +202,9 @@ export default function OnboardingScreen({ onDone }) {
   // Yazı boyutuna göre metin bloğu için yer ayır; kalan alan çizime kalır
   const titleSize = scaleFont(stage.height < 460 ? 22 : 26);
   const bodySize = scaleFont(15);
-  const textReserve = titleSize * 2.6 + bodySize * 1.5 * 3 + scaleFont(13) + 56;
+  // En uzun açıklama dar ekranda ya da büyük yazıda 4-5 satıra çıkar; satır sayısını tahmin et
+  const bodyLines = Math.max(3, Math.ceil((115 * bodySize * 0.52) / Math.max(stage.width - 48, 200)));
+  const textReserve = titleSize * 2.6 + bodySize * 1.5 * bodyLines + scaleFont(13) + 96;
   const artHeight = Math.min(300, Math.max(0, stage.height - textReserve));
   const showArt = artHeight >= 130;
 
