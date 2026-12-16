@@ -671,7 +671,10 @@ function PlaceRecord({ item, onNotice }) {
         open={open}
         title="Mekanı düzenle"
         description={item.name}
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          setError('')
+          setOpen(false)
+        }}
         onSubmit={handleSave}
         submitLabel="Değişiklikleri Kaydet"
         saving={saving}

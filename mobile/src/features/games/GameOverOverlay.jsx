@@ -119,7 +119,7 @@ export default function GameOverOverlay({
 
 const styles = StyleSheet.create({
   scrim: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 100,
     borderRadius: 16,
     alignItems: 'center',

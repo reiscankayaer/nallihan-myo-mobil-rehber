@@ -7,6 +7,10 @@ NE YAPAR?
   Sıralama (soldan sağa):
     Yurtlarımız -> Yoklama -> [Üniversitemiz] -> Şehrimiz -> Ayarlar
   İlk açılış her zaman ortadaki "Üniversitemiz" (index) sekmesidir.
+  Lacivert üst barlı sekmeler (Üniversitemiz, Yoklama) açıkken telefonun durum
+  çubuğu yazılarını açık renge çevirir.
+  Yoklama sekmesinde alt çubuk gizlenir; gömülü BurdayımAPP kendi alt menüsünü
+  kullanır, çıkış yolu sekmenin ince üst şerididir (bkz. yoklama.js).
 ================================================================================
 */
 
@@ -23,6 +27,7 @@ import {
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs, usePathname, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
+import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -201,9 +206,17 @@ function CurvedTabBar() {
   ].join(' ');
 
   const compact = safeW < 380;
+  // Lacivert üst barlı sekmelerde açık renkli durum çubuğu; sekmeler arka planda bağlı kaldığı için
+  // ekranların kendi StatusBar'ı yerine burada adres (pathname) ile seçilir
+  const lightStatusBar = isTabFocused('index', pathname);
+
+  // Yoklama sekmesinde BurdayımAPP'in kendi alt menüsü kullanılır: çubuk (ve alt boşluğu)
+  // hiç çizilmez, yalnız lacivert ince şerit için açık renkli durum çubuğu kalır
+  if (isTabFocused('yoklama', pathname)) return <StatusBar style="light" animated />;
 
   return (
     <View style={[styles.barContainer, { height: totalHeight, paddingBottom: bottomPad }]}>
+      {lightStatusBar ? <StatusBar style="light" animated /> : null}
       <Svg
         width={safeW}
         height={svgHeight}

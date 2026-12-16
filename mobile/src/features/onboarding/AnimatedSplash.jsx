@@ -494,7 +494,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   discShadow: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: '#FFFFFF',
     shadowColor: NAVY,
     shadowOpacity: 0.22,

@@ -589,7 +589,10 @@ function RouteItem({ item, onNotice }) {
         open={open}
         title="Sefer hattını düzenle"
         description={item.companyName}
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          setError('')
+          setOpen(false)
+        }}
         onSubmit={handleSave}
         submitLabel="Değişiklikleri Kaydet"
         saving={saving}

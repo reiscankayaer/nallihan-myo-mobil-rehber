@@ -233,7 +233,10 @@ function DepartmentRecord({ item, onNotice }) {
       <FormModal
         open={open}
         title="Bölümü düzenle"
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          setError('')
+          setOpen(false)
+        }}
         onSubmit={handleSave}
         submitLabel="Değişiklikleri Kaydet"
         savingLabel="Kaydediliyor"

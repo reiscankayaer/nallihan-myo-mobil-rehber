@@ -2,7 +2,7 @@
 
 Tarih: 16 Aralık 2026
 Kapsam: `mobile/` (uygulama), `admin/` (panel), `firestore.rules`, belgeler, klasör düzeni.
-İki tur yapıldı: önce denetim (1–8. bölümler), sonra tasarım ve temizlik (9. bölüm).
+Üç tur yapıldı: denetim (1–8. bölümler), tasarım ve temizlik (9. bölüm), telefonda görülen hatalar ve ek denetimler (10. bölüm).
 `burdayimapp/` klasörü yalnızca okundu, değiştirilmedi.
 
 ## 1. Özet
@@ -205,3 +205,61 @@ Yeni: `mobile/src/features/games/GameOverOverlay.jsx`. Silinen: `mobile/assets/s
 Yeni: `admin/src/components/FormModal.jsx`, `PageHeader.jsx`, `RecordCard.jsx`, `StatusMessage.jsx`, `ui.js`. Silinen: `admin/src/components/AccordionSection.jsx`.
 
 Silinenler Geri Dönüşüm Kutusu'nda. Hiçbir şey GitHub'a, Vercel'e ya da Firebase'e gönderilmedi; canlıya geçmesi için 6. bölümdeki 2. ve 3. adımlar (GitHub'a gönderme, yeni APK) bu tur için de geçerli.
+
+## 10. Üçüncü tur: telefonda görülen hatalar ve ek denetimler
+
+İlk iki tur PR #3 ile `main`'e birleşti ve canlıda. **Bu bölümdekiler henüz yalnızca klasörde; canlıda ve GitHub'da yok.**
+
+### 10.1 Telefonda görülen hatalar
+
+| # | Ne görüldü | Sebep | Ne yapıldı | Nerede |
+|---|---|---|---|---|
+| 1 | 2048'de "Hamle Kalmadı" penceresi oyunun üstünde değil, sayfanın altında çıkıyordu (iPhone) | `StyleSheet.absoluteFillObject` telefondaki React Native 0.88'de yok, web'de var. Telefonda "tüm alanı kapla" ayarı boşa düşüyordu | Desteklenen `StyleSheet.absoluteFill` ile değiştirildi. Aynı hata 7 yerdeydi: oyun bitiş penceresi, arka plan mühür filigranı, giriş animasyonu, Yoklama yükleniyor katmanı, ana sayfa slaytı (2) | `GameOverOverlay.jsx`, `LogoWatermark.jsx`, `AnimatedSplash.jsx`, `AttendanceEmbed.jsx`, `AttendanceEmbed.web.jsx`, `CampusHeroSlider.jsx` |
+| 2 | Yoklama'da "Android uygulamasını indir"e basınca sayfa çöküyordu | Gömülü pencere 65 MB'lık dosyayı sayfa gibi açmaya çalışıyordu (büyük olasılıkla iPhone'da) | İndirme bağlantısı pencerede açılmıyor, telefonun tarayıcısına veriliyor; sayfa yerinde kalıyor. Kural yalnızca izinli adresteki `/api/app/apk` ve `.apk` bağlantılarını yakalar | `AttendanceEmbed.jsx`, yeni `mobile/src/shared/utils/attendanceDownload.js`, yeni test |
+| 3 | Yoklama'da rehberin menüleri ile BurdayımAPP'in menüleri üst üste biniyordu | İki uygulamanın da kendi başlığı ve alt menüsü vardı | Yoklama sekmesinde rehberin alt menüsü gizleniyor. Büyük başlık yerine ince bir şerit var: "‹ Rehber" (ana sayfaya döner), yenile, tarayıcıda aç. Android geri tuşu önce BurdayımAPP içinde geri gider, sonra ana sayfaya döner | `mobile/app/(tabs)/yoklama.js`, `mobile/app/(tabs)/_layout.js` |
+| 4 | Açık modda saat ve pil yazıları beyaz kalıyordu | Ana sayfa beyaz yazı ayarını bir kez yapıp bırakıyordu; sekmeler kapanmadığı için her ekranda geçerli kalıyordu | Beyaz yazı yalnızca lacivert başlıklı ekranlarda (ana sayfa, Yoklama) | `(tabs)/_layout.js`, `(tabs)/index.js` |
+| 5 | Çentik ve alt kenar | Takvim'deki görsel penceresinin kapat düğmesi çentiğin altında kalıyordu; Bölümler'in alt penceresi alt kenara yapışıyordu | Güvenli alan payı eklendi | `takvim.js`, `bolumler.js` |
+| 6 | Arama sonuçları klavyenin arkasında kalıyordu (iPhone) | | Listeler klavye açılınca kendini ayarlıyor | `CampusSearch.js`, `takvim.js`, `yonetim.js` |
+| 7 | Tanıtım turunun son sayfasında metin kesiliyordu (320 piksel genişlik, büyük yazı) | Metne hep 3 satır yer ayrılıyordu | Satır sayısı ekran genişliğine ve yazı boyutuna göre hesaplanıyor | `OnboardingScreen.jsx` |
+| 8 | Panelde pencere "Vazgeç" ile kapatılınca eski hata mesajı kartın üstünde kalıyordu | | Pencere kapanırken hata temizleniyor (6 sayfa) | `admin/src/pages/` |
+
+**Yoklama'da sağdaki beyaz boşluk (Chrome, 412×968):** yeniden üretilemedi. Çerçeve 320'den 1280'e dokuz genişlikte ölçüldü, hepsinde tam genişlikte; telefonda da tam oturuyor. Büyük olasılıkla Chrome'un cihaz önizleme modunun başka siteden gelen çerçevelerdeki ölçek hatası.
+
+### 10.2 Ek denetimler
+
+| Denetim | Sonuç |
+|---|---|
+| **GitHub geçmişinde gizli anahtar** (53 commit, 4 dal, tüm sürümler) | Sızmış sır yok. Bulunanlar: Firebase web anahtarı (3 dosya; herkese açık olacak şekilde tasarlanmıştır, korumayı kurallar sağlar) ve yalnızca `localhost` için örnek bir veritabanı adresi. `.env`, özel anahtar, servis hesabı, token, imza dosyası geçmişin hiçbir yerinde yok |
+| **Mobil uyum taraması** (12 ekran, 9 genişlik: 320–1280, açık ve koyu, büyük yazı) | Telefon genişliklerinde yatay taşma, kesilen kart, alt menünün arkasında kalan içerik yok. Tek kusur 7. maddeydi |
+| **Telefon uyumluluk denetimi** (web'de çalışıp telefonda bozulan kod) | 1 ve 4–6. maddeler bulundu. Uygulamanın kullandığı her React Native parçası 0.88'de var; web'e özel kodların hepsi koşullu. iOS için de derleniyor |
+| **Panel mantık incelemesi** (yeni form penceresi, eski sürümle satır satır) | Kayıt mantığında bozulma yok: aynı koleksiyonlar, alanlar, doğrulamalar, silme onayları. Tek hata 8. maddeydi |
+| Kontroller | Panel lint temiz, 66 test (3 yeni), panel derleme, web ve iOS dışa aktarma, expo-doctor 20/20 |
+
+### 10.3 Bilerek dokunulmayanlar (karar sizin)
+
+- **Geniş ekranda (bilgisayar) içerik kenardan kenara yayılıyor.** Ortalanmış dar bir sütuna alınabilir.
+- **Ortadaki "Üniversitemiz" düğmesinin menüden taşan üst kısmı** telefonda dokunmaya tepki vermeyebilir. Düzeltmek menünün yerleşimini değiştirir.
+- **Bazı düğmeler 40 pikselden küçük:** şehir filtreleri (35), Hafta İçi / Hafta Sonu (33), Ara / E-posta / AVESİS (36), bazı geri okları (32–38).
+- **Panelde Escape ya da çarpı, kaydedilmemiş değişikliği sormadan atıyor.** Eski satır içi formlarda bu olmuyordu.
+- **Telefon ya da e-posta bağlantısı açılamazsa** (örneğin arama yapamayan bir tablette) hata yakalanmıyor.
+- **Firebase anahtarının Google tarafında kısıtlı olup olmadığı** görülemedi; Google Cloud Console > Credentials'ta anahtarın yalnızca bu sitelere ve uygulamaya kısıtlı olduğunu kontrol edin.
+
+### 10.4 Telefonda denenecekler
+
+Bu turdaki düzeltmelerin hiçbiri telefonda görülmedi. Sırayla:
+
+1. 2048'i bitirin: pencere oyunun üstünde, ortada çıkmalı. Sayfaların arkasındaki mühür filigranı yerinde mi?
+2. Yoklama: rehberin alt menüsü yok, üstte ince "‹ Rehber" şeridi var, BurdayımAPP'in alt menüsü ana ekran çizgisinin hemen üstünde.
+3. Yoklama'da "Android uygulamasını indir": tarayıcı açılmalı (Android'de indirme bildirimi de olabilir), geri dönünce sayfa aynı yerde durmalı.
+4. Giriş yapıp QR kamera sayfasını açın; başka sekmeye geçip geri dönün: oturum ve sayfa yerinde kalmalı.
+5. Açık modda saat ve pil yazıları her ekranda okunuyor mu?
+6. Android geri tuşu: Yoklama'da önce BurdayımAPP içinde geri, sonra ana sayfa.
+
+### 10.5 Bu turda değişen dosyalar
+
+**Uygulama:** `mobile/app/(tabs)/_layout.js`, `(tabs)/index.js`, `(tabs)/yoklama.js`, `mobile/app/bolumler.js`, `takvim.js`, `yonetim.js`,
+`mobile/src/features/attendance/AttendanceEmbed.jsx`, `AttendanceEmbed.web.jsx`, `mobile/src/features/campus/CampusHeroSlider.jsx`, `CampusSearch.js`,
+`mobile/src/features/games/GameOverOverlay.jsx`, `mobile/src/features/onboarding/AnimatedSplash.jsx`, `OnboardingScreen.jsx`, `mobile/src/shared/components/LogoWatermark.jsx`.
+Yeni: `mobile/src/shared/utils/attendanceDownload.js`, `admin/src/utils/__tests__/attendanceDownload.test.js`.
+
+**Panel:** `admin/src/pages/Bolumler.jsx`, `Duyurular.jsx`, `GezilecekYerler.jsx`, `Ulasim.jsx`, `Yonetim.jsx`, `Yurtlar.jsx`.
