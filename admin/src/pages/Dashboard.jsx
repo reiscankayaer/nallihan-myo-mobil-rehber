@@ -16,6 +16,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { collection, doc, onSnapshot } from 'firebase/firestore'
 import { Building, GraduationCap, Megaphone, Users } from 'lucide-react'
+import PageHeader from '../components/PageHeader.jsx'
+import { CARD } from '../components/ui.js'
 import { db } from '../firebase.js'
 
 const CARDS = [
@@ -114,11 +116,11 @@ export default function Dashboard() {
   }, [])
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <p className="text-xs font-semibold tracking-wide text-secondary">Nallıhan MYO</p>
-        <h1 className="mt-1 text-2xl font-semibold text-primary">Hoş Geldiniz, Yönetici</h1>
-      </div>
+    <div className="mx-auto flex max-w-6xl flex-col gap-6">
+      <PageHeader
+        title="Hoş Geldiniz, Yönetici"
+        description="Panelin özeti: kayıt sayıları ve belgelerin son güncellenme zamanı."
+      />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {CARDS.map((card) => {
           const Icon = card.icon
@@ -127,9 +129,9 @@ export default function Dashboard() {
             <Link
               key={card.to}
               to={card.to}
-              className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4 hover:border-secondary focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className={`${CARD} flex flex-col gap-3 p-4 hover:border-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2`}
             >
-              <span className="grid h-11 w-11 place-items-center rounded-md bg-primary text-secondary">
+              <span className="grid h-10 w-10 place-items-center rounded-lg bg-primary/5 text-primary">
                 <Icon aria-hidden="true" size={20} />
               </span>
               <p className="text-3xl font-semibold text-primary">{count === null ? '—' : count}</p>
@@ -142,9 +144,9 @@ export default function Dashboard() {
         })}
       </div>
 
-      <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <h2 className="border-b-2 border-secondary bg-primary px-4 py-3 text-base font-semibold text-white">
-          Son Güncelleme Durumu
+      <section className={`${CARD} overflow-hidden`}>
+        <h2 className="border-b border-slate-200 px-4 py-3 text-base font-semibold text-primary">
+          Son güncelleme durumu
         </h2>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[32rem] text-left text-sm">
@@ -167,7 +169,7 @@ export default function Dashboard() {
                   <td className="px-4 py-3 text-right">
                     <Link
                       to={row.to}
-                      className="inline-flex h-11 items-center rounded-md border border-secondary px-3 font-semibold text-primary hover:bg-secondary/15 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
                     >
                       Düzenle
                     </Link>

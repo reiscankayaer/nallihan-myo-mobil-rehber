@@ -236,7 +236,7 @@ export default function CityHeroSlider({ slides = [] }) {
 }
 
 const styles = StyleSheet.create({
-  frame: { height: SLIDE_HEIGHT, borderRadius: 12, overflow: 'hidden', backgroundColor: '#1E1510' },
+  frame: { height: SLIDE_HEIGHT, borderRadius: 12, overflow: 'hidden', backgroundColor: '#0B1633' },
   photo: { width: '100%', height: '100%' },
   shade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 125 },
   topLeftBadge: {

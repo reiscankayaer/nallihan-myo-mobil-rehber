@@ -8,15 +8,22 @@ NE YAPAR?
   çözümleyip "Sıradaki kalkışa X dk kaldı" canlı geri sayımını hesaplar.
 
 VERİ AKIŞI:
-  - Firestore `transportation` koleksiyonundaki `ego677` ve `ota577` belgeleri
-    `useFirestoreWithCache` ile dinlenir (çevrimdışı önbellek destekli).
+  - Firestore `transportation` koleksiyonu `useFirestoreWithCache` ile
+    dinlenir (çevrimdışı önbellek destekli).
+  - EGO 677 kartı, admin panelinin (Ulaşım sayfası) yazdığı `ankara-ego-677`
+    belgesini kullanır (Şehrimiz sekmesiyle aynı kaynak). Cihazın gününe göre
+    hafta içi / hafta sonu saatleri seçilir. Bu belge yoksa ya da gizliyse
+    eski `ego677` belgesine düşülür. Seçim `pickLineRecord` ile yapılır.
+  - ÖTA 577-3 kartı eski `ota577` belgesinden okunur (yeni şemada karşılığı yok).
   - Cihaz saati dakikada bir yenilenerek sıradaki sefer geri sayımı güncel
-    tutulur. Metinde geçerli saat (SS:DD) yoksa geri sayım rozeti gizlenir.
+    tutulur. Metinde geçerli saat (SS:DD) yoksa sıradaki kalkış satırları gizlenir.
+  - Süre, sıradaki kalkışlar ve ödeme notu balon/rozet değil, sade yazıdır
+    (etiket + değer; vurgu yalnız kalınlık ve renkle). Renkler useTheme()'den.
 
 ÖNEMLİ FONKSİYONLAR:
   - findNextDeparture(rawText, now): Kalkış metnindeki tüm SS:DD (veya SS.DD)
     saatlerini regex ile çıkarır, gün içindeki en yakın sonraki seferi bulur.
-  - LineCard: Tek bir hattın ücret, saat, canlı geri sayım ve uyarı kartını çizer.
+  - LineCard: Tek bir hattın ücret, saat, sıradaki kalkış ve ödeme notu kartını çizer.
 ================================================================================
 */
 
@@ -38,6 +45,7 @@ import ScalePressable from '../src/shared/components/ScalePressable';
 import { SkeletonList } from '../src/shared/components/Skeleton';
 import { db } from '../src/shared/services/firebase';
 import { findNextDeparture } from '../src/shared/utils/transportTime';
+import { pickLineRecord } from '../src/shared/utils/transportLegacy';
 import { useTheme } from '../src/shared/context/ThemeContext';
 import { OfflineBanner, useFirestoreWithCache } from '../src/shared/utils/offlineCache';
 
@@ -85,6 +93,12 @@ function lineFromDocument(data) {
     nallihanDeparture: readText(data.nallihanDeparture),
     estimatedDuration: readText(data.estimatedDuration),
     updatedAtMs: updatedAtMs(data.updatedAt) ?? updatedAtMs(data.updatedAtMs),
+    // Panelin yazdığı yeni şema alanları (ankara-ego-677 gibi belgeler)
+    weekdayFromNallihan: readText(data.weekdayFromNallihan),
+    weekdayToNallihan: readText(data.weekdayToNallihan),
+    weekendFromNallihan: readText(data.weekendFromNallihan),
+    weekendToNallihan: readText(data.weekendToNallihan),
+    isVisible: data.isVisible !== false,
   };
 }
 
@@ -124,9 +138,11 @@ function LineCard({ title, subtitle, warning, record, now }) {
           </Text>
         </View>
         {record?.estimatedDuration ? (
-          <View style={[styles.durationPill, { backgroundColor: colors.accentSoft }]}>
-            <Ionicons name="time-outline" size={13} color={colors.accent} />
-            <Text style={[styles.durationText, { color: colors.accent }]}>
+          <View style={styles.duration}>
+            <Text style={[styles.durationLabel, { color: colors.textSecondary, fontSize: scaleFont(11) }]}>
+              Süre
+            </Text>
+            <Text style={[styles.durationText, { color: colors.textPrimary, fontSize: scaleFont(14) }]}>
               {record.estimatedDuration}
             </Text>
           </View>
@@ -155,24 +171,28 @@ function LineCard({ title, subtitle, warning, record, now }) {
 
       {/* Canlı Sıradaki Sefer Geri Sayımı (Saat bilgisi girildiyse otomatik çıkar) */}
       {nextNallihan || nextAnkara ? (
-        <View style={[styles.liveBox, { backgroundColor: '#12234A', borderColor: 'rgba(223, 192, 112, 0.5)' }]}>
-          <Text style={styles.liveHeading}>SIRADAKİ KALKIŞLAR</Text>
-          {nextNallihan ? (
-            <View style={styles.liveRow}>
-              <Text style={styles.liveDir}>Nallıhan → Ankara</Text>
-              <Text style={styles.liveTime}>
-                {nextNallihan.timeLabel} · {nextNallihan.remainingText}
-              </Text>
-            </View>
-          ) : null}
-          {nextAnkara ? (
-            <View style={styles.liveRow}>
-              <Text style={styles.liveDir}>Ankara → Nallıhan</Text>
-              <Text style={styles.liveTime}>
-                {nextAnkara.timeLabel} · {nextAnkara.remainingText}
-              </Text>
-            </View>
-          ) : null}
+        <View style={[styles.liveBox, { borderColor: colors.border }]}>
+          <Text style={[styles.liveHeading, { color: colors.accent, fontSize: scaleFont(11) }]}>
+            SIRADAKİ KALKIŞLAR
+          </Text>
+          {[
+            { key: 'nallihan', label: 'Nallıhan → Ankara', next: nextNallihan },
+            { key: 'ankara', label: 'Ankara → Nallıhan', next: nextAnkara },
+          ]
+            .filter((row) => row.next)
+            .map((row) => (
+              <View key={row.key} style={styles.liveRow}>
+                <Text style={[styles.liveDir, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>
+                  {row.label}
+                </Text>
+                <Text style={[styles.liveTime, { color: colors.textPrimary, fontSize: scaleFont(15) }]}>
+                  {row.next.timeLabel}
+                  <Text style={[styles.liveRemaining, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
+                    {`  ${row.next.remainingText}`}
+                  </Text>
+                </Text>
+              </View>
+            ))}
         </View>
       ) : null}
 
@@ -195,10 +215,12 @@ function LineCard({ title, subtitle, warning, record, now }) {
         </Text>
       </View>
 
-      {/* Ödeme Kuralı Rozeti */}
-      <View style={styles.badge}>
-        <Ionicons name="information-circle" size={18} color="#0B1633" />
-        <Text style={[styles.badgeText, { fontSize: scaleFont(13) }]}>{warning}</Text>
+      {/* Ödeme Kuralı: Dolgulu rozet yerine solda altın çizgili sade not */}
+      <View style={[styles.note, { borderLeftColor: colors.accent }]}>
+        <Ionicons name="information-circle-outline" size={18} color={colors.accent} />
+        <Text style={[styles.noteText, { color: colors.textPrimary, fontSize: scaleFont(13) }]}>
+          {warning}
+        </Text>
       </View>
 
       {stamp ? (
@@ -214,7 +236,7 @@ export default function UlasimScreen() {
   const router = useRouter();
   const { colors, scaleFont } = useTheme();
   const { data, ready, isOffline, refresh } = useFirestoreWithCache(
-    'transportation',
+    'transportation-v2',
     listenTransportation,
   );
   const [refreshing, setRefreshing] = useState(false);
@@ -283,7 +305,7 @@ export default function UlasimScreen() {
               title={line.title}
               subtitle={line.subtitle}
               warning={line.warning}
-              record={records[line.id]}
+              record={pickLineRecord(records, line.id, now)}
               now={now}
             />
           ))}
@@ -327,15 +349,9 @@ const styles = StyleSheet.create({
   headerTextWrap: { flex: 1, gap: 1 },
   cardTitle: { fontWeight: '800' },
   cardSub: { fontWeight: '600' },
-  durationPill: {
-    borderRadius: 999,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  durationText: { fontSize: 11, fontWeight: '700' },
+  duration: { alignItems: 'flex-end', gap: 1 },
+  durationLabel: { fontWeight: '600' },
+  durationText: { fontWeight: '800' },
   priceGrid: { flexDirection: 'row', gap: 10 },
   priceBox: {
     flex: 1,
@@ -348,37 +364,35 @@ const styles = StyleSheet.create({
   priceLabel: { fontWeight: '800', letterSpacing: 0.7 },
   priceValue: { fontWeight: '800' },
   liveBox: {
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 10,
     gap: 6,
   },
   liveHeading: {
-    color: '#DFC070',
-    fontSize: 10,
     fontWeight: '800',
-    letterSpacing: 1.2,
+    letterSpacing: 1.1,
   },
   liveRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     justifyContent: 'space-between',
     gap: 8,
   },
-  liveDir: { color: '#CBD5E1', fontSize: 12, fontWeight: '600' },
-  liveTime: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  liveDir: { fontWeight: '600' },
+  liveTime: { fontWeight: '800' },
+  liveRemaining: { fontWeight: '600' },
   field: { gap: 3 },
   fieldLabel: { fontWeight: '700' },
   fieldValue: { lineHeight: 21, fontWeight: '500' },
-  badge: {
-    backgroundColor: '#DFC070',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
+  note: {
+    borderLeftWidth: 3,
+    paddingLeft: 10,
+    paddingVertical: 2,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  badgeText: { flex: 1, color: '#0B1633', fontWeight: '700', lineHeight: 18 },
+  noteText: { flex: 1, fontWeight: '600', lineHeight: 18 },
   stamp: { textAlign: 'right', fontWeight: '500' },
 });

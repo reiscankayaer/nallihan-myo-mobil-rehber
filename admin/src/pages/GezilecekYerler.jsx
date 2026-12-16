@@ -1,4 +1,22 @@
-import { useEffect, useMemo, useState } from 'react'
+/*
+================================================================================
+DOSYA: admin/src/pages/GezilecekYerler.jsx
+NE YAPAR?
+  Gezilecek Yerler sayfasıdır. Mekanlar küçük kapak görseli, kategori rozeti
+  ve yayında/gizli düğmesiyle sade kartlar hâlinde listelenir. "Yeni Mekan"
+  ve kartlardaki "Düzenle" aynı formu (PlaceFields) ortadaki pencerede
+  (FormModal) açar. Şehrimiz üst kapak slider'ı da kendi kartından açılan
+  pencerede düzenlenir; "Vazgeç" kaydedilmemiş slider değişikliklerini geri alır.
+
+VERİ AKIŞI:
+  - 'places' koleksiyonu ve 'settings/citySlides' belgesi onSnapshot ile dinlenir.
+  - Fotoğraflar tarayıcıda sıkıştırılıp data URL olarak 'photos' dizisine,
+    ilk fotoğraf 'customImage' alanına yazılır.
+  - "Hazır Nallıhan Kataloğunu Yükle" yalnızca düğmeye basılınca çalışır;
+    eksik mekanları ekler, mevcutlarda fotoğrafları korur.
+================================================================================
+*/
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   collection,
   deleteDoc,
@@ -8,6 +26,27 @@ import {
   setDoc,
   updateDoc,
 } from 'firebase/firestore'
+import { Pencil, Plus, Search } from 'lucide-react'
+import FormModal from '../components/FormModal.jsx'
+import PageHeader from '../components/PageHeader.jsx'
+import RecordCard from '../components/RecordCard.jsx'
+import StatusMessage from '../components/StatusMessage.jsx'
+import {
+  BTN_DANGER,
+  BTN_PRIMARY,
+  BTN_SECONDARY,
+  BTN_SMALL,
+  CARD,
+  CHIP_ACCENT,
+  FIELD,
+  FILE_BUTTON,
+  HINT,
+  LABEL,
+  SUBTLE_BOX,
+  TEXTAREA,
+  filterButton,
+  visibilityButton,
+} from '../components/ui.js'
 import { db } from '../firebase'
 
 const CATEGORIES = [
@@ -177,9 +216,6 @@ const NALLIHAN_CATALOG = [
   },
 ]
 
-const FIELD =
-  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-amber-700 focus:outline-none'
-
 function labelForCategory(key) {
   return CATEGORIES.find((c) => c.key === key)?.label || 'Gezi & Tarih'
 }
@@ -299,18 +335,21 @@ function PhotoManager({ photos, onChange, onError }) {
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+    <div className={`${SUBTLE_BOX} flex flex-col gap-3`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-semibold text-slate-800">
-          Fotoğraflar ({photos.length}) — {photos.length > 1 ? 'Mobilde kaydırmalı galeri açılır' : photos.length === 1 ? 'Mobilde sabit tek görsel görünür' : 'Fotoğraf eklenmedi'}
-        </span>
-        <label className="cursor-pointer rounded-lg bg-amber-900 px-3 py-1.5 text-xs font-semibold text-amber-50 hover:bg-amber-800">
-          {busy ? 'Yükleniyor...' : '+ Bilgisayardan Fotoğraf Seç'}
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-slate-800">Fotoğraflar ({photos.length})</p>
+          <p className={HINT}>
+            {photos.length > 1 ? 'Mobilde kaydırmalı galeri açılır' : photos.length === 1 ? 'Mobilde sabit tek görsel görünür' : 'Fotoğraf eklenmedi'}
+          </p>
+        </div>
+        <label className={FILE_BUTTON}>
+          {busy ? 'Yükleniyor...' : 'Bilgisayardan fotoğraf seç'}
           <input
             type="file"
             multiple
             accept="image/png, image/jpeg, image/webp"
-            className="hidden"
+            className="sr-only"
             disabled={busy}
             onChange={handleFiles}
           />
@@ -321,50 +360,43 @@ function PhotoManager({ photos, onChange, onError }) {
         <input
           className={FIELD}
           value={urlInput}
+          aria-label="Fotoğraf adresi"
           placeholder="veya doğrudan görsel URL yapıştırın (https://...)"
           onChange={(e) => setUrlInput(e.target.value)}
         />
-        <button
-          type="button"
-          onClick={handleAddUrl}
-          className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-        >
+        <button type="button" onClick={handleAddUrl} className={BTN_SECONDARY}>
           URL Ekle
         </button>
       </div>
 
       {photos.length > 0 ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {photos.map((src, idx) => (
             <div
               key={`${idx}-${src.slice(0, 24)}`}
-              className="group relative overflow-hidden rounded-lg border border-slate-300 bg-white"
+              className="overflow-hidden rounded-lg border border-slate-200 bg-white"
             >
-              <img
-                src={src}
-                alt={`Fotoğraf ${idx + 1}`}
-                className="h-24 w-full object-cover"
-              />
-              {idx === 0 ? (
-                <span className="absolute left-1.5 top-1.5 rounded bg-amber-900/90 px-1.5 py-0.5 text-[10px] font-bold text-amber-100">
-                  Kapak
-                </span>
-              ) : (
+              <img src={src} alt={`Fotoğraf ${idx + 1}`} className="h-24 w-full object-cover" />
+              <div className="flex items-center justify-between gap-1 px-2 py-1.5">
+                {idx === 0 ? (
+                  <span className="text-[11px] font-semibold text-primary">Kapak</span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => makeCover(idx)}
+                    className="rounded px-1 text-[11px] font-semibold text-slate-600 hover:text-primary hover:underline"
+                  >
+                    Kapak yap
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => makeCover(idx)}
-                  className="absolute left-1.5 top-1.5 rounded bg-slate-900/80 px-1.5 py-0.5 text-[10px] font-semibold text-white hover:bg-amber-900"
+                  onClick={() => removeAt(idx)}
+                  className="rounded px-1 text-[11px] font-semibold text-red-700 hover:underline"
                 >
-                  Kapak Yap
+                  Sil
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={() => removeAt(idx)}
-                className="absolute right-1.5 top-1.5 rounded bg-red-600/90 px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-red-700"
-              >
-                Sil
-              </button>
+              </div>
             </div>
           ))}
         </div>
@@ -375,10 +407,9 @@ function PhotoManager({ photos, onChange, onError }) {
 
 function TagPicker({ selected, onToggle }) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-sm font-medium text-slate-700">
-        Aktivite & Alan Özellikleri (Kart üzerinde sade rozet olarak görünür)
-      </span>
+    <fieldset className="flex flex-col gap-2">
+      <legend className="text-sm font-medium text-slate-700">Aktivite ve alan özellikleri</legend>
+      <p className={HINT}>Kart üzerinde sade rozet olarak görünür.</p>
       <div className="flex flex-wrap gap-2">
         {ACTIVITY_TAGS.map((tag) => {
           const active = selected.includes(tag)
@@ -386,12 +417,9 @@ function TagPicker({ selected, onToggle }) {
             <button
               key={tag}
               type="button"
+              aria-pressed={active}
               onClick={() => onToggle(tag)}
-              className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
-                active
-                  ? 'border-amber-800 bg-amber-900 text-amber-50'
-                  : 'border-slate-300 bg-white text-slate-600 hover:border-amber-700'
-              }`}
+              className={filterButton(active)}
             >
               {active ? '✓ ' : '+ '}
               {tag}
@@ -399,13 +427,98 @@ function TagPicker({ selected, onToggle }) {
           )
         })}
       </div>
-    </div>
+    </fieldset>
   )
 }
 
-function PlaceRecord({ item, onNotice }) {
-  const [open, setOpen] = useState(false)
-  const [form, setForm] = useState(() => ({
+function PlaceFields({ form, onChange, onToggleTag, onError }) {
+  return (
+    <>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <label className={`${LABEL} sm:col-span-2`}>
+          Mekan Adı
+          <input
+            className={FIELD}
+            value={form.name}
+            placeholder="Örn: Kocahan"
+            onChange={(e) => onChange('name', e.target.value)}
+          />
+        </label>
+        <label className={LABEL}>
+          Kategori
+          <select
+            className={FIELD}
+            value={form.categoryKey}
+            onChange={(e) => onChange('categoryKey', e.target.value)}
+          >
+            {CATEGORIES.map((c) => (
+              <option key={c.key} value={c.key}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={LABEL}>
+          İlçe Merkezine Mesafe
+          <input
+            className={FIELD}
+            value={form.distanceLabel}
+            placeholder="Örn: Merkeze ~28 km"
+            onChange={(e) => onChange('distanceLabel', e.target.value)}
+          />
+        </label>
+      </div>
+
+      <PhotoManager photos={form.photos} onChange={(next) => onChange('photos', next)} onError={onError} />
+
+      <TagPicker selected={form.tags} onToggle={onToggleTag} />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <label className={LABEL}>
+          Enlem (Latitude)
+          <input
+            className={FIELD}
+            value={form.latitude}
+            placeholder="40.1864"
+            onChange={(e) => onChange('latitude', e.target.value)}
+          />
+        </label>
+        <label className={LABEL}>
+          Boylam (Longitude)
+          <input
+            className={FIELD}
+            value={form.longitude}
+            placeholder="31.3519"
+            onChange={(e) => onChange('longitude', e.target.value)}
+          />
+        </label>
+      </div>
+
+      <label className={LABEL}>
+        Açıklama
+        <textarea
+          rows={3}
+          className={TEXTAREA}
+          value={form.customDescription}
+          onChange={(e) => onChange('customDescription', e.target.value)}
+        />
+      </label>
+
+      <label className={LABEL}>
+        Öğrenci Notu (Ulaşım / Mevsim Tavsiyesi)
+        <textarea
+          rows={2}
+          className={TEXTAREA}
+          value={form.studentTip}
+          onChange={(e) => onChange('studentTip', e.target.value)}
+        />
+      </label>
+    </>
+  )
+}
+
+function formFromPlace(item) {
+  return {
     name: item.name || '',
     categoryKey: CATEGORIES.some((c) => c.key === item.categoryKey) ? item.categoryKey : 'gezi',
     distanceLabel: item.distanceLabel || '',
@@ -416,19 +529,35 @@ function PlaceRecord({ item, onNotice }) {
     studentTip: item.studentTip || '',
     photos: extractPhotos(item),
     isVisible: item.isVisible !== false,
-  }))
+  }
+}
+
+function PlaceRecord({ item, onNotice }) {
+  const [open, setOpen] = useState(false)
+  const [dirty, setDirty] = useState(false)
+  const [form, setForm] = useState(() => formFromPlace(item))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
-  const cover = form.photos[0] || ''
+  const savedPhotos = extractPhotos(item)
+  const cover = savedPhotos[0] || ''
   const isVisible = item.isVisible !== false
+
+  function openEditor() {
+    setForm(formFromPlace(item))
+    setError('')
+    setDirty(false)
+    setOpen(true)
+  }
 
   function setField(key, value) {
     setError('')
+    setDirty(true)
     setForm((cur) => ({ ...cur, [key]: value }))
   }
 
   function toggleTag(tag) {
+    setDirty(true)
     setForm((cur) => {
       const exists = cur.tags.includes(tag)
       return {
@@ -479,6 +608,8 @@ function PlaceRecord({ item, onNotice }) {
         updatedAt: serverTimestamp(),
       })
       onNotice(`"${cleanName}" kaydedildi.`)
+      setDirty(false)
+      setOpen(false)
     } catch (err) {
       setError(`Kaydedilemedi: ${err?.message || 'Firestore yazma iznini kontrol edin.'}`)
     } finally {
@@ -496,173 +627,60 @@ function PlaceRecord({ item, onNotice }) {
     }
   }
 
-  return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div
-        role="button"
-        tabIndex={0}
-        onClick={() => setOpen((v) => !v)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') setOpen((v) => !v)
-        }}
-        className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50"
-      >
-        <div className="flex min-w-0 items-center gap-3">
-          {cover ? (
-            <img
-              src={cover}
-              alt={item.name}
-              className="h-12 w-16 shrink-0 rounded-lg border border-slate-200 object-cover"
-            />
-          ) : (
-            <div className="flex h-12 w-16 shrink-0 items-center justify-center rounded-lg border border-dashed border-amber-300 bg-amber-50 text-[11px] font-semibold text-amber-800">
-              Foto Yok
-            </div>
-          )}
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="truncate text-sm font-bold text-slate-900">{item.name}</span>
-              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
-                {labelForCategory(form.categoryKey)}
-              </span>
-              {form.distanceLabel ? (
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
-                  {form.distanceLabel}
-                </span>
-              ) : null}
-              <span className="text-xs text-slate-500">
-                {form.photos.length} fotoğraf
-              </span>
-            </div>
-          </div>
-        </div>
+  const meta = [item.distanceLabel, `${savedPhotos.length} fotoğraf`].filter(Boolean).join(' · ')
 
-        <div className="flex shrink-0 items-center gap-2">
+  return (
+    <RecordCard
+      title={item.name}
+      badges={<span className={CHIP_ACCENT}>{labelForCategory(item.categoryKey)}</span>}
+      meta={meta}
+      thumbnail={
+        cover ? (
+          <img src={cover} alt="" className="h-12 w-16 shrink-0 rounded-lg border border-slate-200 object-cover" />
+        ) : (
+          <div className="flex h-12 w-16 shrink-0 items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 text-[11px] font-medium text-slate-500">
+            Foto yok
+          </div>
+        )
+      }
+      actions={
+        <>
           <button
             type="button"
             onClick={handleQuickToggle}
-            className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
-              isVisible
-                ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
-                : 'bg-slate-200 text-slate-600 hover:bg-slate-300'
-            }`}
+            className={visibilityButton(isVisible)}
+            aria-label={isVisible ? 'Yayında; gizlemek için basın' : 'Gizli; yayına almak için basın'}
           >
             {isVisible ? 'Yayında' : 'Gizli'}
           </button>
-          <span className="text-xs font-semibold text-slate-400">{open ? '▲' : '▼'}</span>
+          <button type="button" className={BTN_SMALL} onClick={openEditor}>
+            <Pencil size={14} aria-hidden="true" /> Düzenle
+          </button>
+          <button type="button" className={BTN_DANGER} onClick={handleDelete}>
+            Sil
+          </button>
+        </>
+      }
+    >
+      {error && !open ? (
+        <div className="mt-3">
+          <StatusMessage tone="error">{error}</StatusMessage>
         </div>
-      </div>
-
-      {open ? (
-        <form onSubmit={handleSave} className="flex flex-col gap-4 border-t border-slate-200 p-4">
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-              Mekan Adı
-              <input
-                className={FIELD}
-                value={form.name}
-                onChange={(e) => setField('name', e.target.value)}
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-              Kategori
-              <select
-                className={FIELD}
-                value={form.categoryKey}
-                onChange={(e) => setField('categoryKey', e.target.value)}
-              >
-                {CATEGORIES.map((c) => (
-                  <option key={c.key} value={c.key}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-              İlçe Merkezine Mesafe
-              <input
-                className={FIELD}
-                value={form.distanceLabel}
-                placeholder="Örn: Merkeze ~28 km"
-                onChange={(e) => setField('distanceLabel', e.target.value)}
-              />
-            </label>
-          </div>
-
-          <PhotoManager
-            photos={form.photos}
-            onChange={(next) => setField('photos', next)}
-            onError={setError}
-          />
-
-          <TagPicker selected={form.tags} onToggle={toggleTag} />
-
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-              Enlem (Latitude)
-              <input
-                className={FIELD}
-                value={form.latitude}
-                placeholder="40.1864"
-                onChange={(e) => setField('latitude', e.target.value)}
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-              Boylam (Longitude)
-              <input
-                className={FIELD}
-                value={form.longitude}
-                placeholder="31.3519"
-                onChange={(e) => setField('longitude', e.target.value)}
-              />
-            </label>
-          </div>
-
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-            Açıklama
-            <textarea
-              rows={3}
-              className={FIELD}
-              value={form.customDescription}
-              onChange={(e) => setField('customDescription', e.target.value)}
-            />
-          </label>
-
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-            Öğrenci Notu (Ulaşım / Mevsim Tavsiyesi)
-            <textarea
-              rows={2}
-              className={FIELD}
-              value={form.studentTip}
-              onChange={(e) => setField('studentTip', e.target.value)}
-            />
-          </label>
-
-          {error ? (
-            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
-              {error}
-            </p>
-          ) : null}
-
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <button
-              type="button"
-              onClick={handleDelete}
-              className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"
-            >
-              Mekanı Sil
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-lg bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-            >
-              {saving ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet'}
-            </button>
-          </div>
-        </form>
       ) : null}
-    </div>
+      <FormModal
+        open={open}
+        title="Mekanı düzenle"
+        description={item.name}
+        onClose={() => setOpen(false)}
+        onSubmit={handleSave}
+        submitLabel="Değişiklikleri Kaydet"
+        saving={saving}
+        dirty={dirty}
+      >
+        <PlaceFields form={form} onChange={setField} onToggleTag={toggleTag} onError={setError} />
+        <StatusMessage tone="error">{error}</StatusMessage>
+      </FormModal>
+    </RecordCard>
   )
 }
 
@@ -689,24 +707,44 @@ function extractYouTubeIdAdmin(raw) {
   return m?.[1] || ''
 }
 
+// Pencere bir <form> içindedir; bu kutularda Enter slider'ı kaydetmesin diye durdurulur.
+function blockEnterSubmit(event) {
+  if (event.key === 'Enter') event.preventDefault()
+}
+
 function CitySlidesManager({ onNotice }) {
   const [open, setOpen] = useState(false)
+  const [dirty, setDirty] = useState(false)
   const [slides, setSlides] = useState([])
+  const [savedCount, setSavedCount] = useState(0)
   const [saving, setSaving] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [newUrl, setNewUrl] = useState('')
+  const remoteSlidesRef = useRef([])
 
   useEffect(() => {
     const unsub = onSnapshot(doc(db, 'settings', 'citySlides'), (snap) => {
       const data = snap.exists() ? snap.data() : null
-      setSlides(Array.isArray(data?.slides) ? data.slides : [])
+      const next = Array.isArray(data?.slides) ? data.slides : []
+      remoteSlidesRef.current = next
+      setSavedCount(next.length)
+      setSlides(next)
     })
     return () => unsub()
   }, [])
 
   function totalSize(list) {
     return list.reduce((sum, s) => sum + String(s.url || '').length, 0)
+  }
+
+  function handleClose() {
+    // Vazgeç: kaydedilmemiş slider değişiklikleri son kayıtlı hâle döner.
+    setSlides(remoteSlidesRef.current)
+    setNewUrl('')
+    setError('')
+    setDirty(false)
+    setOpen(false)
   }
 
   async function handleFiles(event) {
@@ -732,6 +770,7 @@ function CitySlidesManager({ onNotice }) {
         })
       }
       setSlides(next)
+      setDirty(true)
     } catch {
       setError('Görsel işlenemedi; JPG, PNG veya WebP seçin.')
     } finally {
@@ -745,6 +784,7 @@ function CitySlidesManager({ onNotice }) {
     const ytId = extractYouTubeIdAdmin(raw)
     if (ytId) {
       setError('')
+      setDirty(true)
       setSlides((cur) => [
         ...cur,
         {
@@ -762,6 +802,7 @@ function CitySlidesManager({ onNotice }) {
     const clean = normalizeImageUrl(raw)
     if (!clean) return
     setError('')
+    setDirty(true)
     setSlides((cur) => [
       ...cur,
       {
@@ -776,15 +817,18 @@ function CitySlidesManager({ onNotice }) {
   }
 
   function updateSlide(idx, key, value) {
+    setDirty(true)
     setSlides((cur) => cur.map((s, i) => (i === idx ? { ...s, [key]: value } : s)))
   }
 
   function removeSlide(idx) {
+    setDirty(true)
     setSlides((cur) => cur.filter((_, i) => i !== idx))
   }
 
   function moveFirst(idx) {
     if (idx === 0) return
+    setDirty(true)
     setSlides((cur) => {
       const next = [...cur]
       const [picked] = next.splice(idx, 1)
@@ -815,6 +859,8 @@ function CitySlidesManager({ onNotice }) {
         updatedAt: serverTimestamp(),
       })
       onNotice(`Şehrimiz kapak slider içeriği güncellendi (${cleaned.length} öğe).`)
+      setDirty(false)
+      setOpen(false)
     } catch (err) {
       setError(`Kaydedilemedi: ${err?.message || 'bilinmiyor'}`)
     } finally {
@@ -823,128 +869,124 @@ function CitySlidesManager({ onNotice }) {
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-amber-300 bg-amber-50/60 shadow-sm">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-bold text-amber-950 hover:bg-amber-50"
-      >
-        <span>Şehrimiz Üst Kapak Fotoğraf & YouTube Video Slider — {slides.length} öğe</span>
-        <span className="text-amber-800">{open ? '▲' : '▼'}</span>
+    <section className={`${CARD} flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between`}>
+      <div className="min-w-0">
+        <h2 className="text-sm font-semibold text-slate-900">Şehrimiz üst kapak slider’ı</h2>
+        <p className="mt-1 text-xs leading-relaxed text-slate-500">
+          Mobildeki Şehrimiz sekmesinin en üstünde dönen fotoğraf ve YouTube videoları · {savedCount} öğe
+        </p>
+      </div>
+      <button type="button" className={BTN_SMALL} onClick={() => setOpen(true)}>
+        <Pencil size={14} aria-hidden="true" /> Slider’ı Düzenle
       </button>
 
-      {open ? (
-        <div className="flex flex-col gap-4 border-t border-amber-200 bg-white p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-slate-600">
-              Mobildeki Şehrimiz sekmesinin en üstünde dönen fotoğraf ve YouTube videolarını buradan yönetin. Fotoğraf yükleyebilir veya doğrudan YouTube video linki yapıştırabilirsiniz.
-            </p>
-            <label className="cursor-pointer rounded-lg bg-amber-900 px-3 py-1.5 text-xs font-semibold text-amber-50 hover:bg-amber-800">
+      <FormModal
+        open={open}
+        title="Şehrimiz kapak slider’ı"
+        description="Fotoğraf yükleyebilir veya doğrudan YouTube video linki yapıştırabilirsiniz. Değişiklikler kaydedilince mobilde görünür."
+        onClose={handleClose}
+        onSubmit={(event) => {
+          event.preventDefault()
+          handleSave()
+        }}
+        submitLabel="Kapak Slider Değişikliklerini Kaydet"
+        saving={saving}
+        dirty={dirty}
+      >
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            className={FIELD}
+            value={newUrl}
+            aria-label="YouTube linki veya görsel adresi"
+            placeholder="YouTube video linki veya görsel adresi yapıştırın..."
+            onKeyDown={blockEnterSubmit}
+            onChange={(e) => setNewUrl(e.target.value)}
+          />
+          <div className="flex gap-2">
+            <button type="button" onClick={handleAddUrl} className={BTN_SECONDARY}>
+              + Link Ekle
+            </button>
+            <label className={FILE_BUTTON}>
               {busy ? 'Yükleniyor...' : '+ Kapak Fotoğrafı Seç'}
               <input
                 type="file"
                 multiple
                 accept="image/png, image/jpeg, image/webp"
-                className="hidden"
+                className="sr-only"
                 disabled={busy}
                 onChange={handleFiles}
               />
             </label>
           </div>
-
-          <div className="flex gap-2">
-            <input
-              className={FIELD}
-              value={newUrl}
-              placeholder="YouTube video linki veya görsel adresi yapıştırın..."
-              onChange={(e) => setNewUrl(e.target.value)}
-            />
-            <button
-              type="button"
-              onClick={handleAddUrl}
-              className="shrink-0 rounded-lg border border-amber-800 px-3 py-2 text-xs font-bold text-amber-950 hover:bg-amber-50"
-            >
-              + Link Ekle
-            </button>
-          </div>
-
-          {error ? <p className="text-xs font-semibold text-red-700">{error}</p> : null}
-
-          {slides.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">
-              Henüz kapak fotoğrafı veya YouTube videosu eklenmedi. Yukarıdan fotoğraf seçin veya YouTube linki yapıştırıp kaydedin.
-            </p>
-          ) : (
-            <div className="grid gap-3 md:grid-cols-2">
-              {slides.map((slide, idx) => {
-                const ytId = extractYouTubeIdAdmin(slide.youtubeId || slide.url)
-                const previewSrc = ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : slide.url
-                return (
-                  <div key={slide.id || idx} className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                    <div className="relative h-36 w-full overflow-hidden rounded-md bg-slate-900">
-                      <img src={previewSrc} alt={slide.title || 'Kapak'} className="h-full w-full object-cover" />
-                      {ytId ? (
-                        <span className="absolute left-2 top-2 rounded bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white shadow">
-                          YouTube Video
-                        </span>
-                      ) : (
-                        <span className="absolute left-2 top-2 rounded bg-slate-900/80 px-2 py-0.5 text-[11px] font-bold text-white">
-                          Fotoğraf
-                        </span>
-                      )}
-                      <div className="absolute right-2 top-2 flex gap-1">
-                        {idx > 0 ? (
-                          <button
-                            type="button"
-                            onClick={() => moveFirst(idx)}
-                            className="rounded bg-slate-900/80 px-2 py-1 text-[11px] font-semibold text-white hover:bg-slate-900"
-                          >
-                            İlk Sıraya Al
-                          </button>
-                        ) : (
-                          <span className="rounded bg-amber-600 px-2 py-1 text-[11px] font-bold text-white">1. Slayt</span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => removeSlide(idx)}
-                          className="rounded bg-red-700 px-2 py-1 text-[11px] font-semibold text-white hover:bg-red-800"
-                        >
-                          Sil
-                        </button>
-                      </div>
-                    </div>
-                    <input
-                      className={FIELD}
-                      value={slide.title || ''}
-                      placeholder="Başlık (ör. Nallıhan Kuş Cenneti)"
-                      onChange={(e) => updateSlide(idx, 'title', e.target.value)}
-                    />
-                    <input
-                      className={FIELD}
-                      value={slide.caption || ''}
-                      placeholder="Kısa alt açıklama (isteğe bağlı)"
-                      onChange={(e) => updateSlide(idx, 'caption', e.target.value)}
-                    />
-                  </div>
-                )
-              })}
-            </div>
-          )}
-
-          <div className="flex justify-end">
-            <button
-              type="button"
-              disabled={saving}
-              onClick={handleSave}
-              className="rounded-lg bg-amber-900 px-4 py-2 text-xs font-bold text-amber-50 hover:bg-amber-800 disabled:opacity-60"
-            >
-              {saving ? 'Kaydediliyor...' : 'Kapak Slider Değişikliklerini Kaydet'}
-            </button>
-          </div>
         </div>
-      ) : null}
-    </div>
+
+        <StatusMessage tone="error">{error}</StatusMessage>
+
+        {slides.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500">
+            Henüz kapak fotoğrafı veya YouTube videosu eklenmedi. Yukarıdan fotoğraf seçin veya YouTube linki yapıştırıp kaydedin.
+          </p>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {slides.map((slide, idx) => {
+              const ytId = extractYouTubeIdAdmin(slide.youtubeId || slide.url)
+              const previewSrc = ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : slide.url
+              return (
+                <div key={slide.id || idx} className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <div className="relative h-32 w-full overflow-hidden rounded-md bg-slate-200">
+                    <img src={previewSrc} alt={slide.title || 'Kapak'} className="h-full w-full object-cover" />
+                    <span className="absolute left-2 top-2 rounded bg-slate-900/75 px-2 py-0.5 text-[11px] font-semibold text-white">
+                      {ytId ? 'YouTube video' : 'Fotoğraf'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    {idx > 0 ? (
+                      <button type="button" onClick={() => moveFirst(idx)} className={BTN_SMALL}>
+                        İlk sıraya al
+                      </button>
+                    ) : (
+                      <span className={CHIP_ACCENT}>1. slayt</span>
+                    )}
+                    <button type="button" onClick={() => removeSlide(idx)} className={BTN_DANGER}>
+                      Sil
+                    </button>
+                  </div>
+                  <input
+                    className={FIELD}
+                    value={slide.title || ''}
+                    aria-label={`${idx + 1}. slayt başlığı`}
+                    placeholder="Başlık (ör. Nallıhan Kuş Cenneti)"
+                    onKeyDown={blockEnterSubmit}
+                    onChange={(e) => updateSlide(idx, 'title', e.target.value)}
+                  />
+                  <input
+                    className={FIELD}
+                    value={slide.caption || ''}
+                    aria-label={`${idx + 1}. slayt alt açıklaması`}
+                    placeholder="Kısa alt açıklama (isteğe bağlı)"
+                    onKeyDown={blockEnterSubmit}
+                    onChange={(e) => updateSlide(idx, 'caption', e.target.value)}
+                  />
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </FormModal>
+    </section>
   )
+}
+
+const EMPTY_PLACE = {
+  name: '',
+  categoryKey: 'gezi',
+  distanceLabel: '',
+  tags: ['Gezilecek Yer'],
+  latitude: '',
+  longitude: '',
+  customDescription: '',
+  studentTip: '',
+  photos: [],
 }
 
 export default function GezilecekYerler() {
@@ -954,17 +996,9 @@ export default function GezilecekYerler() {
   const [seeding, setSeeding] = useState(false)
   const [showAdd, setShowAdd] = useState(false)
   const [addError, setAddError] = useState('')
-  const [manual, setManual] = useState({
-    name: '',
-    categoryKey: 'gezi',
-    distanceLabel: '',
-    tags: ['Gezilecek Yer'],
-    latitude: '',
-    longitude: '',
-    customDescription: '',
-    studentTip: '',
-    photos: [],
-  })
+  const [manual, setManual] = useState(EMPTY_PLACE)
+  const [manualDirty, setManualDirty] = useState(false)
+  const [creating, setCreating] = useState(false)
 
   useEffect(() => {
     const unsub = onSnapshot(collection(db, 'places'), (snap) => {
@@ -1043,6 +1077,7 @@ export default function GezilecekYerler() {
     const lonNum = manual.longitude === '' ? null : Number(manual.longitude)
 
     setAddError('')
+    setCreating(true)
     try {
       await setDoc(doc(db, 'places', id), {
         name: cleanName,
@@ -1060,21 +1095,14 @@ export default function GezilecekYerler() {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       })
-      setManual({
-        name: '',
-        categoryKey: 'gezi',
-        distanceLabel: '',
-        tags: ['Gezilecek Yer'],
-        latitude: '',
-        longitude: '',
-        customDescription: '',
-        studentTip: '',
-        photos: [],
-      })
+      setManual(EMPTY_PLACE)
+      setManualDirty(false)
       setShowAdd(false)
       setNotice(`"${cleanName}" listeye eklendi.`)
     } catch (err) {
       setAddError(`Eklenemedi: ${err?.message || 'bilinmiyor'}`)
+    } finally {
+      setCreating(false)
     }
   }
 
@@ -1082,176 +1110,80 @@ export default function GezilecekYerler() {
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold text-slate-900">Gezilecek Yerler</h1>
-            <span className="rounded-full bg-amber-100 px-3 py-0.5 text-xs font-bold text-amber-900">
-              {visibleCount} yayında / {items.length} toplam
-            </span>
-          </div>
-          <p className="mt-1 text-sm text-slate-600">
-            Mekanların metinlerini, mesafelerini, aktivite rozetlerini ve çoklu fotoğraflarını buradan yönetin.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          disabled={seeding}
-          onClick={handleSeedCatalog}
-          className="rounded-lg bg-amber-900 px-4 py-2 text-sm font-semibold text-amber-50 hover:bg-amber-800 disabled:opacity-60"
-        >
+      <PageHeader
+        title="Gezilecek Yerler"
+        count={`${visibleCount} yayında / ${items.length} toplam`}
+        description="Mekanların metinlerini, mesafelerini, aktivite rozetlerini ve çoklu fotoğraflarını buradan yönetin."
+      >
+        <button type="button" disabled={seeding} onClick={handleSeedCatalog} className={BTN_SECONDARY}>
           {seeding ? 'Yükleniyor...' : 'Hazır Nallıhan Kataloğunu Yükle (11 Mekan)'}
         </button>
-      </div>
+        <button
+          type="button"
+          className={BTN_PRIMARY}
+          onClick={() => {
+            setAddError('')
+            setShowAdd(true)
+          }}
+        >
+          <Plus size={16} aria-hidden="true" /> Yeni Mekan
+        </button>
+      </PageHeader>
 
-      {notice ? (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-950">
-          {notice}
-        </div>
-      ) : null}
+      <StatusMessage tone="info">{notice}</StatusMessage>
 
       <CitySlidesManager onNotice={setNotice} />
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <button
-          type="button"
-          onClick={() => setShowAdd((v) => !v)}
-          className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-bold text-slate-900 hover:bg-slate-50"
-        >
-          <span>+ Manuel Yeni Mekan Ekle</span>
-          <span className="text-slate-400">{showAdd ? '▲' : '▼'}</span>
-        </button>
-
-        {showAdd ? (
-          <form onSubmit={handleCreate} className="flex flex-col gap-4 border-t border-slate-200 p-4">
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-              <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-                Mekan Adı
-                <input
-                  className={FIELD}
-                  value={manual.name}
-                  placeholder="Örn: Kocahan"
-                  onChange={(e) => setManual((c) => ({ ...c, name: e.target.value }))}
-                />
-              </label>
-              <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-                Kategori
-                <select
-                  className={FIELD}
-                  value={manual.categoryKey}
-                  onChange={(e) => setManual((c) => ({ ...c, categoryKey: e.target.value }))}
-                >
-                  {CATEGORIES.map((c) => (
-                    <option key={c.key} value={c.key}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-                İlçe Merkezine Mesafe
-                <input
-                  className={FIELD}
-                  value={manual.distanceLabel}
-                  placeholder="Örn: Merkeze ~12 km"
-                  onChange={(e) => setManual((c) => ({ ...c, distanceLabel: e.target.value }))}
-                />
-              </label>
-            </div>
-
-            <PhotoManager
-              photos={manual.photos}
-              onChange={(next) => setManual((c) => ({ ...c, photos: next }))}
-              onError={setAddError}
-            />
-
-            <TagPicker
-              selected={manual.tags}
-              onToggle={(tag) =>
-                setManual((c) => ({
-                  ...c,
-                  tags: c.tags.includes(tag) ? c.tags.filter((t) => t !== tag) : [...c.tags, tag],
-                }))
-              }
-            />
-
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-                Enlem (Latitude)
-                <input
-                  className={FIELD}
-                  value={manual.latitude}
-                  placeholder="40.1864"
-                  onChange={(e) => setManual((c) => ({ ...c, latitude: e.target.value }))}
-                />
-              </label>
-              <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-                Boylam (Longitude)
-                <input
-                  className={FIELD}
-                  value={manual.longitude}
-                  placeholder="31.3519"
-                  onChange={(e) => setManual((c) => ({ ...c, longitude: e.target.value }))}
-                />
-              </label>
-            </div>
-
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-              Açıklama
-              <textarea
-                rows={3}
-                className={FIELD}
-                value={manual.customDescription}
-                onChange={(e) => setManual((c) => ({ ...c, customDescription: e.target.value }))}
-              />
-            </label>
-
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-              Öğrenci Notu
-              <textarea
-                rows={2}
-                className={FIELD}
-                value={manual.studentTip}
-                onChange={(e) => setManual((c) => ({ ...c, studentTip: e.target.value }))}
-              />
-            </label>
-
-            {addError ? (
-              <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
-                {addError}
-              </p>
-            ) : null}
-
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                className="rounded-lg bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800"
-              >
-                Mekanı Kaydet
-              </button>
-            </div>
-          </form>
-        ) : null}
+      <div className="relative">
+        <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <input
+          className={`${FIELD} pl-9`}
+          type="search"
+          value={query}
+          aria-label="Mekan ara"
+          placeholder="Mekan adı, mesafe veya rozet ara (örn: Mangal, Kamp, Kocahan)..."
+          onChange={(e) => setQuery(e.target.value)}
+        />
       </div>
 
-      <input
-        className={FIELD}
-        value={query}
-        placeholder="Mekan adı, mesafe veya rozet ara (örn: Mangal, Kamp, Kocahan)..."
-        onChange={(e) => setQuery(e.target.value)}
-      />
-
-      <div className="flex flex-col gap-3">
+      <ul className="flex flex-col gap-3">
         {filtered.map((item) => (
           <PlaceRecord key={item.id} item={item} onNotice={setNotice} />
         ))}
-        {filtered.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
-            Henüz kayıt yok. Yukarıdaki <strong>Hazır Nallıhan Kataloğunu Yükle</strong> butonuna basarak 11 mekanı anında ekleyebilirsiniz.
-          </p>
-        ) : null}
-      </div>
+      </ul>
+      {filtered.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-600">
+          Henüz kayıt yok. Yukarıdaki <strong>Hazır Nallıhan Kataloğunu Yükle</strong> butonuna basarak 11 mekanı anında ekleyebilirsiniz.
+        </p>
+      ) : null}
+
+      <FormModal
+        open={showAdd}
+        title="Yeni mekan"
+        description="Mekan adı zorunludur; kayıt kimliği addan üretilir."
+        onClose={() => setShowAdd(false)}
+        onSubmit={handleCreate}
+        submitLabel="Mekanı Kaydet"
+        saving={creating}
+        dirty={manualDirty}
+      >
+        <PlaceFields
+          form={manual}
+          onChange={(key, value) => {
+            setManualDirty(true)
+            setManual((c) => ({ ...c, [key]: value }))
+          }}
+          onToggleTag={(tag) => {
+            setManualDirty(true)
+            setManual((c) => ({
+              ...c,
+              tags: c.tags.includes(tag) ? c.tags.filter((t) => t !== tag) : [...c.tags, tag],
+            }))
+          }}
+          onError={setAddError}
+        />
+        <StatusMessage tone="error">{addError}</StatusMessage>
+      </FormModal>
     </div>
   )
 }

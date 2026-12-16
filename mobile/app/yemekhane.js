@@ -9,7 +9,8 @@ NE YAPAR?
 VERİ AKIŞI:
   - 'dining/info' (ücretler) ve 'dining/menu_YYYY-MM' (aylık menü) belgeleri
     useFirestoreWithCache ile paralel dinlenir ve aşağı çekerek yenilenebilir.
-  - Uzak ay verisi yoksa DECEMBER_2026_MENU yerel yedeği kullanılır.
+  - Uzak ay verisi yoksa DECEMBER_2026_MENU yerel yedeği yalnızca kendi ayında
+    kullanılır (pickMenu); diğer aylarda "menü henüz yüklenmedi" gösterilir.
 ================================================================================
 */
 
@@ -29,6 +30,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import MonthlyMenuWidget from '../src/features/dining/MonthlyMenuWidget';
 import { DECEMBER_2026_MENU } from '../src/features/dining/december2026Menu';
+import { pickMenu } from '../src/shared/utils/menuFallback';
 import { db } from '../src/shared/services/firebase';
 import { useTheme } from '../src/shared/context/ThemeContext';
 import { OfflineBanner, useFirestoreWithCache } from '../src/shared/utils/offlineCache';
@@ -109,7 +111,7 @@ export default function YemekhaneScreen() {
   const [pricesOpen, setPricesOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
-  const activeMenu = remoteMenu?.days ? remoteMenu : DECEMBER_2026_MENU;
+  const activeMenu = pickMenu(remoteMenu, DECEMBER_2026_MENU);
   const isOffline = infoOffline || menuOffline;
 
   async function handleRefresh() {
@@ -162,19 +164,19 @@ export default function YemekhaneScreen() {
           onPress={() => setPricesOpen((current) => !current)}
           style={[
             styles.menuButton,
-            { backgroundColor: '#12234A', borderColor: 'rgba(192, 160, 88, 0.55)' },
+            { backgroundColor: colors.primary, borderColor: colors.primary },
           ]}
         >
           <View style={styles.menuButtonLeft}>
-            <Ionicons name="wallet-outline" size={18} color="#DFC070" />
-            <Text style={[styles.menuLabel, { color: '#FFFFFF', fontSize: scaleFont(15) }]}>
+            <Ionicons name="wallet-outline" size={18} color={colors.accentLight} />
+            <Text style={[styles.menuLabel, { color: colors.onPrimary, fontSize: scaleFont(15) }]}>
               Yemek Ücret Tarifesi
             </Text>
           </View>
           <Ionicons
             name={pricesOpen ? 'chevron-up' : 'chevron-down'}
             size={20}
-            color="#DFC070"
+            color={colors.accentLight}
           />
         </Pressable>
 

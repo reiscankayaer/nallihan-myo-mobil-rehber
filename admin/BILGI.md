@@ -2,14 +2,14 @@
 
 Bu klasör, okul personelinin rehber içeriğini kod yazmadan güncellemesi için hazırlanan **React + Vite** panelinin kaynağıdır.
 
-Faz 0'da klasör bilinçli olarak boştur. Panel iskeleti bir sonraki adımda bu dizine kurulacaktır. `BILGI.md`, Git'in boş klasörü takip edebilmesi için durur. Vite kurulum aracı dolu klasöre yazmayı reddederse dosya kurulum anında kenara alınıp sonra yerine konur.
+Panel kuruludur ve çalışır: React 19 + Vite + Tailwind CSS ile yazılmıştır, `src/` altında 10 yönetim sayfası vardır (Dashboard, Duyurular, Yemekhane, Yurtlar, Ulaşım, Gezilecek Yerler, Bölümler, Akademik Takvim, Okul Yönetimi, Ayarlar) ve girişsiz kullanılamaz. Canlı panel Vercel'de yayındadır (adres kök `README.md` içindedir). Yönetici yetkisi, `scripts/set-admin-claim.mjs` ile atanan `admin: true` custom claim ile verilir. Kurulum ve komutlar `admin/README.md` içindedir.
 
 ## Bu klasörde ne durur
 
 - Firebase Authentication ile açılan personel oturumu
-- Firestore koleksiyonlarıyla birebir eşleşen içerik ekranları: kurum ve programlar, mekânlar, yurtlar, şehir yerleri, ulaşım, acil numaralar, duyurular
-- Yayından önce önizleme ve zorunlu alan kontrolü
-- Üretim derlemesi Firebase Hosting'e (veya okulun seçeceği statik barındırmaya) gidecek şekilde sade bir arayüz
+- Firestore koleksiyonlarıyla eşleşen içerik ekranları: duyurular, yemekhane, yurtlar, ulaşım, gezilecek yerler, bölümler, akademik takvim, okul yönetimi ve iletişim/uygulama ayarları (koleksiyon listesi için `docs/BILGI.md`)
+- Zorunlu alan kontrolü ve yayından önce Excel menü önizlemesi
+- Üretim derlemesi (`npm run build`, çıktı `dist/`) Vercel'e gider; `vercel.json` tüm yolları `index.html`'e yönlendirir
 
 ## Bu klasörde ne durmaz
 

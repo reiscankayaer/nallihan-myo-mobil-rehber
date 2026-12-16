@@ -1,10 +1,10 @@
 /*
 MİMARİ AÇIKLAMA
-Yurtlar sayfası, /yurtlar adresindedir. Yeni kayıt kapalı bir
-başlıktadır. Katalogdaki yurtlar da kapalı başlık satırlarıdır.
-Başlık açılınca mevcut bilgiler dolu kutularda durur. Türler KYK,
-Özel Yurt, Pansiyon ve katalogdaki Okul Lojmanı'dır. Ücret
-uydurulmaz. Kapasite notu yalnızca yayımlanmış cümledir.
+Yurtlar sayfası, /yurtlar adresindedir. Kayıtlar sade kartlardır.
+"Yeni Yurt / Pansiyon" ve kartlardaki "Düzenle" aynı formu ortadaki
+pencerede (FormModal) açar; düzenlemede mevcut bilgiler dolu kutularda
+durur. Türler KYK, Özel Yurt, Pansiyon ve katalogdaki Okul
+Lojmanı'dır. Ücret uydurulmaz. Kapasite notu yalnızca yayımlanmış cümledir.
 
 REAL-TIME VERİ YÖNETİMİ
 Sayfa açılınca koleksiyon boşsa ensureDefaultDormitories bir kez
@@ -13,12 +13,25 @@ updateDoc kullanır. Silme iki adımdır. Başarı yazısı dört saniye durur.
 */
 import { useEffect, useState } from 'react'
 import { addDoc, collection, deleteDoc, doc, onSnapshot, updateDoc } from 'firebase/firestore'
-import AccordionSection from '../components/AccordionSection.jsx'
+import { Pencil, Plus } from 'lucide-react'
+import FormModal from '../components/FormModal.jsx'
+import PageHeader from '../components/PageHeader.jsx'
+import RecordCard from '../components/RecordCard.jsx'
+import StatusMessage from '../components/StatusMessage.jsx'
+import {
+  BTN_DANGER,
+  BTN_DANGER_ARMED,
+  BTN_PRIMARY,
+  BTN_SMALL,
+  CHIP,
+  CHIP_ACCENT,
+  FIELD,
+  HINT,
+  LABEL,
+  TEXTAREA,
+} from '../components/ui.js'
 import { db } from '../firebase.js'
 import { ensureDefaultDormitories } from '../utils/seedDefaults.js'
-
-const FIELD =
-  'h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500'
 
 const TYPES = ['KYK', 'Özel Yurt', 'Pansiyon', 'Okul Lojmanı']
 const STATUSES = ['Yayında', 'Taslak']
@@ -104,12 +117,12 @@ function payloadFrom(form) {
 
 function DormFields({ form, onChange }) {
   return (
-    <div className="grid gap-4">
-      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+    <div className="grid gap-4 sm:grid-cols-2">
+      <label className={`${LABEL} sm:col-span-2`}>
         Adı
         <input className={FIELD} value={form.name} maxLength={120} onChange={(event) => onChange('name', event.target.value)} />
       </label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+      <label className={LABEL}>
         Türü
         <select className={FIELD} value={form.type} onChange={(event) => onChange('type', event.target.value)}>
           {TYPES.map((type) => (
@@ -119,40 +132,7 @@ function DormFields({ form, onChange }) {
           ))}
         </select>
       </label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-        Telefon
-        <input className={FIELD} type="tel" value={form.phone} maxLength={40} onChange={(event) => onChange('phone', event.target.value)} />
-      </label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-        Adres/Harita Linki
-        <input
-          className={FIELD}
-          value={form.location}
-          maxLength={500}
-          placeholder="Adres veya https://"
-          onChange={(event) => onChange('location', event.target.value)}
-        />
-      </label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-        İmkanlar
-        <input
-          className={FIELD}
-          value={form.features}
-          maxLength={300}
-          placeholder="Virgülle ayırın"
-          onChange={(event) => onChange('features', event.target.value)}
-        />
-      </label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-        Kapasite/Ücret Notu
-        <textarea
-          className={`${FIELD} min-h-24 py-2`}
-          value={form.capacityNote}
-          maxLength={400}
-          onChange={(event) => onChange('capacityNote', event.target.value)}
-        />
-      </label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+      <label className={LABEL}>
         Durum
         <select className={FIELD} value={form.status} onChange={(event) => onChange('status', event.target.value)}>
           {STATUSES.map((status) => (
@@ -162,11 +142,47 @@ function DormFields({ form, onChange }) {
           ))}
         </select>
       </label>
+      <label className={LABEL}>
+        Telefon
+        <input className={FIELD} type="tel" value={form.phone} maxLength={40} onChange={(event) => onChange('phone', event.target.value)} />
+      </label>
+      <label className={LABEL}>
+        Adres/Harita Linki
+        <input
+          className={FIELD}
+          value={form.location}
+          maxLength={500}
+          placeholder="Adres veya https://"
+          onChange={(event) => onChange('location', event.target.value)}
+        />
+      </label>
+      <label className={`${LABEL} sm:col-span-2`}>
+        İmkanlar
+        <input
+          className={FIELD}
+          value={form.features}
+          maxLength={300}
+          placeholder="Virgülle ayırın"
+          onChange={(event) => onChange('features', event.target.value)}
+        />
+      </label>
+      <label className={`${LABEL} sm:col-span-2`}>
+        Kapasite/Ücret Notu
+        <textarea
+          className={`${TEXTAREA} min-h-24`}
+          value={form.capacityNote}
+          maxLength={400}
+          onChange={(event) => onChange('capacityNote', event.target.value)}
+        />
+        <span className={HINT}>Yalnızca yayımlanmış bilgiyi yazın; ücret uydurulmaz.</span>
+      </label>
     </div>
   )
 }
 
 function DormRecord({ item, onNotice, onError }) {
+  const [open, setOpen] = useState(false)
+  const [dirty, setDirty] = useState(false)
   const [form, setForm] = useState(() => formFrom(item))
   const [saving, setSaving] = useState(false)
   const [pendingDelete, setPendingDelete] = useState(false)
@@ -174,7 +190,15 @@ function DormRecord({ item, onNotice, onError }) {
 
   function setField(key, value) {
     setError('')
+    setDirty(true)
     setForm((current) => ({ ...current, [key]: value }))
+  }
+
+  function openEditor() {
+    setForm(formFrom(item))
+    setError('')
+    setDirty(false)
+    setOpen(true)
   }
 
   async function handleSave(event) {
@@ -204,6 +228,8 @@ function DormRecord({ item, onNotice, onError }) {
       onNotice('Başarıyla Güncellendi')
       setError('')
       setPendingDelete(false)
+      setDirty(false)
+      setOpen(false)
     } catch (err) {
       setError(writeError(err?.code))
       onError(writeError(err?.code))
@@ -225,38 +251,58 @@ function DormRecord({ item, onNotice, onError }) {
     }
   }
 
+  const meta = [item.phone, readText(item.address) || (readText(item.mapUrl) ? 'Harita linki var' : '')]
+    .filter(Boolean)
+    .join(' · ')
+
   return (
-    <AccordionSection title={item.name || 'Adsız kayıt'} badge={item.type || 'Tür yok'} subtitle={item.phone || item.status || ''}>
-      <form className="flex flex-col gap-4" onSubmit={handleSave}>
-        <DormFields form={form} onChange={setField} />
-        {error ? (
-          <p className="text-sm font-medium text-red-700" role="alert">
-            {error}
-          </p>
-        ) : null}
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="submit"
-            disabled={saving}
-            className="h-11 rounded-md bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60"
-          >
-            {saving ? 'Kaydediliyor' : 'Değişiklikleri Kaydet'}
+    <RecordCard
+      title={item.name || 'Adsız kayıt'}
+      badges={
+        <>
+          <span className={CHIP_ACCENT}>{item.type || 'Tür yok'}</span>
+          {item.status === 'Taslak' ? <span className={CHIP}>Taslak</span> : null}
+        </>
+      }
+      meta={meta || item.status || ''}
+      actions={
+        <>
+          <button type="button" className={BTN_SMALL} onClick={openEditor}>
+            <Pencil size={14} aria-hidden="true" /> Düzenle
           </button>
-          <button
-            type="button"
-            className="h-11 rounded-md bg-red-700 px-4 text-sm font-semibold text-white hover:bg-red-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            onClick={handleDelete}
-          >
+          <button type="button" className={pendingDelete ? BTN_DANGER_ARMED : BTN_DANGER} onClick={handleDelete}>
             {pendingDelete ? 'Silmeyi onayla' : 'Sil'}
           </button>
+        </>
+      }
+    >
+      {error && !open ? (
+        <div className="mt-3">
+          <StatusMessage tone="error">{error}</StatusMessage>
         </div>
-      </form>
-    </AccordionSection>
+      ) : null}
+      <FormModal
+        open={open}
+        title="Kaydı düzenle"
+        description={item.name || undefined}
+        onClose={() => setOpen(false)}
+        onSubmit={handleSave}
+        submitLabel="Değişiklikleri Kaydet"
+        savingLabel="Kaydediliyor"
+        saving={saving}
+        dirty={dirty}
+      >
+        <DormFields form={form} onChange={setField} />
+        <StatusMessage tone="error">{error}</StatusMessage>
+      </FormModal>
+    </RecordCard>
   )
 }
 
 export default function Yurtlar() {
   const [form, setForm] = useState(EMPTY)
+  const [createOpen, setCreateOpen] = useState(false)
+  const [createDirty, setCreateDirty] = useState(false)
   const [items, setItems] = useState([])
   const [loadError, setLoadError] = useState('')
   const [formError, setFormError] = useState('')
@@ -293,6 +339,7 @@ export default function Yurtlar() {
   function setField(key, value) {
     setForm((current) => ({ ...current, [key]: value }))
     setFormError('')
+    setCreateDirty(true)
   }
 
   async function handleCreate(event) {
@@ -323,6 +370,8 @@ export default function Yurtlar() {
       setForm(EMPTY)
       setNotice('Başarıyla Eklendi')
       setFormError('')
+      setCreateDirty(false)
+      setCreateOpen(false)
     } catch (err) {
       setFormError(writeError(err?.code))
     } finally {
@@ -331,39 +380,52 @@ export default function Yurtlar() {
   }
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-3">
-      <h1 className="text-2xl font-semibold text-primary">Yurtlar ve pansiyonlar</h1>
-      {notice ? (
-        <p className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm font-medium text-green-800" role="status">
-          {notice}
+    <div className="mx-auto flex max-w-4xl flex-col gap-5">
+      <PageHeader
+        title="Yurtlar ve pansiyonlar"
+        count={items.length ? `${items.length} kayıt` : ''}
+        description="KYK yurtları, okul lojmanı ve pansiyonların iletişim ve konaklama bilgileri."
+      >
+        <button
+          type="button"
+          className={BTN_PRIMARY}
+          onClick={() => {
+            setFormError('')
+            setCreateOpen(true)
+          }}
+        >
+          <Plus size={16} aria-hidden="true" /> Yeni Yurt / Pansiyon
+        </button>
+      </PageHeader>
+
+      <StatusMessage tone="success">{notice}</StatusMessage>
+      <StatusMessage tone="error">{loadError}</StatusMessage>
+
+      {items.length === 0 && !loadError ? (
+        <p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-600">
+          Henüz yurt veya pansiyon yok.
         </p>
       ) : null}
-      {loadError ? (
-        <p className="text-sm font-medium text-red-700" role="alert">
-          {loadError}
-        </p>
-      ) : null}
-      <AccordionSection title="+ Yeni Yurt / Pansiyon Ekle">
-        <form className="flex flex-col gap-4" onSubmit={handleCreate}>
-          <DormFields form={form} onChange={setField} />
-          {formError ? (
-            <p className="text-sm font-medium text-red-700" role="alert">
-              {formError}
-            </p>
-          ) : null}
-          <button
-            type="submit"
-            disabled={saving}
-            className="h-11 rounded-md bg-primary text-sm font-semibold text-white hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60"
-          >
-            {saving ? 'Kaydediliyor' : 'Kaydet'}
-          </button>
-        </form>
-      </AccordionSection>
-      {items.length === 0 && !loadError ? <p className="text-sm text-slate-600">Henüz yurt veya pansiyon yok.</p> : null}
-      {items.map((item) => (
-        <DormRecord key={item.id} item={item} onNotice={setNotice} onError={setLoadError} />
-      ))}
+      <ul className="flex flex-col gap-3">
+        {items.map((item) => (
+          <DormRecord key={item.id} item={item} onNotice={setNotice} onError={setLoadError} />
+        ))}
+      </ul>
+
+      <FormModal
+        open={createOpen}
+        title="Yeni yurt / pansiyon"
+        description="Ad zorunludur. Adres düz metin ya da https:// ile başlayan harita linki olabilir."
+        onClose={() => setCreateOpen(false)}
+        onSubmit={handleCreate}
+        submitLabel="Kaydet"
+        savingLabel="Kaydediliyor"
+        saving={saving}
+        dirty={createDirty}
+      >
+        <DormFields form={form} onChange={setField} />
+        <StatusMessage tone="error">{formError}</StatusMessage>
+      </FormModal>
     </div>
   )
 }

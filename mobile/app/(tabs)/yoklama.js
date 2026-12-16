@@ -9,6 +9,9 @@ NE YAPAR?
 VERİ AKIŞI:
 - Adres settings/contact belgesindeki yoklamaUrl alanından okunur
   (Yönetim Paneli > Ayarlar). Alan boşsa DEFAULT_URL kullanılır.
+- Kayıtlı adres izinli alan adlarından değilse (bkz. attendanceUrl.js) yok
+  sayılır ve yine DEFAULT_URL açılır; böylece kamera/konum izni verilen
+  gömülü sayfa başka bir siteye yönlendirilemez.
 ================================================================================
 */
 
@@ -24,10 +27,12 @@ import { openAttendance } from '../../src/features/attendance/openAttendance';
 import ScalePressable from '../../src/shared/components/ScalePressable';
 import { useTheme } from '../../src/shared/context/ThemeContext';
 import { db } from '../../src/shared/services/firebase';
-import { attendanceBaseUrl } from '../../src/shared/utils/attendanceUrl';
+import { attendanceBaseUrl, attendanceHost } from '../../src/shared/utils/attendanceUrl';
 import { useFirestoreWithCache } from '../../src/shared/utils/offlineCache';
 
 const DEFAULT_URL = process.env.EXPO_PUBLIC_YOKLAMA_URL || 'https://burdayimapp.vercel.app';
+// Derleme anındaki varsayılan adresin alan adı her zaman izinlidir
+const EXTRA_HOSTS = [attendanceHost(DEFAULT_URL)];
 
 function listenAttendanceUrl(onNext, onError) {
   return onSnapshot(
@@ -40,7 +45,9 @@ function listenAttendanceUrl(onNext, onError) {
 export default function YoklamaScreen() {
   const { colors, scaleFont } = useTheme();
   const { data, ready } = useFirestoreWithCache('attendance-url', listenAttendanceUrl);
-  const appUrl = attendanceBaseUrl(data?.url || DEFAULT_URL);
+  // Firestore adresi geçersiz veya izinsizse varsayılan adrese dönülür
+  const appUrl =
+    attendanceBaseUrl(data?.url, EXTRA_HOSTS) || attendanceBaseUrl(DEFAULT_URL, EXTRA_HOSTS);
   const embedRef = useRef(null);
   const [canGoBack, setCanGoBack] = useState(false);
 

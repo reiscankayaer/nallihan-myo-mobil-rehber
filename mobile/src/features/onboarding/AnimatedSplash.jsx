@@ -3,10 +3,17 @@
 DOSYA: mobile/src/features/onboarding/AnimatedSplash.jsx
 NE YAPAR?
   Ankara Üniversitesi kurumsal mühürlü, sade ve akıcı açılış animasyonu (~4,5 sn).
+  Arka plan açık, ferah bir mavi geçiştir; altta düşük opaklıkta, vektörel bir
+  Anıtkabir silueti yer alır (mührü ve yazıları boğmayacak şekilde).
+
+NOT:
+  Web'de Animated, sardığı bileşene `collapsable` özelliği geçirir; SVG <circle>
+  bunu DOM'a yazınca React konsol hatası verir. Bu yüzden web'de halka çemberi
+  bu özelliği ayıklayan küçük bir sarmalayıcı (RingCircle) ile çizilir.
 ================================================================================
 */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { forwardRef, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -20,6 +27,7 @@ import {
 import Svg, {
   Circle,
   Defs,
+  G,
   LinearGradient,
   RadialGradient,
   Rect,
@@ -46,7 +54,17 @@ const SOFT = Easing.out(Easing.quad);
 
 const RING_R = 97;
 const RING_LEN = 2 * Math.PI * RING_R;
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+// Web'de `collapsable` özelliği <circle> etiketine yazılmasın diye ayıklanır
+const RingCircle =
+  Platform.OS === 'web'
+    ? forwardRef(function RingCircle({ collapsable: _collapsable, ...rest }, ref) {
+        return <Circle ref={ref} {...rest} />;
+      })
+    : Circle;
+const AnimatedCircle = Animated.createAnimatedComponent(RingCircle);
+
+// Anıtkabir silueti (400 × 150 birimlik çizim alanı): 8 sütun, sütun aralığı 36
+const MONUMENT_COLUMNS = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => 67 + i * 36);
 
 const to = (value, toValue, duration, delay = 0, easing = OUT, native = NATIVE) =>
   Animated.timing(value, { toValue, duration, delay, easing, useNativeDriver: native });
@@ -77,6 +95,9 @@ export default function AnimatedSplash({
   const unit = Math.min(safeW, 480) / 100;
   const titleSize = Math.min(6.2 * unit, 30);
   const barW = 28 * unit;
+  // Siluet yazıların altında kalır: yükseklik ekranın %16'sını, genişlik %92'sini aşmaz
+  const monumentH = Math.min(safeH * 0.16, safeW * 0.92 * 0.375);
+  const monumentW = monumentH / 0.375;
 
   const letters = useMemo(() => Array.from(title), [title]);
 
@@ -203,13 +224,14 @@ export default function AnimatedSplash({
       accessible
       accessibilityLabel="Ankara Üniversitesi açılış ekranı"
     >
-      {/* Arka plan: beyazdan açık maviye geçiş + yumuşak altın ışıma */}
+      {/* Arka plan: açık maviden ferah maviye geçiş + yumuşak altın ışıma + Anıtkabir silueti */}
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: t.bg }]} pointerEvents="none">
         <Svg width={safeW} height={safeH}>
           <Defs>
             <LinearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#FFFFFF" />
-              <Stop offset="1" stopColor="#E8F0FB" />
+              <Stop offset="0" stopColor="#F3F8FF" />
+              <Stop offset="0.55" stopColor="#E3EEFC" />
+              <Stop offset="1" stopColor="#CFE1F8" />
             </LinearGradient>
             <RadialGradient
               id="glow"
@@ -225,6 +247,40 @@ export default function AnimatedSplash({
           <Rect width={safeW} height={safeH} fill="url(#bg)" />
           <Rect width={safeW} height={safeH} fill="url(#glow)" />
         </Svg>
+
+        {/* Anıtkabir silueti: tek renk, düşük opaklık, yukarı doğru hafifçe yükselerek belirir */}
+        <Animated.View
+          style={{
+            position: 'absolute',
+            left: (safeW - monumentW) / 2,
+            bottom: safeH * 0.115,
+            width: monumentW,
+            height: monumentH,
+            transform: [{ translateY: t.bg.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }],
+          }}
+        >
+          <Svg width={monumentW} height={monumentH} viewBox="0 0 400 150">
+            <G fill={NAVY} opacity={0.11}>
+              {/* Çatı: üst kat, saçak ve kiriş */}
+              <Rect x="66" y="18" width="268" height="9" />
+              <Rect x="50" y="27" width="300" height="7" />
+              <Rect x="58" y="34" width="284" height="14" />
+              {/* Sütunların arkasındaki mozole duvarı */}
+              <Rect x="81" y="48" width="238" height="60" opacity={0.45} />
+              {/* Sütunlar */}
+              {MONUMENT_COLUMNS.map((x) => (
+                <Rect key={x} x={x} y="48" width="14" height="60" />
+              ))}
+              {/* Kaide ve merdivenler */}
+              <Rect x="54" y="108" width="292" height="8" />
+              <Rect x="36" y="116" width="328" height="8" />
+              <Rect x="18" y="124" width="364" height="8" />
+              <Rect x="0" y="132" width="400" height="8" />
+              {/* Zemin çizgisi */}
+              <Rect x="0" y="144" width="400" height="2" opacity={0.6} />
+            </G>
+          </Svg>
+        </Animated.View>
       </Animated.View>
 
       <View
@@ -429,7 +485,7 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     position: 'relative',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F3F8FF',
     overflow: 'hidden',
   },
   content: {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../../shared/services/firebase';
+import { isImageSource } from '../../shared/utils/safeUrl';
 
 const LOCAL_CITY_VIDEO = require('../../../assets/videos/nallihan-intro.mp4');
 
@@ -26,7 +27,8 @@ export function extractYouTubeId(raw) {
 function mapImageSlide(raw, idx) {
   if (!raw || typeof raw !== 'object') return null;
   const rawUrl = typeof raw.url === 'string' ? raw.url.trim() : '';
-  if (!rawUrl || extractYouTubeId(raw.youtubeId || rawUrl)) return null;
+  // Yalnızca http(s) veya data:image/ görselleri slayta alınır
+  if (!isImageSource(rawUrl) || extractYouTubeId(raw.youtubeId || rawUrl)) return null;
 
   return {
     id: raw.id || `slide-${idx}`,

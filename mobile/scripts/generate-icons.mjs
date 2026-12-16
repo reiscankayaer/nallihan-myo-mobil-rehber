@@ -86,7 +86,6 @@ function renderPng(html, outFile) {
 }
 
 renderPng(buildSvg({ bg: true, scale: 1 }), path.join(ASSETS, 'icon.png'));
-renderPng(buildSvg({ bg: true, scale: 0.92 }), path.join(ASSETS, 'splash-icon.png'));
 renderPng(buildSvg({ bg: false, scale: 0.72 }), path.join(ASSETS, 'android-icon-foreground.png'));
 renderPng(
   `<!doctype html><html><body style="margin:0;width:1024px;height:1024px;background:radial-gradient(circle at 30% 22%,#1E3B75 0%,#112247 56%,#071024 100%);"></body></html>`,

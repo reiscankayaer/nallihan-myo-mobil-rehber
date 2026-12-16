@@ -1,10 +1,40 @@
+/*
+================================================================================
+DOSYA: admin/src/pages/Duyurular.jsx
+NE YAPAR?
+  Duyurular sayfasıdır. Üstte "Yeni Duyuru" düğmesi, altında duyurular sade
+  kartlar hâlinde listelenir. Ekleme ve düzenleme aynı formu ortadaki
+  pencerede (FormModal) açar. Silme iki adımlıdır: "Sil", ardından
+  "Silmeyi onayla".
+
+VERİ AKIŞI:
+  - 'duyurular' koleksiyonu onSnapshot ile dinlenir; acil olanlar üstte,
+    sonra en yeni kayıt gelir.
+  - Yeni kayıt addDoc, düzenleme updateDoc, silme deleteDoc kullanır.
+  - Görsel tarayıcıda sıkıştırılıp data URL olarak 'gorsel' alanına yazılır.
+================================================================================
+*/
 import { useEffect, useState } from 'react'
 import { addDoc, collection, deleteDoc, doc, onSnapshot, updateDoc } from 'firebase/firestore'
-import AccordionSection from '../components/AccordionSection.jsx'
+import { Pencil, Plus } from 'lucide-react'
+import FormModal from '../components/FormModal.jsx'
+import PageHeader from '../components/PageHeader.jsx'
+import RecordCard from '../components/RecordCard.jsx'
+import StatusMessage from '../components/StatusMessage.jsx'
+import {
+  BTN_DANGER,
+  BTN_DANGER_ARMED,
+  BTN_PRIMARY,
+  BTN_SMALL,
+  FIELD,
+  FILE_BUTTON,
+  HINT,
+  LABEL,
+  SUBTLE_BOX,
+  TEXTAREA,
+} from '../components/ui.js'
 import { db } from '../firebase.js'
 
-const FIELD =
-  'h-11 w-full rounded-md border border-slate-300 px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500'
 const EMPTY = { baslik: '', ozet: '', link: '', gorsel: '', acil: false }
 
 function httpUrl(value) {
@@ -58,6 +88,16 @@ function writeError(code) {
   return 'Kayıt tamamlanamadı.'
 }
 
+function formFromItem(item) {
+  return {
+    baslik: item.baslik || '',
+    ozet: item.ozet || item.govde || '',
+    link: item.link || '',
+    gorsel: item.gorsel || item.imageUrl || '',
+    acil: item.acil === true || item.onemli === true,
+  }
+}
+
 function whenLabel(item) {
   const parts = []
   if (item.acil === true) parts.push('ACİL')
@@ -88,7 +128,7 @@ function Fields({ form, onChange, onError }) {
 
   return (
     <>
-      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+      <label className={LABEL}>
         Başlık
         <input
           className={FIELD}
@@ -98,27 +138,25 @@ function Fields({ form, onChange, onError }) {
         />
       </label>
 
-      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+      <label className={LABEL}>
         İçerik özeti
         <textarea
-          className={`${FIELD} min-h-28 py-2`}
+          className={`${TEXTAREA} min-h-28`}
           value={form.ozet}
           maxLength={1200}
           onChange={(event) => onChange('ozet', event.target.value)}
         />
       </label>
 
-      <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+      <div className={`${SUBTLE_BOX} flex flex-col gap-3`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-sm font-medium text-slate-700">
-            Duyuru Görseli / Afişi (İsteğe bağlı)
-          </span>
-          <label className="cursor-pointer rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800">
-            {busy ? 'Yükleniyor...' : '+ Bilgisayardan Görsel Seç'}
+          <span className="text-sm font-medium text-slate-700">Duyuru görseli / afişi (isteğe bağlı)</span>
+          <label className={FILE_BUTTON}>
+            {busy ? 'Yükleniyor...' : 'Bilgisayardan görsel seç'}
             <input
               type="file"
               accept="image/png, image/jpeg, image/webp"
-              className="hidden"
+              className="sr-only"
               disabled={busy}
               onChange={handleFile}
             />
@@ -128,31 +166,28 @@ function Fields({ form, onChange, onError }) {
         <input
           className={FIELD}
           type="text"
+          aria-label="Görsel adresi"
           placeholder="veya doğrudan görsel URL yapıştırın (https://...)"
           value={form.gorsel.startsWith('data:image/') ? '' : form.gorsel}
           onChange={(event) => onChange('gorsel', normalizeImageValue(event.target.value))}
         />
 
         {form.gorsel ? (
-          <div className="flex items-center gap-3 pt-1">
+          <div className="flex items-center gap-3">
             <img
               src={form.gorsel}
               alt="Duyuru görseli önizleme"
-              className="h-20 w-32 rounded-md border border-slate-300 object-cover"
+              className="h-20 w-32 rounded-lg border border-slate-200 object-cover"
               onError={() => onError('Görsel bağlantısı açılamadı; doğrudan resim linki yapıştırın veya bilgisayardan seçin.')}
             />
-            <button
-              type="button"
-              onClick={() => onChange('gorsel', '')}
-              className="rounded-md border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
-            >
-              Görseli Kaldır
+            <button type="button" onClick={() => onChange('gorsel', '')} className={BTN_DANGER}>
+              Görseli kaldır
             </button>
           </div>
         ) : null}
       </div>
 
-      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+      <label className={LABEL}>
         Orijinal okul linki
         <input
           className={FIELD}
@@ -163,14 +198,15 @@ function Fields({ form, onChange, onError }) {
           maxLength={500}
           onChange={(event) => onChange('link', event.target.value)}
         />
+        <span className={HINT}>Boş kalabilir. Doluysa http veya https ile başlamalıdır.</span>
       </label>
 
-      <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+      <label className="flex items-start gap-2.5 text-sm font-medium text-slate-700">
         <input
           type="checkbox"
           checked={Boolean(form.acil)}
           onChange={(event) => onChange('acil', event.target.checked)}
-          className="h-4 w-4 rounded border-slate-300"
+          className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-primary"
         />
         Acil duyuru olarak en üstte sabitle (ACİL rozeti)
       </label>
@@ -179,16 +215,19 @@ function Fields({ form, onChange, onError }) {
 }
 
 function AnnouncementRecord({ item, onNotice }) {
-  const [form, setForm] = useState({
-    baslik: item.baslik || '',
-    ozet: item.ozet || item.govde || '',
-    link: item.link || '',
-    gorsel: item.gorsel || item.imageUrl || '',
-    acil: item.acil === true || item.onemli === true,
-  })
+  const [open, setOpen] = useState(false)
+  const [dirty, setDirty] = useState(false)
+  const [form, setForm] = useState(() => formFromItem(item))
   const [saving, setSaving] = useState(false)
   const [pendingDelete, setPendingDelete] = useState(false)
   const [error, setError] = useState('')
+
+  function openEditor() {
+    setForm(formFromItem(item))
+    setError('')
+    setDirty(false)
+    setOpen(true)
+  }
 
   async function handleSave(event) {
     event.preventDefault()
@@ -220,6 +259,8 @@ function AnnouncementRecord({ item, onNotice }) {
       })
       onNotice('Başarıyla Güncellendi')
       setError('')
+      setDirty(false)
+      setOpen(false)
     } catch (err) {
       setError(writeError(err?.code))
     } finally {
@@ -240,45 +281,64 @@ function AnnouncementRecord({ item, onNotice }) {
     }
   }
 
+  const thumb = item.gorsel || item.imageUrl
+  const isUrgent = item.acil === true || item.onemli === true
+
   return (
-    <AccordionSection title={item.baslik || 'Başlıksız duyuru'} subtitle={whenLabel(item)}>
-      <form className="flex flex-col gap-4" onSubmit={handleSave}>
+    <RecordCard
+      title={item.baslik || 'Başlıksız duyuru'}
+      badges={isUrgent ? <span className="rounded-md bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700">ACİL</span> : null}
+      meta={whenLabel(item)}
+      thumbnail={
+        thumb ? (
+          <img src={thumb} alt="" className="h-12 w-16 shrink-0 rounded-lg border border-slate-200 object-cover" />
+        ) : null
+      }
+      actions={
+        <>
+          <button type="button" className={BTN_SMALL} onClick={openEditor}>
+            <Pencil size={14} aria-hidden="true" /> Düzenle
+          </button>
+          <button type="button" className={pendingDelete ? BTN_DANGER_ARMED : BTN_DANGER} onClick={handleDelete}>
+            {pendingDelete ? 'Silmeyi onayla' : 'Sil'}
+          </button>
+        </>
+      }
+    >
+      {error && !open ? (
+        <div className="mt-3">
+          <StatusMessage tone="error">{error}</StatusMessage>
+        </div>
+      ) : null}
+      <FormModal
+        open={open}
+        title="Duyuruyu düzenle"
+        onClose={() => setOpen(false)}
+        onSubmit={handleSave}
+        submitLabel="Değişiklikleri Kaydet"
+        savingLabel="Kaydediliyor"
+        saving={saving}
+        dirty={dirty}
+      >
         <Fields
           form={form}
           onChange={(key, value) => {
             setError('')
+            setDirty(true)
             setForm((current) => ({ ...current, [key]: value }))
           }}
           onError={setError}
         />
-        {error ? (
-          <p className="text-sm font-medium text-red-700" role="alert">
-            {error}
-          </p>
-        ) : null}
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="submit"
-            disabled={saving}
-            className="h-11 rounded-md bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60"
-          >
-            {saving ? 'Kaydediliyor' : 'Değişiklikleri Kaydet'}
-          </button>
-          <button
-            type="button"
-            className="h-11 rounded-md bg-red-700 px-4 text-sm font-semibold text-white hover:bg-red-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            onClick={handleDelete}
-          >
-            {pendingDelete ? 'Silmeyi onayla' : 'Sil'}
-          </button>
-        </div>
-      </form>
-    </AccordionSection>
+        <StatusMessage tone="error">{error}</StatusMessage>
+      </FormModal>
+    </RecordCard>
   )
 }
 
 export default function Duyurular() {
   const [form, setForm] = useState(EMPTY)
+  const [createOpen, setCreateOpen] = useState(false)
+  const [createDirty, setCreateDirty] = useState(false)
   const [items, setItems] = useState([])
   const [loadError, setLoadError] = useState('')
   const [formError, setFormError] = useState('')
@@ -345,6 +405,8 @@ export default function Duyurular() {
       setForm(EMPTY)
       setNotice('Başarıyla Eklendi')
       setFormError('')
+      setCreateDirty(false)
+      setCreateOpen(false)
     } catch (err) {
       setFormError(writeError(err?.code))
     } finally {
@@ -353,46 +415,60 @@ export default function Duyurular() {
   }
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-3">
-      <h1 className="text-2xl font-semibold text-primary">Duyurular</h1>
-      {notice ? (
-        <p className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm font-medium text-green-800" role="status">
-          {notice}
+    <div className="mx-auto flex max-w-4xl flex-col gap-5">
+      <PageHeader
+        title="Duyurular"
+        count={items.length ? `${items.length} kayıt` : ''}
+        description="Kaydedilen duyuru mobil uygulamaya anında düşer. Acil duyurular listenin en üstünde durur."
+      >
+        <button
+          type="button"
+          className={BTN_PRIMARY}
+          onClick={() => {
+            setFormError('')
+            setCreateOpen(true)
+          }}
+        >
+          <Plus size={16} aria-hidden="true" /> Yeni Duyuru
+        </button>
+      </PageHeader>
+
+      <StatusMessage tone="success">{notice}</StatusMessage>
+      <StatusMessage tone="error">{loadError}</StatusMessage>
+
+      {items.length === 0 && !loadError ? (
+        <p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-600">
+          Henüz duyuru yok.
         </p>
       ) : null}
-      {loadError ? (
-        <p className="text-sm font-medium text-red-700" role="alert">
-          {loadError}
-        </p>
-      ) : null}
-      <AccordionSection title="+ Yeni Duyuru Ekle">
-        <form className="flex flex-col gap-4" onSubmit={handleCreate}>
-          <Fields
-            form={form}
-            onChange={(key, value) => {
-              setFormError('')
-              setForm((current) => ({ ...current, [key]: value }))
-            }}
-            onError={setFormError}
-          />
-          {formError ? (
-            <p className="text-sm font-medium text-red-700" role="alert">
-              {formError}
-            </p>
-          ) : null}
-          <button
-            type="submit"
-            disabled={saving}
-            className="h-11 rounded-md bg-primary text-sm font-semibold text-white hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60"
-          >
-            {saving ? 'Kaydediliyor' : 'Duyuruyu kaydet'}
-          </button>
-        </form>
-      </AccordionSection>
-      {items.length === 0 && !loadError ? <p className="text-sm text-slate-600">Henüz duyuru yok.</p> : null}
-      {items.map((item) => (
-        <AnnouncementRecord key={item.id} item={item} onNotice={setNotice} />
-      ))}
+      <ul className="flex flex-col gap-3">
+        {items.map((item) => (
+          <AnnouncementRecord key={item.id} item={item} onNotice={setNotice} />
+        ))}
+      </ul>
+
+      <FormModal
+        open={createOpen}
+        title="Yeni duyuru"
+        description="Başlık ve içerik özeti zorunludur; diğer alanlar isteğe bağlıdır."
+        onClose={() => setCreateOpen(false)}
+        onSubmit={handleCreate}
+        submitLabel="Duyuruyu kaydet"
+        savingLabel="Kaydediliyor"
+        saving={saving}
+        dirty={createDirty}
+      >
+        <Fields
+          form={form}
+          onChange={(key, value) => {
+            setFormError('')
+            setCreateDirty(true)
+            setForm((current) => ({ ...current, [key]: value }))
+          }}
+          onError={setFormError}
+        />
+        <StatusMessage tone="error">{formError}</StatusMessage>
+      </FormModal>
     </div>
   )
 }

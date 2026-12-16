@@ -25,7 +25,7 @@ export default function FullscreenVideoModal({ visible, source, title, onClose }
             style={styles.closeBtn}
             hitSlop={10}
           >
-            <Ionicons name="close" size={22} color="#1E1510" />
+            <Ionicons name="close" size={22} color="#0B1633" />
           </Pressable>
         </View>
 

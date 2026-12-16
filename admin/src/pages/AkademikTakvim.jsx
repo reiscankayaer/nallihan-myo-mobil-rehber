@@ -1,6 +1,33 @@
+/*
+================================================================================
+DOSYA: admin/src/pages/AkademikTakvim.jsx
+NE YAPAR?
+  Akademik Takvim sayfasıdır. PDF veya Word (.docx) takvim yüklenince
+  parseAcademicCalendarFile tarihleri satırlara ayırır. Satırlar sayfada
+  doğrudan düzenlenir ve "Takvimi Kaydet" ile tek belge olarak yazılır; bu
+  yüzden ekleme penceresi kullanılmaz. İsteğe bağlı takvim görseli 600 KB
+  altına sıkıştırılır.
+
+VERİ AKIŞI:
+  - 'academicCalendar/current' belgesi onSnapshot ile dinlenir.
+  - Kaydet, boş satırları atıp belgeyi setDoc ile baştan yazar.
+================================================================================
+*/
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { doc, onSnapshot, setDoc } from 'firebase/firestore'
 import { FileText, Plus, Search, Star, Trash2, Upload } from 'lucide-react'
+import PageHeader from '../components/PageHeader.jsx'
+import StatusMessage from '../components/StatusMessage.jsx'
+import {
+  BTN_DANGER,
+  BTN_PRIMARY,
+  BTN_SECONDARY,
+  BTN_SMALL,
+  CARD,
+  FIELD,
+  LABEL,
+  filterButton,
+} from '../components/ui.js'
 import { db } from '../firebase.js'
 import {
   CATEGORY_META,
@@ -13,6 +40,8 @@ import {
 const MAX_WIDTH = 1400
 const MAX_BYTES = 600 * 1024
 const CALENDAR_REF = doc(db, 'academicCalendar', 'current')
+const ROW_FIELD =
+  'h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15'
 
 function writeError(code) {
   if (code === 'permission-denied') return 'Firestore yazmayı reddetti. Oturum yetkisini kontrol edin.'
@@ -210,117 +239,94 @@ export default function AkademikTakvim() {
   const stamp = formatStamp(updatedAt)
 
   return (
-    <section className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-primary px-4 py-3 text-white">
-        <h1 className="text-base font-semibold">Akademik Takvim (PDF / Word Ayrıştırıcı)</h1>
-        {stamp ? <span className="text-xs text-white/80">Son güncelleme: {stamp}</span> : null}
-      </div>
+    <div className="mx-auto flex max-w-5xl flex-col gap-5">
+      <PageHeader
+        title="Akademik Takvim"
+        count={stamp ? `Son güncelleme: ${stamp}` : ''}
+        description="PDF veya Word takvimi yükleyin; tarihler satırlara ayrılır. Satırları kontrol edip tek seferde kaydedin."
+      >
+        <button type="button" disabled={saving} onClick={handleSave} className={BTN_PRIMARY}>
+          {saving ? 'Kaydediliyor...' : 'Takvimi Kaydet'}
+        </button>
+      </PageHeader>
 
-      <div className="flex flex-col gap-5 p-4 md:p-5">
-        {/* PDF / DOCX Yükleme Kutusu */}
-        <div className="rounded-lg border border-dashed border-primary/40 bg-slate-50/90 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-1">
-              <p className="flex items-center gap-2 text-sm font-semibold text-primary">
-                <FileText size={18} />
-                PDF veya Word (.docx) Takvim Yükle
-              </p>
-              <p className="text-xs text-slate-600">
-                Yüklediğiniz belgedeki tüm tarihler otomatik okunur; <strong>Okul Açılışı, Uyum Haftası, Vizeler, Finaller ve Tatiller</strong> öne çıkarılır ve mobilde aranabilir hâle gelir.
-              </p>
-              {sourceName ? <p className="text-xs font-medium text-slate-500">Yüklü belge: {sourceName}</p> : null}
-            </div>
+      <StatusMessage tone="error">{error}</StatusMessage>
+      <StatusMessage tone="success">{notice}</StatusMessage>
 
-            <div className="flex flex-wrap gap-2">
-              <input
-                ref={docInputRef}
-                type="file"
-                accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                className="hidden"
-                onChange={handleDocumentUpload}
-              />
-              <button
-                type="button"
-                disabled={parsing}
-                onClick={() => docInputRef.current?.click()}
-                className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/90 disabled:opacity-60"
-              >
-                <Upload size={16} />
-                {parsing ? 'Okunuyor...' : 'PDF / DOCX Seç'}
-              </button>
-
-              <input
-                ref={imgInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                className="hidden"
-                onChange={handleImageUpload}
-              />
-              <button
-                type="button"
-                onClick={() => imgInputRef.current?.click()}
-                className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-100"
-              >
-                İsteğe Bağlı Görsel Ekle
-              </button>
-            </div>
+      {/* PDF / DOCX Yükleme ve Başlık */}
+      <section className={`${CARD} flex flex-col gap-5 p-5`}>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 space-y-1">
+            <h2 className="flex items-center gap-2 text-base font-semibold text-primary">
+              <FileText size={18} aria-hidden="true" />
+              PDF veya Word (.docx) takvim yükle
+            </h2>
+            <p className="text-sm leading-relaxed text-slate-600">
+              Belgedeki tüm tarihler otomatik okunur; okul açılışı, uyum haftası, vizeler, finaller ve tatiller öne çıkarılır ve mobilde aranabilir hâle gelir.
+            </p>
+            {sourceName ? <p className="text-xs font-medium text-slate-500">Yüklü belge: {sourceName}</p> : null}
           </div>
-        </div>
 
-        {/* Başlık + Kaydet + Özet */}
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <label className="min-w-[240px] flex-1 text-xs font-semibold text-slate-600">
-            Takvim Başlığı
+          <div className="flex shrink-0 flex-wrap gap-2">
             <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-900"
+              ref={docInputRef}
+              type="file"
+              accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              className="hidden"
+              onChange={handleDocumentUpload}
             />
-          </label>
-          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={addRow}
-              className="inline-flex h-10 items-center gap-1.5 rounded-md border border-secondary px-3 text-sm font-semibold text-primary hover:bg-secondary/15"
+              disabled={parsing}
+              onClick={() => docInputRef.current?.click()}
+              className={BTN_SECONDARY}
             >
-              <Plus size={16} /> Satır Ekle
+              <Upload size={16} aria-hidden="true" />
+              {parsing ? 'Okunuyor...' : 'PDF / DOCX Seç'}
             </button>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={handleSave}
-              className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-5 text-sm font-semibold text-white hover:bg-primary/90 disabled:opacity-60"
-            >
-              {saving ? 'Kaydediliyor...' : 'Takvimi Kaydet'}
+
+            <input
+              ref={imgInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={handleImageUpload}
+            />
+            <button type="button" onClick={() => imgInputRef.current?.click()} className={BTN_SECONDARY}>
+              İsteğe Bağlı Görsel Ekle
             </button>
           </div>
         </div>
 
-        {error ? (
-          <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700" role="alert">
-            {error}
-          </p>
-        ) : null}
-        {notice ? (
-          <p className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm font-medium text-green-800" role="status">
-            {notice}
-          </p>
-        ) : null}
+        <label className={LABEL}>
+          Takvim başlığı
+          <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} className={FIELD} />
+        </label>
+      </section>
+
+      {/* Satır Listesi */}
+      <section className={`${CARD} flex flex-col gap-4 p-5`}>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="text-base font-semibold text-primary">Tarih satırları</h2>
+          <button type="button" onClick={addRow} className={BTN_SMALL}>
+            <Plus size={14} aria-hidden="true" /> Satır Ekle
+          </button>
+        </div>
 
         {/* Arama ve Kategori Filtreleri */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="relative min-w-[220px] flex-1">
-            <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <div className="flex flex-col gap-3">
+          <div className="relative">
+            <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
-              type="text"
+              type="search"
               value={search}
+              aria-label="Takvimde ara"
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Takvimde ara (vize, final, uyum, tatil, tarih...)"
-              className="w-full rounded-md border border-slate-300 py-2 pl-9 pr-3 text-sm"
+              className={`${FIELD} pl-9`}
             />
           </div>
-          <div className="flex flex-wrap gap-1.5 text-xs">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Kategoriye göre süz">
             {[
               { id: 'all', label: `Tümü (${events.length})` },
               { id: 'featured', label: `Öne Çıkan (${featuredCount})` },
@@ -333,12 +339,9 @@ export default function AkademikTakvim() {
               <button
                 key={tab.id}
                 type="button"
+                aria-pressed={filterMode === tab.id}
                 onClick={() => setFilterMode(tab.id)}
-                className={`rounded-full px-3 py-1.5 font-semibold transition ${
-                  filterMode === tab.id
-                    ? 'bg-primary text-white'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
+                className={filterButton(filterMode === tab.id)}
               >
                 {tab.label}
               </button>
@@ -346,29 +349,30 @@ export default function AkademikTakvim() {
           </div>
         </div>
 
-        {/* Satır Listesi */}
         {visibleEvents.length === 0 ? (
-          <p className="rounded-md border border-slate-200 bg-slate-50 p-6 text-center text-sm text-slate-500">
+          <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
             {events.length === 0
               ? 'Henüz tarih satırı yok. Yukarıdan PDF/DOCX yükleyin veya "Satır Ekle" ile ekleyin.'
               : 'Arama kriterine uyan tarih bulunamadı.'}
           </p>
         ) : (
-          <div className="divide-y divide-slate-200 rounded-lg border border-slate-200">
+          <div className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200">
             {visibleEvents.map((ev) => (
               <div
                 key={ev.id}
                 className={`grid grid-cols-1 items-center gap-2 p-3 md:grid-cols-12 ${
-                  ev.featured ? 'bg-amber-50/40' : 'bg-white'
+                  ev.featured ? 'bg-secondary/5' : 'bg-white'
                 }`}
               >
                 <div className="flex items-center gap-2 md:col-span-5">
                   <button
                     type="button"
                     title={ev.featured ? 'Öne çıkanlardan çıkar' : 'Öne çıkar'}
+                    aria-label={ev.featured ? 'Öne çıkanlardan çıkar' : 'Öne çıkar'}
+                    aria-pressed={Boolean(ev.featured)}
                     onClick={() => updateRow(ev.id, { featured: !ev.featured })}
                     className={`rounded p-1.5 ${
-                      ev.featured ? 'text-amber-500' : 'text-slate-300 hover:text-amber-400'
+                      ev.featured ? 'text-secondary' : 'text-slate-300 hover:text-secondary'
                     }`}
                   >
                     <Star size={17} fill={ev.featured ? 'currentColor' : 'none'} />
@@ -376,9 +380,10 @@ export default function AkademikTakvim() {
                   <input
                     type="text"
                     value={ev.title}
+                    aria-label="Etkinlik başlığı"
                     placeholder="Etkinlik / Başlık"
                     onChange={(e) => updateRow(ev.id, { title: e.target.value })}
-                    className="w-full rounded border border-slate-200 px-2.5 py-1.5 text-sm font-medium"
+                    className={`${ROW_FIELD} text-sm font-medium`}
                   />
                 </div>
 
@@ -386,17 +391,19 @@ export default function AkademikTakvim() {
                   <input
                     type="text"
                     value={ev.dateText}
+                    aria-label="Tarih"
                     placeholder="Tarih (ör. 21 Eylül 2026)"
                     onChange={(e) => updateRow(ev.id, { dateText: e.target.value })}
-                    className="w-full rounded border border-slate-200 px-2.5 py-1.5 text-sm"
+                    className={`${ROW_FIELD} text-sm`}
                   />
                 </div>
 
                 <div className="md:col-span-2">
                   <select
                     value={ev.category || 'diger'}
+                    aria-label="Kategori"
                     onChange={(e) => updateRow(ev.id, { category: e.target.value })}
-                    className="w-full rounded border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold"
+                    className={`${ROW_FIELD} text-xs font-semibold`}
                   >
                     {Object.entries(CATEGORY_META).map(([k, v]) => (
                       <option key={k} value={k}>{v.label}</option>
@@ -407,8 +414,9 @@ export default function AkademikTakvim() {
                 <div className="flex items-center gap-1.5 md:col-span-2">
                   <select
                     value={ev.term || 'genel'}
+                    aria-label="Dönem"
                     onChange={(e) => updateRow(ev.id, { term: e.target.value })}
-                    className="w-full rounded border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                    className={`${ROW_FIELD} text-xs`}
                   >
                     {Object.entries(TERM_LABELS).map(([k, v]) => (
                       <option key={k} value={k}>{v}</option>
@@ -427,23 +435,19 @@ export default function AkademikTakvim() {
             ))}
           </div>
         )}
+      </section>
 
-        {imageData.startsWith('data:image/') ? (
-          <div className="space-y-2 rounded-lg border border-slate-200 p-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-600">Ekli Takvim Görseli (İsteğe Bağlı)</span>
-              <button
-                type="button"
-                onClick={() => setImageData('')}
-                className="text-xs font-semibold text-red-600 hover:underline"
-              >
-                Görseli Kaldır
-              </button>
-            </div>
-            <img src={imageData} alt="Akademik takvim" className="max-h-64 w-full rounded object-contain" />
+      {imageData.startsWith('data:image/') ? (
+        <section className={`${CARD} space-y-3 p-5`}>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-slate-700">Ekli takvim görseli (isteğe bağlı)</h2>
+            <button type="button" onClick={() => setImageData('')} className={BTN_DANGER}>
+              Görseli Kaldır
+            </button>
           </div>
-        ) : null}
-      </div>
-    </section>
+          <img src={imageData} alt="Akademik takvim" className="max-h-64 w-full rounded object-contain" />
+        </section>
+      ) : null}
+    </div>
   )
 }

@@ -3,8 +3,10 @@
 DOSYA: mobile/src/features/dorms/DormCard.js
 NE YAPAR?
   Yurtlarımız sekmesindeki her bir yurt veya lojman kaydını fotoğraflı kart
-  olarak çizer. Kapasite, oda düzeni, 2 sütunlu Var/Yok imkân tablosu, adres,
-  haritada yol tarifi ve tek tıkla arama butonlarını içerir.
+  olarak çizer. Cinsiyet / tür alt başlığı, kapasite, oda düzeni, imkân
+  listesi (solda özellik, sağda ikon + Evet / Hayır; balon yok), adres,
+  haritada yol tarifi ve tek tıkla arama butonlarını içerir. Renkler
+  useTheme() token'larından gelir; açık ve koyu modda aynı düzen okunur.
 
 VERİ AKIŞI:
   - Dışarıdan `dorm` nesnesi alır (dormsData.js kataloğu).
@@ -55,30 +57,10 @@ export default function DormCard({ dorm }) {
           {dorm.name}
         </Text>
 
-        {/* Cinsiyet & Tür Rozetleri */}
-        <View style={styles.badges}>
-          <Text
-            style={[
-              styles.badge,
-              { backgroundColor: colors.accent, color: '#0B1633', fontSize: scaleFont(12) },
-            ]}
-          >
-            {dorm.gender}
-          </Text>
-          <Text
-            style={[
-              styles.badge,
-              {
-                backgroundColor: '#12234A',
-                color: '#FFFFFF',
-                borderColor: 'rgba(223, 192, 112, 0.55)',
-                fontSize: scaleFont(12),
-              },
-            ]}
-          >
-            {dorm.typeLabel}
-          </Text>
-        </View>
+        {/* Cinsiyet & Tür: Rozet yerine sade alt başlık satırı */}
+        <Text style={[styles.meta, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>
+          {[dorm.gender, dorm.typeLabel].filter(Boolean).join(' · ')}
+        </Text>
 
         {/* Kapasite & Oda Düzeni Kutuları */}
         <View style={styles.summaryRow}>
@@ -117,44 +99,55 @@ export default function DormCard({ dorm }) {
           </View>
         </View>
 
-        {/* İmkânlar: 2 Sütunlu Var / Yok Izgarası */}
-        <View style={styles.featureGrid}>
-          {features.map((item) => (
-            <View key={item.label} style={styles.featureCell}>
-              <View style={[styles.featureBox, { borderColor: colors.border }]}>
-                <View style={styles.featureTextWrap}>
-                  <Text
-                    style={[
-                      styles.featureLabel,
-                      { color: colors.textPrimary, fontSize: scaleFont(11) },
-                    ]}
-                  >
-                    {item.label}
-                  </Text>
-                  {item.note ? (
+        {/* İmkânlar: Solda özellik adı, sağda ikon + Evet / Hayır (balonsuz satırlar) */}
+        {features.length > 0 ? (
+          <View style={[styles.featureList, { borderTopColor: colors.border }]}>
+            {features.map((item) => {
+              const statusColor = item.available ? colors.success : colors.danger;
+              return (
+                <View
+                  key={item.label}
+                  accessibilityLabel={`${item.label}: ${item.available ? 'Evet' : 'Hayır'}`}
+                  style={[styles.featureRow, { borderBottomColor: colors.border }]}
+                >
+                  <View style={styles.featureTextWrap}>
                     <Text
                       style={[
-                        styles.featureNote,
-                        { color: colors.textSecondary, fontSize: scaleFont(10) },
+                        styles.featureLabel,
+                        { color: colors.textPrimary, fontSize: scaleFont(13) },
                       ]}
                     >
-                      {item.note}
+                      {item.label}
                     </Text>
-                  ) : null}
-                </View>
+                    {item.note ? (
+                      <Text
+                        style={[
+                          styles.featureNote,
+                          { color: colors.textSecondary, fontSize: scaleFont(11) },
+                        ]}
+                      >
+                        {item.note}
+                      </Text>
+                    ) : null}
+                  </View>
 
-                <View
-                  style={[
-                    styles.statusPill,
-                    { backgroundColor: item.available ? '#15803D' : '#B91C1C' },
-                  ]}
-                >
-                  <Text style={styles.statusText}>{item.available ? 'Var' : 'Yok'}</Text>
+                  <View style={styles.featureStatus}>
+                    <Ionicons
+                      name={item.available ? 'checkmark' : 'close'}
+                      size={16}
+                      color={statusColor}
+                    />
+                    <Text
+                      style={[styles.statusText, { color: statusColor, fontSize: scaleFont(13) }]}
+                    >
+                      {item.available ? 'Evet' : 'Hayır'}
+                    </Text>
+                  </View>
                 </View>
-              </View>
-            </View>
-          ))}
-        </View>
+              );
+            })}
+          </View>
+        ) : null}
 
         {/* Adres Satırı */}
         {dorm.address ? (
@@ -174,13 +167,13 @@ export default function DormCard({ dorm }) {
             onPress={() => openMap(dorm.latitude, dorm.longitude)}
             style={[
               styles.action,
-              { backgroundColor: '#12234A', borderColor: 'rgba(223, 192, 112, 0.55)' },
+              { backgroundColor: colors.primary, borderColor: colors.primary },
             ]}
           >
-            <Ionicons name="navigate-outline" size={16} color="#DFC070" />
+            <Ionicons name="navigate-outline" size={16} color={colors.accentLight} />
             <Text
               numberOfLines={1}
-              style={[styles.actionLabel, { color: '#FFFFFF', fontSize: scaleFont(13) }]}
+              style={[styles.actionLabel, { color: colors.onPrimary, fontSize: scaleFont(13) }]}
             >
               Yol Tarifi Al
             </Text>
@@ -239,19 +232,9 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     lineHeight: 23,
   },
-  badges: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  badge: {
-    overflow: 'hidden',
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    fontWeight: '700',
+  meta: {
+    fontWeight: '600',
+    marginTop: -6,
   },
   summaryRow: {
     flexDirection: 'row',
@@ -278,25 +261,17 @@ const styles = StyleSheet.create({
   summaryValue: {
     fontWeight: '800',
   },
-  featureGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginHorizontal: -4,
+  featureList: {
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  featureCell: {
-    width: '50%',
-    padding: 4,
-  },
-  featureBox: {
-    minHeight: 46,
-    borderWidth: 1,
-    borderRadius: 9,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
+  featureRow: {
+    minHeight: 40,
+    paddingVertical: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 4,
+    gap: 12,
   },
   featureTextWrap: {
     flex: 1,
@@ -304,21 +279,21 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   featureLabel: {
-    fontWeight: '700',
+    fontWeight: '600',
   },
   featureNote: {
-    lineHeight: 13,
+    lineHeight: 15,
   },
-  statusPill: {
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+  featureStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     flexShrink: 0,
+    minWidth: 62,
+    justifyContent: 'flex-end',
   },
   statusText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   addressRow: {
     flexDirection: 'row',

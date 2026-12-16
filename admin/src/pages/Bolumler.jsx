@@ -3,8 +3,10 @@
 DOSYA: admin/src/pages/Bolumler.jsx
 NE YAPAR?
   Yönetim panelindeki Bölümler sayfasıdır. Yüksekokulun 4 bölümünü (ve yeni
-  eklenenleri) listeler, düzenler ve siler. Koleksiyon boşsa varsayılan 4
-  bölümü otomatik Firestore'a yazar; eksik kalan varsa tek tıkla tamamlar.
+  eklenenleri) sade kartlar hâlinde listeler. "Yeni Bölüm" ve kartlardaki
+  "Düzenle" aynı formu ortadaki pencerede (FormModal) açar; silme iki
+  adımlıdır. Koleksiyon boşsa varsayılan 4 bölümü otomatik Firestore'a yazar;
+  eksik kalan varsa tek tıkla tamamlar.
 
 VERİ AKIŞI:
   - Firestore 'departments' koleksiyonu onSnapshot ile canlı dinlenir.
@@ -21,7 +23,23 @@ VERİ AKIŞI:
 
 import { useEffect, useState } from 'react'
 import { addDoc, collection, deleteDoc, doc, onSnapshot, updateDoc } from 'firebase/firestore'
-import AccordionSection from '../components/AccordionSection.jsx'
+import { Pencil, Plus } from 'lucide-react'
+import FormModal from '../components/FormModal.jsx'
+import PageHeader from '../components/PageHeader.jsx'
+import RecordCard from '../components/RecordCard.jsx'
+import StatusMessage from '../components/StatusMessage.jsx'
+import {
+  BTN_DANGER,
+  BTN_DANGER_ARMED,
+  BTN_PRIMARY,
+  BTN_SECONDARY,
+  BTN_SMALL,
+  CHIP_ACCENT,
+  FIELD,
+  HINT,
+  LABEL,
+  TEXTAREA,
+} from '../components/ui.js'
 import { db } from '../firebase.js'
 import {
   DEFAULT_DEPARTMENTS,
@@ -29,8 +47,6 @@ import {
   seedMissingDepartments,
 } from '../utils/seedDefaults.js'
 
-const FIELD =
-  'h-11 w-full rounded-md border border-slate-300 px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500'
 const EMPTY = { name: '', head: '', shortDesc: '', highlights: '' }
 
 function storedText(item, key, legacy) {
@@ -92,7 +108,7 @@ function payloadFrom(form) {
 function Fields({ form, onChange }) {
   return (
     <>
-      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+      <label className={LABEL}>
         Bölüm adı
         <input
           className={FIELD}
@@ -101,7 +117,7 @@ function Fields({ form, onChange }) {
           onChange={(event) => onChange('name', event.target.value)}
         />
       </label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+      <label className={LABEL}>
         Program başkanı
         <input
           className={FIELD}
@@ -110,29 +126,32 @@ function Fields({ form, onChange }) {
           onChange={(event) => onChange('head', event.target.value)}
         />
       </label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+      <label className={LABEL}>
         Kısa açıklama
         <textarea
-          className={`${FIELD} min-h-24 py-2`}
+          className={`${TEXTAREA} min-h-24`}
           value={form.shortDesc}
           maxLength={400}
           onChange={(event) => onChange('shortDesc', event.target.value)}
         />
       </label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-        Bölüm Özellikleri ve Değerleri (Her satıra bir madde yazın)
+      <label className={LABEL}>
+        Bölüm özellikleri ve değerleri
         <textarea
-          className={`${FIELD} min-h-36 py-2`}
+          className={`${TEXTAREA} min-h-36`}
           value={form.highlights}
           maxLength={4000}
           onChange={(event) => onChange('highlights', event.target.value)}
         />
+        <span className={HINT}>Her satıra bir madde yazın.</span>
       </label>
     </>
   )
 }
 
 function DepartmentRecord({ item, onNotice }) {
+  const [open, setOpen] = useState(false)
+  const [dirty, setDirty] = useState(false)
   const [form, setForm] = useState(() => toForm(item))
   const [saving, setSaving] = useState(false)
   const [pendingDelete, setPendingDelete] = useState(false)
@@ -140,7 +159,15 @@ function DepartmentRecord({ item, onNotice }) {
 
   function setField(key, value) {
     setError('')
+    setDirty(true)
     setForm((current) => ({ ...current, [key]: value }))
+  }
+
+  function openEditor() {
+    setForm(toForm(item))
+    setError('')
+    setDirty(false)
+    setOpen(true)
   }
 
   async function handleSave(event) {
@@ -155,6 +182,8 @@ function DepartmentRecord({ item, onNotice }) {
       await updateDoc(doc(db, 'departments', item.id), payload)
       onNotice('Başarıyla Güncellendi')
       setError('')
+      setDirty(false)
+      setOpen(false)
     } catch (err) {
       setError(writeError(err?.code))
     } finally {
@@ -175,41 +204,53 @@ function DepartmentRecord({ item, onNotice }) {
     }
   }
 
+  const highlightCount = readHighlights(item.highlights).length
+  const meta = [storedText(item, 'shortDesc', 'aciklama'), highlightCount ? `${highlightCount} madde` : '']
+    .filter(Boolean)
+    .join(' · ')
+
   return (
-    <AccordionSection
+    <RecordCard
       title={storedText(item, 'name', 'ad') || 'Adsız bölüm'}
-      badge={storedText(item, 'head', 'baskan') || 'Yayında'}
-    >
-      <form className="flex flex-col gap-4" onSubmit={handleSave}>
-        <Fields form={form} onChange={setField} />
-        {error ? (
-          <p className="text-sm font-medium text-red-700" role="alert">
-            {error}
-          </p>
-        ) : null}
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="submit"
-            disabled={saving}
-            className="h-11 rounded-md bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60"
-          >
-            {saving ? 'Kaydediliyor' : 'Değişiklikleri Kaydet'}
+      badges={<span className={CHIP_ACCENT}>{storedText(item, 'head', 'baskan') || 'Yayında'}</span>}
+      meta={meta}
+      actions={
+        <>
+          <button type="button" className={BTN_SMALL} onClick={openEditor}>
+            <Pencil size={14} aria-hidden="true" /> Düzenle
           </button>
-          <button
-            type="button"
-            className="h-11 rounded-md bg-red-700 px-4 text-sm font-semibold text-white hover:bg-red-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            onClick={handleDelete}
-          >
+          <button type="button" className={pendingDelete ? BTN_DANGER_ARMED : BTN_DANGER} onClick={handleDelete}>
             {pendingDelete ? 'Silmeyi onayla' : 'Sil'}
           </button>
+        </>
+      }
+    >
+      {error && !open ? (
+        <div className="mt-3">
+          <StatusMessage tone="error">{error}</StatusMessage>
         </div>
-      </form>
-    </AccordionSection>
+      ) : null}
+      <FormModal
+        open={open}
+        title="Bölümü düzenle"
+        onClose={() => setOpen(false)}
+        onSubmit={handleSave}
+        submitLabel="Değişiklikleri Kaydet"
+        savingLabel="Kaydediliyor"
+        saving={saving}
+        dirty={dirty}
+      >
+        <Fields form={form} onChange={setField} />
+        <StatusMessage tone="error">{error}</StatusMessage>
+      </FormModal>
+    </RecordCard>
   )
 }
 
 export default function Bolumler() {
   const [form, setForm] = useState(EMPTY)
+  const [createOpen, setCreateOpen] = useState(false)
+  const [createDirty, setCreateDirty] = useState(false)
   const [items, setItems] = useState([])
   const [loadError, setLoadError] = useState('')
   const [formError, setFormError] = useState('')
@@ -256,6 +297,8 @@ export default function Bolumler() {
       setForm(EMPTY)
       setNotice('Başarıyla Eklendi')
       setFormError('')
+      setCreateDirty(false)
+      setCreateOpen(false)
     } catch (err) {
       setFormError(writeError(err?.code))
     } finally {
@@ -280,67 +323,64 @@ export default function Bolumler() {
   const hasMissingDefault = DEFAULT_DEPARTMENTS.some((dept) => !existingIds.has(dept.id))
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <h1 className="text-2xl font-semibold text-primary">Bölümler</h1>
-          <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
-            {items.length} kayıtlı
-          </span>
-        </div>
+    <div className="mx-auto flex max-w-4xl flex-col gap-5">
+      <PageHeader
+        title="Bölümler"
+        count={`${items.length} kayıtlı`}
+        description="Kayıtlar mobil uygulamadaki Bölümlerimiz ekranına anında yansır."
+      >
         {hasMissingDefault ? (
-          <button
-            type="button"
-            onClick={handleSeedDefaults}
-            disabled={seeding}
-            className="h-9 rounded-md border border-primary/30 bg-white px-3 text-xs font-semibold text-primary hover:bg-slate-50 disabled:opacity-60"
-          >
+          <button type="button" onClick={handleSeedDefaults} disabled={seeding} className={BTN_SECONDARY}>
             {seeding ? 'Ekleniyor...' : 'Varsayılan 4 Bölümü Ekle'}
           </button>
         ) : null}
-      </div>
+        <button
+          type="button"
+          className={BTN_PRIMARY}
+          onClick={() => {
+            setFormError('')
+            setCreateOpen(true)
+          }}
+        >
+          <Plus size={16} aria-hidden="true" /> Yeni Bölüm
+        </button>
+      </PageHeader>
 
-      {notice ? (
-        <p className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm font-medium text-green-800" role="status">
-          {notice}
-        </p>
-      ) : null}
-      {loadError ? (
-        <p className="text-sm font-medium text-red-700" role="alert">
-          {loadError}
-        </p>
-      ) : null}
-
-      <AccordionSection title="+ Yeni Bölüm Ekle">
-        <form className="flex flex-col gap-4" onSubmit={handleCreate}>
-          <Fields
-            form={form}
-            onChange={(key, value) => {
-              setFormError('')
-              setForm((current) => ({ ...current, [key]: value }))
-            }}
-          />
-          {formError ? (
-            <p className="text-sm font-medium text-red-700" role="alert">
-              {formError}
-            </p>
-          ) : null}
-          <button
-            type="submit"
-            disabled={saving}
-            className="h-11 rounded-md bg-primary text-sm font-semibold text-white hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60"
-          >
-            {saving ? 'Kaydediliyor' : 'Bölümü kaydet'}
-          </button>
-        </form>
-      </AccordionSection>
+      <StatusMessage tone="success">{notice}</StatusMessage>
+      <StatusMessage tone="error">{loadError}</StatusMessage>
 
       {items.length === 0 && !loadError ? (
-        <p className="text-sm text-slate-600">Varsayılan 4 bölüm yükleniyor...</p>
+        <p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-600">
+          Varsayılan 4 bölüm yükleniyor...
+        </p>
       ) : null}
-      {items.map((item) => (
-        <DepartmentRecord key={item.id} item={item} onNotice={setNotice} />
-      ))}
+      <ul className="flex flex-col gap-3">
+        {items.map((item) => (
+          <DepartmentRecord key={item.id} item={item} onNotice={setNotice} />
+        ))}
+      </ul>
+
+      <FormModal
+        open={createOpen}
+        title="Yeni bölüm"
+        description="Bölüm adı zorunludur."
+        onClose={() => setCreateOpen(false)}
+        onSubmit={handleCreate}
+        submitLabel="Bölümü kaydet"
+        savingLabel="Kaydediliyor"
+        saving={saving}
+        dirty={createDirty}
+      >
+        <Fields
+          form={form}
+          onChange={(key, value) => {
+            setFormError('')
+            setCreateDirty(true)
+            setForm((current) => ({ ...current, [key]: value }))
+          }}
+        />
+        <StatusMessage tone="error">{formError}</StatusMessage>
+      </FormModal>
     </div>
   )
 }

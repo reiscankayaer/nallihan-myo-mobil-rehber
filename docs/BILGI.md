@@ -1,5 +1,17 @@
 # /docs — Şemalar ve sunum notları
 
+> **Not (16.12.2026):** Aşağıdaki şema, Faz 0'da yazılan ilk taslaktır ve bu hâliyle hiç kurulmadı (`kurum`, `programlar`, `mekanlar`, `yurtlar`, `yerler`, `ulasim`, `acilNumaralar` koleksiyonları yoktur; `aramaAnahtarlari` de kullanılmaz). Gerçekte kullanılan koleksiyonlar şunlardır; alan adları yönetim paneli kodundan alınmıştır:
+>
+> - `duyurular/{id}`: `baslik`, `ozet`, `govde`, `link`, `gorsel`, `acil`, `hedef`, `yayinda`, `yayinTarihi`, `createdAtMs`.
+> - `departments/{id}`: `name`, `head`, `shortDesc`, `highlights[]`, `createdAtMs`.
+> - `dormitories/{id}`: `name`, `type`, `phone`, `mapUrl`, `address`, `features`, `capacityNote`, `note`, `status`, `createdAtMs`. Panel yazar; mobil uygulama henüz okumaz (yurt ekranı yerel `dormsData.js` kullanır).
+> - `staff/{id}`: `category` (`yonetim` / `akademisyen`), `title`, `name`, `roleTitle`, `department`, `extension`, `email`, `avesisUrl`, `order`, `createdAtMs`.
+> - `transportation/{id}`: sefer belgesi başına bir kayıt (ör. `ankara-ego-677`): `cityKey`, `cityLabel`, `serviceType`, `companyName`, `routeSummary`, `activeDays`, `weekdayFromNallihan`, `weekdayToNallihan`, `weekendFromNallihan`, `weekendToNallihan`, `studentPrice`, `civilPrice`, `phones`, `notes`, `posterImage`, `isVisible`, `updatedAt`. Eski `ego677` / `ota577` belgeleri (`nallihanDeparture`, `ankaraDeparture`, `estimatedDuration`) hâlâ okunur ama panelden yazılmaz.
+> - `dining/info` (ücretler: `studentLunch`, `studentDinner`, `facultyMember`, `otherAcademic`, `civilServant`, `worker`, `guest`, `updatedAt`) ve `dining/menu_YYYY-MM` (`monthKey`, `monthLabel`, `days`, `updatedAt`).
+> - `academicCalendar/current`: `title`, `sourceName`, `events[]`, `imageData`, `updatedAt`.
+> - `settings/contact` (`studentAffairsPhone`, `schoolPhone`, `schoolEmail`, `address`, `obsUrl`, `appShareUrl`, `yoklamaUrl`, `updatedAt`) ve `settings/citySlides` (`slides[]`, `updatedAt`).
+> - `places/{id}`: `name`, `categoryKey`, `categoryLabel`, `distanceLabel`, `tags`, `latitude`, `longitude`, `customDescription`, `studentTip`, `photos`, `customImage`, `isVisible`, `createdAt`, `updatedAt`.
+
 Bu klasör, kodun yanında durması gereken ve jürinin kod okumadan da izleyebileceği belgelerin yeridir.
 
 - Firestore veri şeması ve güvenlik kurallarının gerekçesi
@@ -135,6 +147,6 @@ v1 editoryal tarifedir. Saatler metindir. Dış ulaşım API'si, anahtar yöneti
 
 ## Güvenlik kuralı taslağı
 
-Okunacak ilke şudur. Herkes okuyabilir. Yazma, yalnızca `admin` özel hakkı taşıyan oturumlara açıktır. Doğrulama alan türlerini de reddeder: zorunlu alan boşsa veya `tur` değeri listedeki dışında ise yazma kabul edilmez. Kuralın kendisi kod aşamasında `firestore.rules` olarak yazılır ve bu klasöre gerekçesiyle birlikte not düşülür.
+Bu paragraf ilk taslaktaki doğrulamalı kuralı anlatıyordu; geçerli durum `firestore.rules` dosyasındadır. Gerçek kural şudur: `duyurular`, `departments`, `dormitories`, `staff`, `transportation`, `dining`, `academicCalendar`, `settings` ve `places` koleksiyonlarını herkes okuyabilir (`allow read: if true`). Yazma yalnızca oturum açmış ve hesabında `admin: true` özel hakkı (custom claim) bulunan kullanıcılara açıktır. Alan doğrulaması yoktur: zorunlu alan veya `tur` değeri gibi kontroller kurallarda değil, panel formlarında yapılır. Listede olmayan her koleksiyona erişim kapalıdır.
 
 Kurumun logo ve metinleri, idarenin kullanım izniyle panele girer. Uygulama okul sitesini kazımaz.

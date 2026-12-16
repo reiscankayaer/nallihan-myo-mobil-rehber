@@ -1,6 +1,7 @@
 /*
 MİMARİ AÇIKLAMA
-Ayarlar, /ayarlar adresindedir. Üst kart settings/contact belgesini
+Ayarlar, /ayarlar adresindedir. Sayfa tek bir ayar formudur; bu yüzden
+ekleme penceresi kullanılmaz, iki kart her zaman açık durur. Üst kart settings/contact belgesini
 yazar. Alanlar öğrenci işleri telefonu, santral, kurumsal e-posta,
 adres, OBS linki ve Burdayım yoklama sistemi adresidir. Alt kart Firebase Authentication şifresini
 değiştirir. En altta sürüm şeridi durur. Çıkış hâlâ üst çubuktadır.
@@ -11,7 +12,9 @@ Yeni şifreden önce mevcut şifre ile oturum tazelenir. Şifre state'te
 durur ve başarıdan sonra silinir. Ham Firebase metni ekrana basılmaz.
 OBS linki boş kalabilir. Doluysa yalnızca http veya https kabul edilir.
 Yoklama adresi boş kalabilir. Doluysa yalnızca https kabul edilir, çünkü
-telefon kamerası güvenli olmayan adreste açılmaz.
+telefon kamerası güvenli olmayan adreste açılmaz. Ayrıca yalnız
+burdayimapp.vercel.app veya ankara.edu.tr alan adları kabul edilir; mobil
+uygulama başka alan adını açmaz (utils/attendanceHost.js).
 
 REAL-TIME VERİ YÖNETİMİ
 settings/contact onSnapshot ile dinlenir. Personel yazmaya başlamadan
@@ -22,12 +25,13 @@ saniye durur.
 import { useEffect, useRef, useState } from 'react'
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth'
 import { doc, onSnapshot, setDoc } from 'firebase/firestore'
-import AccordionSection from '../components/AccordionSection.jsx'
+import PageHeader from '../components/PageHeader.jsx'
+import StatusMessage from '../components/StatusMessage.jsx'
+import { BTN_PRIMARY, CARD, FIELD, HINT, LABEL, TEXTAREA } from '../components/ui.js'
 import { db } from '../firebase.js'
 import { useAuth } from '../context/auth-state.js'
+import { isAllowedAttendanceUrl } from '../utils/attendanceHost.js'
 
-const FIELD =
-  'h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500'
 const DEFAULT_OBS = 'https://obs.ankara.edu.tr'
 const DEFAULT_SHARE_URL = 'https://nallihan-myo-mobil-rehber-mobile.vercel.app'
 const CONTACT_REF = doc(db, 'settings', 'contact')
@@ -157,6 +161,10 @@ export default function Ayarlar() {
       setContactError('Yoklama adresi boş kalabilir. Doluysa https ile başlamalıdır.')
       return
     }
+    if (yoklamaUrl && !isAllowedAttendanceUrl(yoklamaUrl)) {
+      setContactError('Yoklama adresi yalnızca burdayimapp.vercel.app veya ankara.edu.tr alan adlarında olabilir.')
+      return
+    }
     setContactSaving(true)
     try {
       await setDoc(
@@ -220,11 +228,16 @@ export default function Ayarlar() {
   }
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-3">
-      <h1 className="text-2xl font-semibold text-primary">Ayarlar</h1>
-      <AccordionSection title="Okul ve Öğrenci İşleri İletişim Bilgileri">
-        <form className="flex flex-col gap-4" onSubmit={handleContact}>
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+    <div className="mx-auto flex max-w-4xl flex-col gap-5">
+      <PageHeader title="Ayarlar" description="Mobil uygulamada görünen iletişim bilgileri, bağlantılar ve yönetici şifresi." />
+
+      <section className={`${CARD} p-5`}>
+        <div className="border-b border-slate-100 pb-4">
+          <h2 className="text-base font-semibold text-primary">Okul ve öğrenci işleri iletişim bilgileri</h2>
+          <p className="mt-0.5 text-sm text-slate-600">Kaydedince mobil uygulamadaki iletişim ve kısayol ekranlarına yansır.</p>
+        </div>
+        <form className="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={handleContact}>
+          <label className={LABEL}>
             Öğrenci İşleri Telefonu
             <input
               className={FIELD}
@@ -235,7 +248,7 @@ export default function Ayarlar() {
               onChange={(event) => setContactField('studentAffairsPhone', event.target.value)}
             />
           </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+          <label className={LABEL}>
             Okul Santral Telefonu
             <input
               className={FIELD}
@@ -247,7 +260,7 @@ export default function Ayarlar() {
               onChange={(event) => setContactField('schoolPhone', event.target.value)}
             />
           </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+          <label className={`${LABEL} sm:col-span-2`}>
             Kurumsal E-posta
             <input
               className={FIELD}
@@ -259,16 +272,16 @@ export default function Ayarlar() {
               onChange={(event) => setContactField('schoolEmail', event.target.value)}
             />
           </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+          <label className={`${LABEL} sm:col-span-2`}>
             Okul Adresi
             <textarea
-              className={`${FIELD} min-h-24 py-2`}
+              className={`${TEXTAREA} min-h-24`}
               value={contact.address}
               maxLength={240}
               onChange={(event) => setContactField('address', event.target.value)}
             />
           </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+          <label className={LABEL}>
             Hızlı Kısayol Resmi Site Linki
             <input
               className={FIELD}
@@ -279,7 +292,7 @@ export default function Ayarlar() {
               onChange={(event) => setContactField('obsUrl', event.target.value)}
             />
           </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+          <label className={LABEL}>
             Uygulama Paylaşım Linki (Arkadaşınla Paylaş)
             <input
               className={FIELD}
@@ -291,7 +304,7 @@ export default function Ayarlar() {
               onChange={(event) => setContactField('appShareUrl', event.target.value)}
             />
           </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+          <label className={`${LABEL} sm:col-span-2`}>
             Yoklama Sistemi Adresi (BurdayımAPP)
             <input
               className={FIELD}
@@ -302,33 +315,27 @@ export default function Ayarlar() {
               maxLength={300}
               onChange={(event) => setContactField('yoklamaUrl', event.target.value)}
             />
-            <span className="text-xs font-normal text-slate-500">
-              Telefonunda BurdayımAPP yüklü olmayanlara ve web sürümünde bu adres açılır. Boşsa sekmede “çok yakında” yazar.
+            <span className={HINT}>
+              Telefonunda BurdayımAPP yüklü olmayanlara ve web sürümünde bu adres açılır. Yalnızca burdayimapp.vercel.app veya ankara.edu.tr alan adları kabul edilir. Boşsa uygulamanın varsayılan yoklama adresi açılır.
             </span>
           </label>
-          {contactError ? (
-            <p className="text-sm font-medium text-red-700" role="alert">
-              {contactError}
-            </p>
-          ) : null}
-          {contactNotice ? (
-            <p className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm font-medium text-green-800" role="status">
-              {contactNotice}
-            </p>
-          ) : null}
-          <button
-            type="submit"
-            disabled={contactSaving}
-            className="h-11 rounded-md bg-primary text-sm font-semibold text-white hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60"
-          >
-            {contactSaving ? 'Kaydediliyor' : 'İletişim bilgilerini kaydet'}
-          </button>
+          <div className="flex flex-col gap-3 sm:col-span-2">
+            <StatusMessage tone="error">{contactError}</StatusMessage>
+            <StatusMessage tone="success">{contactNotice}</StatusMessage>
+            <button type="submit" disabled={contactSaving} className={`${BTN_PRIMARY} sm:self-end`}>
+              {contactSaving ? 'Kaydediliyor' : 'İletişim bilgilerini kaydet'}
+            </button>
+          </div>
         </form>
-      </AccordionSection>
+      </section>
 
-      <AccordionSection title="Yönetici Şifresini Değiştir">
-        <form className="flex flex-col gap-4" onSubmit={handlePassword}>
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+      <section className={`${CARD} p-5`}>
+        <div className="border-b border-slate-100 pb-4">
+          <h2 className="text-base font-semibold text-primary">Yönetici şifresini değiştir</h2>
+          <p className="mt-0.5 text-sm text-slate-600">Yeni şifre en az 6 karakter olmalı ve mevcut şifreden farklı olmalıdır.</p>
+        </div>
+        <form className="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={handlePassword}>
+          <label className={`${LABEL} sm:col-span-2`}>
             Mevcut Şifre
             <input
               className={FIELD}
@@ -340,7 +347,7 @@ export default function Ayarlar() {
               onChange={(event) => setCurrentPassword(event.target.value)}
             />
           </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+          <label className={LABEL}>
             Yeni Şifre
             <input
               className={FIELD}
@@ -353,7 +360,7 @@ export default function Ayarlar() {
               onChange={(event) => setNextPassword(event.target.value)}
             />
           </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+          <label className={LABEL}>
             Yeni Şifre (Tekrar)
             <input
               className={FIELD}
@@ -366,29 +373,17 @@ export default function Ayarlar() {
               onChange={(event) => setRepeatPassword(event.target.value)}
             />
           </label>
-          {passwordErrorText ? (
-            <p className="text-sm font-medium text-red-700" role="alert">
-              {passwordErrorText}
-            </p>
-          ) : null}
-          {passwordNotice ? (
-            <p className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm font-medium text-green-800" role="status">
-              {passwordNotice}
-            </p>
-          ) : null}
-          <button
-            type="submit"
-            disabled={passwordSaving}
-            className="h-11 rounded-md bg-primary text-sm font-semibold text-white hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60"
-          >
-            {passwordSaving ? 'Kaydediliyor' : 'Şifreyi güncelle'}
-          </button>
+          <div className="flex flex-col gap-3 sm:col-span-2">
+            <StatusMessage tone="error">{passwordErrorText}</StatusMessage>
+            <StatusMessage tone="success">{passwordNotice}</StatusMessage>
+            <button type="submit" disabled={passwordSaving} className={`${BTN_PRIMARY} sm:self-end`}>
+              {passwordSaving ? 'Kaydediliyor' : 'Şifreyi güncelle'}
+            </button>
+          </div>
         </form>
-      </AccordionSection>
+      </section>
 
-      <p className="rounded-md border border-slate-200 border-t-2 border-t-secondary bg-white px-4 py-3 text-sm text-slate-600">
-        Nallıhan MYO Yönetim Paneli v1.0.0
-      </p>
+      <p className="text-center text-xs text-slate-500">Nallıhan MYO Yönetim Paneli v1.0.0</p>
     </div>
   )
 }

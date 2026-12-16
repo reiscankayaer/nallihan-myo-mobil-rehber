@@ -5,7 +5,8 @@ NE YAPAR?
   Şehrimiz ana sekmesidir. En üstte Nallıhan fotoğraf şeridi (CityHeroSlider),
   hemen altında tek satırda 3 eşit bölmeli kategori çubuğu (Ulaşım & Otogar,
   Sosyal Yaşam & Spor, Gezilecek Yerler), ortada seçili kategoriye ait mekan
-  kartları ve en altta 360° Sanal Tur bilgilendirme kartı yer alır.
+  kartları yer alır. Renkler Ankara Üniversitesi lacivert/altın paletinden
+  ve tema (useTheme) değerlerinden gelir; açık ve koyu modda okunur.
 
 VERİ AKIŞI:
   - CITY_CATEGORIES, CITY_SLIDES ve filterCityPlaces() (cityData.js) üzerinden
@@ -19,11 +20,13 @@ VERİ AKIŞI:
   - TransportDoor: /ulasim detay ekranına yönlendiren canlı otobüs kapısı.
   - iconForCategory(category): Ulaşım için otobüs, Sosyal Yaşam için insan grubu,
     Gezilecek Yerler için dağ (image-filter-hdr) ikonunu döner.
+  - FilterChip: Gezi filtresi ve ulaşım şehri seçiminde kullanılan sade seçim
+    düğmesi (seçili: lacivert/altın, seçili değil: ince çerçeve).
 ================================================================================
 */
 
 import { useMemo, useState } from 'react';
-import {Alert, Platform, StyleSheet, Text, View, ScrollView} from 'react-native';
+import { StyleSheet, Text, View, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -83,12 +86,40 @@ function TransportDoor() {
   );
 }
 
-function showTourMessage(onWeb) {
-  if (Platform.OS === 'web') {
-    onWeb();
-    return;
-  }
-  Alert.alert('360° Sanal Tur', 'Kampüs ve çarşı sanal tur modülü hazırlanıyor.');
+/*
+  Filtre / şehir seçimi için sade düğme. Seçili olan açık modda lacivert zemin
+  + altın yazı, koyu modda altın zemin + lacivert yazı alır; seçili olmayan
+  yalnızca ince tema çerçevesiyle durur.
+*/
+function FilterChip({ label, active, onPress }) {
+  const { colors, isDark, scaleFont } = useTheme();
+  const activeBg = isDark ? colors.accent : '#12234A';
+  const activeFg = isDark ? '#0B1633' : '#F8FAFC';
+
+  return (
+    <ScalePressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      style={[
+        styles.chip,
+        {
+          backgroundColor: active ? activeBg : 'transparent',
+          borderColor: active ? activeBg : colors.border,
+        },
+      ]}
+    >
+      <Text
+        style={{
+          color: active ? activeFg : colors.textSecondary,
+          fontSize: scaleFont(12.5),
+          fontWeight: active ? '700' : '600',
+        }}
+      >
+        {label}
+      </Text>
+    </ScalePressable>
+  );
 }
 
 /*
@@ -162,7 +193,6 @@ export default function SehirScreen() {
   const { colors, scaleFont } = useTheme();
   const [category, setCategory] = useState('transport');
   const heroSlides = useFirestoreCitySlides();
-  const [tourNote, setTourNote] = useState(false);
   const [tourismFilter, setTourismFilter] = useState('all');
   const [transportCity, setTransportCity] = useState('all');
   const remoteTransportRoutes = useFirestoreTransportRoutes();
@@ -183,11 +213,12 @@ export default function SehirScreen() {
     <ScreenFrame>
       {/* 1) Nallıhan Fotoğraf Şeridi */}
       <CityHeroSlider slides={heroSlides} />
+      {/* Fotoğrafın altında ince lacivert-altın çizgi */}
       <LinearGradient
-        colors={['#3B2212', '#8C5930', '#C48D4F', '#8C5930', '#3B2212']}
+        colors={['#0B2A5B', '#DFC070', '#0B2A5B']}
         start={{ x: 0, y: 0.5 }}
         end={{ x: 1, y: 0.5 }}
-        style={{ height: 4, borderRadius: 2, marginTop: -4, marginBottom: 10 }}
+        style={styles.heroLine}
       />
 
       {/* 2) Fotoğrafın Hemen Altında 3 Eşit Bölmeli Kategori Çubuğu */}
@@ -202,33 +233,14 @@ export default function SehirScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ gap: 8, paddingBottom: 12 }}
         >
-          {TOURISM_FILTERS.map((f) => {
-            const active = tourismFilter === f.id;
-            return (
-              <ScalePressable
-                key={f.id}
-                onPress={() => setTourismFilter(f.id)}
-                style={{
-                  paddingHorizontal: 14,
-                  paddingVertical: 8,
-                  borderRadius: 999,
-                  borderWidth: 1,
-                  backgroundColor: active ? '#4A2C19' : 'rgba(42, 26, 16, 0.45)',
-                  borderColor: active ? '#DFC070' : 'rgba(205, 162, 92, 0.35)',
-                }}
-              >
-                <Text
-                  style={{
-                    color: active ? '#FDF6E9' : '#D4C2AE',
-                    fontSize: scaleFont(12.5),
-                    fontWeight: active ? '700' : '600',
-                  }}
-                >
-                  {f.label}
-                </Text>
-              </ScalePressable>
-            );
-          })}
+          {TOURISM_FILTERS.map((f) => (
+            <FilterChip
+              key={f.id}
+              label={f.label}
+              active={tourismFilter === f.id}
+              onPress={() => setTourismFilter(f.id)}
+            />
+          ))}
         </ScrollView>
       ) : null}
 
@@ -239,47 +251,25 @@ export default function SehirScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{ gap: 8, paddingBottom: 4 }}
           >
-            {TRANSPORT_CITIES.map((c) => {
-              const active = transportCity === c.id;
-              return (
-                <ScalePressable
-                  key={c.id}
-                  onPress={() => setTransportCity(c.id)}
-                  style={{
-                    paddingHorizontal: 14,
-                    paddingVertical: 8,
-                    borderRadius: 999,
-                    borderWidth: 1,
-                    backgroundColor: active ? '#4A2C19' : 'rgba(42, 26, 16, 0.45)',
-                    borderColor: active ? '#DFC070' : 'rgba(205, 162, 92, 0.35)',
-                  }}
-                >
-                  <Text
-                    style={{
-                      color: active ? '#FDF6E9' : '#D4C2AE',
-                      fontSize: scaleFont(12.5),
-                      fontWeight: active ? '700' : '600',
-                    }}
-                  >
-                    {c.label}
-                  </Text>
-                </ScalePressable>
-              );
-            })}
+            {TRANSPORT_CITIES.map((c) => (
+              <FilterChip
+                key={c.id}
+                label={c.label}
+                active={transportCity === c.id}
+                onPress={() => setTransportCity(c.id)}
+              />
+            ))}
           </ScrollView>
 
           {transportCity !== 'all' && transportCity !== 'ankara' ? (
             <View
-              style={{
-                borderRadius: 10,
-                borderWidth: 1,
-                borderColor: 'rgba(223, 192, 112, 0.32)',
-                backgroundColor: 'rgba(74, 44, 25, 0.35)',
-                paddingHorizontal: 12,
-                paddingVertical: 8,
-              }}
+              style={[
+                styles.infoBox,
+                { borderColor: colors.border, backgroundColor: colors.accentSoft },
+              ]}
             >
-              <Text style={{ color: '#E8D5BA', fontSize: scaleFont(12) }}>
+              <Ionicons name="information-circle-outline" size={16} color={colors.accent} />
+              <Text style={[styles.infoText, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
                 Bu hatta EGO otobüsü bulunmaz; yalnızca özel seyahat firmaları hizmet verir.
               </Text>
             </View>
@@ -299,48 +289,6 @@ export default function SehirScreen() {
         places.map((place) => <CityPlaceCard key={place.id} place={place} />)
       )}
 
-      {/* 4) Alt Bölümde 360° Sanal Tur (Yakında) Kartı */}
-      <ScalePressable
-        accessibilityRole="button"
-        accessibilityLabel="Kampüs ve çarşı 360 derece sanal tur, yakında"
-        onPress={() => showTourMessage(() => setTourNote((v) => !v))}
-        scaleTo={0.98}
-        style={styles.tourWrap}
-      >
-        <LinearGradient
-          colors={['#0E1C3D', '#162C5B', '#1E3A73']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.tour}
-        >
-          <View style={styles.tourIconBox}>
-            <Ionicons name="scan-outline" size={24} color="#DFC070" />
-          </View>
-          <View style={styles.tourText}>
-            <Text style={styles.tourEyebrow}>YAKINDA</Text>
-            <Text style={[styles.tourTitle, { fontSize: scaleFont(15) }]}>
-              Kampüs & Çarşı 360° Sanal Tur
-            </Text>
-            <Text style={[styles.tourLead, { fontSize: scaleFont(12) }]}>
-              360° çekimler tamamlandığında buradan gezilebilecek.
-            </Text>
-          </View>
-        </LinearGradient>
-      </ScalePressable>
-
-      {tourNote ? (
-        <View
-          style={[
-            styles.tourNoteBox,
-            { backgroundColor: colors.card, borderColor: colors.accent },
-          ]}
-        >
-          <Ionicons name="information-circle-outline" size={16} color={colors.accent} />
-          <Text style={[styles.tourNote, { color: colors.textPrimary, fontSize: scaleFont(13) }]}>
-            Sanal tur modülü hazırlanıyor.
-          </Text>
-        </View>
-      ) : null}
     </ScreenFrame>
   );
 }
@@ -408,59 +356,30 @@ const styles = StyleSheet.create({
   doorLead: {
     lineHeight: 17,
   },
-  tourWrap: {
-    width: '100%',
+  heroLine: {
+    height: 3,
+    borderRadius: 2,
+    marginTop: -3,
+    marginBottom: 10,
   },
-  tour: {
-    minHeight: 76,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: 'rgba(223, 192, 112, 0.5)',
+  chip: {
     paddingHorizontal: 14,
-    paddingVertical: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  tourIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: 'rgba(223, 192, 112, 0.14)',
+    paddingVertical: 8,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: 'rgba(223, 192, 112, 0.4)',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  tourText: {
-    flex: 1,
-    gap: 2,
-  },
-  tourEyebrow: {
-    color: '#DFC070',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.3,
-  },
-  tourTitle: {
-    color: '#FFFFFF',
-    fontWeight: '800',
-  },
-  tourLead: {
-    color: 'rgba(248, 250, 252, 0.82)',
-    lineHeight: 17,
-  },
-  tourNoteBox: {
-    borderWidth: 1,
+  infoBox: {
     borderRadius: 10,
+    borderWidth: 1,
     paddingHorizontal: 12,
-    paddingVertical: 9,
+    paddingVertical: 8,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  tourNote: {
-    fontWeight: '700',
+  infoText: {
+    flex: 1,
+    lineHeight: 17,
   },
   empty: {
     lineHeight: 22,

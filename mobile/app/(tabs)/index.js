@@ -10,7 +10,8 @@ VERİ AKIŞI:
   - settings/contact, dining/info, dining/menu_YYYY-MM ve duyurular belgeleri
     useFirestoreWithCache ile canlı + çevrimdışı önbellekli dinlenir.
   - İnternet yoksa veya ilgili ay yüklenmediyse DECEMBER_2026_MENU yedeği
-    devreye girer; böylece ana sayfa hiçbir zaman boş görünmez.
+    yalnızca kendi ayında (Aralık 2026) devreye girer (pickMenu); diğer
+    aylarda menü kartı "menü henüz yüklenmedi" bilgisini gösterir.
 
 ÖNEMLİ BİLEŞENLER:
   - AnnouncementCards: İlk 4 güncel duyuruyu gösterir (yüklenirken SkeletonCard).
@@ -41,6 +42,7 @@ import CampusSearch from "../../src/features/campus/CampusSearch";
 import CampusHeroSlider from "../../src/features/campus/CampusHeroSlider";
 import MonthlyMenuWidget from "../../src/features/dining/MonthlyMenuWidget";
 import { DECEMBER_2026_MENU } from "../../src/features/dining/december2026Menu";
+import { pickMenu } from "../../src/shared/utils/menuFallback";
 import GamesBanner from "../../src/features/games/GamesBanner";
 import InfoModal from "../../src/shared/components/InfoModal";
 import LogoWatermark from "../../src/shared/components/LogoWatermark";
@@ -241,7 +243,7 @@ function listenAnnouncements(onNext, onError) {
 }
 
 function AnnouncementCards({ items, ready, onOpen, onSeeAll }) {
-  const { colors, scaleFont } = useTheme();
+  const { colors, isDark, scaleFont } = useTheme();
   const visibleItems = items.slice(0, 3);
 
   return (
@@ -323,8 +325,18 @@ function AnnouncementCards({ items, ready, onOpen, onSeeAll }) {
                   <Text
                     numberOfLines={1}
                     style={{
-                      color: item.source === "myo" ? "#60A5FA" : item.source === "oidb" ? "#FBBF24" : colors.accent,
-                      backgroundColor: item.source === "myo" ? "rgba(29,78,216,0.16)" : item.source === "oidb" ? "rgba(180,83,9,0.18)" : colors.accentSoft,
+                      color:
+                        item.source === "myo"
+                          ? (isDark ? "#93C5FD" : "#0B2A5B")
+                          : item.source === "oidb"
+                            ? (isDark ? "#DFC070" : "#8A6D1A")
+                            : colors.accent,
+                      backgroundColor:
+                        item.source === "myo"
+                          ? (isDark ? "rgba(96,165,250,0.16)" : "rgba(11,42,91,0.10)")
+                          : item.source === "oidb"
+                            ? (isDark ? "rgba(223,192,112,0.18)" : "rgba(201,162,39,0.18)")
+                            : colors.accentSoft,
                       fontSize: scaleFont(10.5),
                       fontWeight: "700",
                       paddingHorizontal: 7,
@@ -465,9 +477,7 @@ export default function UniversitemizScreen() {
 
   const meal =
     dining.data && typeof dining.data === "object" ? dining.data : null;
-  const activeMenu = monthlyMenu.data?.days
-    ? monthlyMenu.data
-    : DECEMBER_2026_MENU;
+  const activeMenu = pickMenu(monthlyMenu.data, DECEMBER_2026_MENU);
   const news = useMemo(() => {
     const panelList = (Array.isArray(announcements.data) ? announcements.data : []).map((item) => ({
       ...item,

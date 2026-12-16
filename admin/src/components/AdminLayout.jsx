@@ -57,7 +57,7 @@ export default function AdminLayout() {
       <div className="relative min-h-screen md:pl-64">
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-10 flex items-center justify-center select-none md:pl-64"
+          className="pointer-events-none fixed inset-0 z-0 flex items-center justify-center select-none md:pl-64"
         >
           <img
             src="/ankara-logo.png"

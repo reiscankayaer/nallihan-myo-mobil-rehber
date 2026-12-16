@@ -1,3 +1,20 @@
+/*
+================================================================================
+DOSYA: admin/src/pages/Ulasim.jsx
+NE YAPAR?
+  Ulaşım ve sefer tarifeleri sayfasıdır. Hatlar şehir süzgeciyle sade kartlar
+  hâlinde listelenir; kartta yayında/gizli düğmesi, "Düzenle" ve "Sil" durur.
+  "Yeni Sefer Hattı" ve "Düzenle" aynı formu ortadaki pencerede (FormModal)
+  açar. Formdaki "Fotoğraf / Belge Seç" afiş veya belgeyi tarayıp
+  (parseScheduleFile) saat kutularını doldurur. Silme onay penceresi sorar.
+
+VERİ AKIŞI:
+  - 'transportation' koleksiyonu onSnapshot ile dinlenir (cityKey olanlar).
+  - Yeni hat setDoc ile `<şehir>-<firma-slug>` kimliğine, düzenleme updateDoc
+    ile yazılır. "Hazır 4 Şehir Tarifesini Yükle" yalnızca eksik STARTER_ROUTES
+    kayıtlarını ekler ve yalnızca düğmeye basılınca çalışır.
+================================================================================
+*/
 import { useEffect, useMemo, useState } from 'react'
 import {
   collection,
@@ -8,6 +25,27 @@ import {
   setDoc,
   updateDoc,
 } from 'firebase/firestore'
+import { Pencil, Plus } from 'lucide-react'
+import FormModal from '../components/FormModal.jsx'
+import PageHeader from '../components/PageHeader.jsx'
+import RecordCard from '../components/RecordCard.jsx'
+import StatusMessage from '../components/StatusMessage.jsx'
+import {
+  BTN_DANGER,
+  BTN_PRIMARY,
+  BTN_SECONDARY,
+  BTN_SMALL,
+  CHIP,
+  CHIP_ACCENT,
+  FIELD,
+  FILE_BUTTON,
+  HINT,
+  LABEL,
+  SUBTLE_BOX,
+  TEXTAREA,
+  filterButton,
+  visibilityButton,
+} from '../components/ui.js'
 import { db } from '../firebase.js'
 import { parseScheduleFile } from '../utils/scheduleParser.js'
 
@@ -123,9 +161,6 @@ const STARTER_ROUTES = [
   },
 ]
 
-const FIELD =
-  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-amber-700 focus:outline-none'
-
 function cityMeta(key) {
   return CITIES.find((c) => c.key === key) || CITIES[0]
 }
@@ -222,24 +257,22 @@ function RouteFormFields({ form, setForm, onError }) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <>
       {/* Fotoğraf & Belge Otomatik Okuyucu */}
-      <div className="rounded-xl border border-amber-300 bg-amber-50/80 p-3.5">
+      <div className={`${SUBTLE_BOX} flex flex-col gap-3`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-sm font-bold text-amber-950">
-              Fotoğraf veya Belgeden Otomatik Saat Oku
-            </p>
-            <p className="text-xs text-amber-900/80">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-slate-800">Fotoğraf veya belgeden otomatik saat oku</p>
+            <p className={HINT}>
               Tarife afişi (JPG, PNG, WebP) veya belge (PDF, TXT, CSV) yükleyin; saatler, günler ve telefonlar otomatik dolar.
             </p>
           </div>
-          <label className="cursor-pointer rounded-lg bg-amber-900 px-3.5 py-2 text-xs font-bold text-amber-50 hover:bg-amber-800">
+          <label className={FILE_BUTTON}>
             {scanning ? 'Taranıyor...' : 'Fotoğraf / Belge Seç'}
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp,application/pdf,.txt,.csv"
-              className="hidden"
+              className="sr-only"
               disabled={scanning}
               onChange={handleFileUpload}
             />
@@ -247,34 +280,30 @@ function RouteFormFields({ form, setForm, onError }) {
         </div>
 
         {scanStatus ? (
-          <p className="mt-2 rounded-lg bg-white/90 px-3 py-1.5 text-xs font-semibold text-amber-950">
+          <p className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700" role="status">
             {scanStatus}
           </p>
         ) : null}
 
         {form.posterImage ? (
-          <div className="mt-3 flex items-center gap-3">
+          <div className="flex items-center gap-3">
             <img
               src={form.posterImage}
               alt="Tarife afişi"
-              className="h-20 w-28 rounded-lg border border-amber-300 object-cover"
+              className="h-20 w-28 rounded-lg border border-slate-200 object-cover"
             />
-            <button
-              type="button"
-              onClick={() => setField('posterImage', '')}
-              className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
-            >
-              Afişi Kaldır
+            <button type="button" onClick={() => setField('posterImage', '')} className={BTN_DANGER}>
+              Afişi kaldır
             </button>
           </div>
         ) : null}
 
         {form.rawOcrText ? (
-          <details className="mt-2">
-            <summary className="cursor-pointer text-xs font-semibold text-amber-900">
+          <details>
+            <summary className="cursor-pointer text-xs font-semibold text-slate-700">
               Belgeden okunan ham metni göster
             </summary>
-            <pre className="mt-1 max-h-36 overflow-auto whitespace-pre-wrap rounded-lg border border-amber-200 bg-white p-2 text-[11px] text-slate-700">
+            <pre className="mt-1 max-h-36 overflow-auto whitespace-pre-wrap rounded-lg border border-slate-200 bg-white p-2 text-[11px] text-slate-700">
               {form.rawOcrText}
             </pre>
           </details>
@@ -282,8 +311,8 @@ function RouteFormFields({ form, setForm, onError }) {
       </div>
 
       {/* Şehir, Firma Türü, Ad */}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <label className={LABEL}>
           Güzergâh Şehri
           <select
             className={FIELD}
@@ -298,7 +327,7 @@ function RouteFormFields({ form, setForm, onError }) {
           </select>
         </label>
 
-        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+        <label className={LABEL}>
           Hat Türü {!meta.allowEgo ? '(Sadece Seyahat)' : ''}
           <select
             className={FIELD}
@@ -311,7 +340,7 @@ function RouteFormFields({ form, setForm, onError }) {
           </select>
         </label>
 
-        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+        <label className={`${LABEL} sm:col-span-2`}>
           Firma / Hat Adı
           <input
             className={FIELD}
@@ -320,10 +349,8 @@ function RouteFormFields({ form, setForm, onError }) {
             onChange={(e) => setField('companyName', e.target.value)}
           />
         </label>
-      </div>
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+        <label className={LABEL}>
           Sefer Günleri
           <input
             className={FIELD}
@@ -332,7 +359,7 @@ function RouteFormFields({ form, setForm, onError }) {
             onChange={(e) => setField('activeDays', e.target.value)}
           />
         </label>
-        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+        <label className={LABEL}>
           Güzergâh / Duraklar
           <input
             className={FIELD}
@@ -343,56 +370,56 @@ function RouteFormFields({ form, setForm, onError }) {
         </label>
       </div>
 
-      {/* Hafta İçi Saatleri */}
-      <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 md:grid-cols-2">
-        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-          Hafta İçi — Nallıhan’dan Kalkış
-          <textarea
-            rows={2}
-            className={FIELD}
-            value={form.weekdayFromNallihan}
-            placeholder="06:30, 08:45, 10:45, 14:30, 17:30"
-            onChange={(e) => setField('weekdayFromNallihan', e.target.value)}
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-          Hafta İçi — {meta.label}’dan Dönüş
-          <textarea
-            rows={2}
-            className={FIELD}
-            value={form.weekdayToNallihan}
-            placeholder="07:00, 11:00, 14:00, 16:00, 18:00"
-            onChange={(e) => setField('weekdayToNallihan', e.target.value)}
-          />
-        </label>
-      </div>
+      {/* Hafta İçi ve Hafta Sonu Saatleri */}
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-2 text-sm font-semibold text-slate-800">Sefer saatleri</legend>
+        <p className={`${HINT} -mt-1`}>Saatleri virgülle ayırın.</p>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <label className={LABEL}>
+            Hafta İçi — Nallıhan’dan Kalkış
+            <textarea
+              rows={2}
+              className={TEXTAREA}
+              value={form.weekdayFromNallihan}
+              placeholder="06:30, 08:45, 10:45, 14:30, 17:30"
+              onChange={(e) => setField('weekdayFromNallihan', e.target.value)}
+            />
+          </label>
+          <label className={LABEL}>
+            Hafta İçi — {meta.label}’dan Dönüş
+            <textarea
+              rows={2}
+              className={TEXTAREA}
+              value={form.weekdayToNallihan}
+              placeholder="07:00, 11:00, 14:00, 16:00, 18:00"
+              onChange={(e) => setField('weekdayToNallihan', e.target.value)}
+            />
+          </label>
+          <label className={LABEL}>
+            Hafta Sonu — Nallıhan’dan Kalkış
+            <textarea
+              rows={2}
+              className={TEXTAREA}
+              value={form.weekendFromNallihan}
+              placeholder="08:45, 10:45, 14:30, 17:30"
+              onChange={(e) => setField('weekendFromNallihan', e.target.value)}
+            />
+          </label>
+          <label className={LABEL}>
+            Hafta Sonu — {meta.label}’dan Dönüş
+            <textarea
+              rows={2}
+              className={TEXTAREA}
+              value={form.weekendToNallihan}
+              placeholder="Cumartesi: 08:00... | Pazar: 11:00..."
+              onChange={(e) => setField('weekendToNallihan', e.target.value)}
+            />
+          </label>
+        </div>
+      </fieldset>
 
-      {/* Hafta Sonu Saatleri */}
-      <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 md:grid-cols-2">
-        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-          Hafta Sonu — Nallıhan’dan Kalkış
-          <textarea
-            rows={2}
-            className={FIELD}
-            value={form.weekendFromNallihan}
-            placeholder="08:45, 10:45, 14:30, 17:30"
-            onChange={(e) => setField('weekendFromNallihan', e.target.value)}
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-          Hafta Sonu — {meta.label}’dan Dönüş
-          <textarea
-            rows={2}
-            className={FIELD}
-            value={form.weekendToNallihan}
-            placeholder="Cumartesi: 08:00... | Pazar: 11:00..."
-            onChange={(e) => setField('weekendToNallihan', e.target.value)}
-          />
-        </label>
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <label className={`${LABEL} sm:col-span-3`}>
           Telefon / Rezervasyon
           <input
             className={FIELD}
@@ -401,7 +428,7 @@ function RouteFormFields({ form, setForm, onError }) {
             onChange={(e) => setField('phones', e.target.value)}
           />
         </label>
-        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+        <label className={LABEL}>
           Öğrenci Ücreti (Opsiyonel)
           <input
             className={FIELD}
@@ -410,7 +437,7 @@ function RouteFormFields({ form, setForm, onError }) {
             onChange={(e) => setField('studentPrice', e.target.value)}
           />
         </label>
-        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+        <label className={LABEL}>
           Sivil Ücret (Opsiyonel)
           <input
             className={FIELD}
@@ -421,30 +448,48 @@ function RouteFormFields({ form, setForm, onError }) {
         </label>
       </div>
 
-      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+      <label className={LABEL}>
         Açıklama / Ödeme Notu
         <textarea
           rows={2}
-          className={FIELD}
+          className={TEXTAREA}
           value={form.notes}
           onChange={(e) => setField('notes', e.target.value)}
         />
       </label>
-    </div>
+    </>
   )
+}
+
+function formFromRoute(item) {
+  return {
+    ...emptyForm(item.cityKey || 'ankara'),
+    ...item,
+    serviceType: item.cityKey === 'ankara' && item.serviceType === 'ego' ? 'ego' : 'seyahat',
+  }
 }
 
 function RouteItem({ item, onNotice }) {
   const [open, setOpen] = useState(false)
+  const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [form, setForm] = useState(() => ({
-    ...emptyForm(item.cityKey || 'ankara'),
-    ...item,
-    serviceType: item.cityKey === 'ankara' && item.serviceType === 'ego' ? 'ego' : 'seyahat',
-  }))
+  const [form, setForm] = useState(() => formFromRoute(item))
 
   const isVisible = item.isVisible !== false
+  const isEgo = item.serviceType === 'ego' && item.cityKey === 'ankara'
+
+  function openEditor() {
+    setForm(formFromRoute(item))
+    setError('')
+    setDirty(false)
+    setOpen(true)
+  }
+
+  function updateForm(updater) {
+    setDirty(true)
+    setForm(updater)
+  }
 
   async function handleSave(event) {
     event.preventDefault()
@@ -477,6 +522,8 @@ function RouteItem({ item, onNotice }) {
         updatedAt: serverTimestamp(),
       })
       onNotice(`"${cleanName}" güncellendi.`)
+      setDirty(false)
+      setOpen(false)
     } catch (err) {
       setError(`Kaydedilemedi: ${err?.message || 'bilinmiyor'}`)
     } finally {
@@ -502,74 +549,56 @@ function RouteItem({ item, onNotice }) {
     onNotice(`"${item.companyName}" silindi.`)
   }
 
+  const meta = [item.activeDays, item.routeSummary].filter(Boolean).join(' · ')
+
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div
-        role="button"
-        tabIndex={0}
-        onClick={() => setOpen((v) => !v)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') setOpen((v) => !v)
-        }}
-        className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 hover:bg-slate-50"
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-slate-900 px-2.5 py-0.5 text-xs font-bold text-white">
-            {cityMeta(item.cityKey).label}
-          </span>
-          <span
-            className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-              item.serviceType === 'ego' && item.cityKey === 'ankara'
-                ? 'bg-blue-100 text-blue-900'
-                : 'bg-amber-100 text-amber-900'
-            }`}
-          >
-            {item.serviceType === 'ego' && item.cityKey === 'ankara' ? 'EGO' : 'Seyahat Firması'}
-          </span>
-          <span className="text-sm font-bold text-slate-900">{item.companyName}</span>
-          {item.activeDays ? (
-            <span className="text-xs text-slate-500">· {item.activeDays}</span>
-          ) : null}
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
+    <RecordCard
+      title={item.companyName}
+      badges={
+        <>
+          <span className={CHIP}>{cityMeta(item.cityKey).label}</span>
+          <span className={isEgo ? CHIP_ACCENT : CHIP}>{isEgo ? 'EGO' : 'Seyahat Firması'}</span>
+        </>
+      }
+      meta={meta}
+      actions={
+        <>
           <button
             type="button"
             onClick={handleToggle}
-            className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
-              isVisible ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
-            }`}
+            className={visibilityButton(isVisible)}
+            aria-label={isVisible ? 'Yayında; gizlemek için basın' : 'Gizli; yayına almak için basın'}
           >
             {isVisible ? 'Yayında' : 'Gizli'}
           </button>
-          <span className="text-xs text-slate-400">{open ? '▲' : '▼'}</span>
+          <button type="button" className={BTN_SMALL} onClick={openEditor}>
+            <Pencil size={14} aria-hidden="true" /> Düzenle
+          </button>
+          <button type="button" className={BTN_DANGER} onClick={handleDelete}>
+            Sil
+          </button>
+        </>
+      }
+    >
+      {error && !open ? (
+        <div className="mt-3">
+          <StatusMessage tone="error">{error}</StatusMessage>
         </div>
-      </div>
-
-      {open ? (
-        <form onSubmit={handleSave} className="flex flex-col gap-4 border-t border-slate-200 p-4">
-          <RouteFormFields form={form} setForm={setForm} onError={setError} />
-          {error ? (
-            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>
-          ) : null}
-          <div className="flex items-center justify-between pt-1">
-            <button
-              type="button"
-              onClick={handleDelete}
-              className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"
-            >
-              Hattı Sil
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-lg bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-            >
-              {saving ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet'}
-            </button>
-          </div>
-        </form>
       ) : null}
-    </div>
+      <FormModal
+        open={open}
+        title="Sefer hattını düzenle"
+        description={item.companyName}
+        onClose={() => setOpen(false)}
+        onSubmit={handleSave}
+        submitLabel="Değişiklikleri Kaydet"
+        saving={saving}
+        dirty={dirty}
+      >
+        <RouteFormFields form={form} setForm={updateForm} onError={setError} />
+        <StatusMessage tone="error">{error}</StatusMessage>
+      </FormModal>
+    </RecordCard>
   )
 }
 
@@ -581,6 +610,8 @@ export default function Ulasim() {
   const [showAdd, setShowAdd] = useState(false)
   const [addError, setAddError] = useState('')
   const [draft, setDraft] = useState(() => emptyForm('ankara'))
+  const [draftDirty, setDraftDirty] = useState(false)
+  const [creating, setCreating] = useState(false)
 
   useEffect(() => {
     const unsub = onSnapshot(collection(db, 'transportation'), (snap) => {
@@ -644,6 +675,7 @@ export default function Ulasim() {
     const meta = cityMeta(draft.cityKey)
     const id = `${meta.key}-${slugify(cleanName)}`
     setAddError('')
+    setCreating(true)
     try {
       await setDoc(doc(db, 'transportation', id), {
         cityKey: meta.key,
@@ -665,48 +697,52 @@ export default function Ulasim() {
         updatedAt: serverTimestamp(),
       })
       setDraft(emptyForm(cityFilter === 'all' ? 'ankara' : cityFilter))
+      setDraftDirty(false)
       setShowAdd(false)
       setNotice(`"${cleanName}" (${meta.label}) eklendi.`)
     } catch (err) {
       setAddError(`Kaydedilemedi: ${err?.message || 'bilinmiyor'}`)
+    } finally {
+      setCreating(false)
     }
   }
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Ulaşım & Sefer Tarifeleri</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Ankara, Bolu, Eskişehir ve İstanbul seferlerini fotoğraf veya belgeden otomatik tarayarak yönetin. <strong>EGO sadece Ankara</strong> hattında aktiftir.
-          </p>
-        </div>
-        <button
-          type="button"
-          disabled={seeding}
-          onClick={handleSeedAll}
-          className="rounded-lg bg-amber-900 px-4 py-2 text-sm font-semibold text-amber-50 hover:bg-amber-800 disabled:opacity-60"
-        >
+      <PageHeader
+        title="Ulaşım ve sefer tarifeleri"
+        count={routes.length ? `${routes.length} hat` : ''}
+        description={
+          <>
+            Ankara, Bolu, Eskişehir ve İstanbul seferlerini fotoğraf veya belgeden otomatik tarayarak yönetin.{' '}
+            <strong className="font-semibold text-slate-700">EGO sadece Ankara</strong> hattında aktiftir.
+          </>
+        }
+      >
+        <button type="button" disabled={seeding} onClick={handleSeedAll} className={BTN_SECONDARY}>
           {seeding ? 'Yükleniyor...' : 'Hazır 4 Şehir Tarifesini Yükle'}
         </button>
-      </div>
-
-      {notice ? (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-950">
-          {notice}
-        </div>
-      ) : null}
-
-      {/* Şehir Filtresi */}
-      <div className="flex flex-wrap gap-2">
         <button
           type="button"
+          className={BTN_PRIMARY}
+          onClick={() => {
+            setAddError('')
+            setShowAdd(true)
+          }}
+        >
+          <Plus size={16} aria-hidden="true" /> Yeni Sefer Hattı
+        </button>
+      </PageHeader>
+
+      <StatusMessage tone="info">{notice}</StatusMessage>
+
+      {/* Şehir Filtresi */}
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Şehre göre süz">
+        <button
+          type="button"
+          aria-pressed={cityFilter === 'all'}
           onClick={() => setCityFilter('all')}
-          className={`rounded-full border px-4 py-1.5 text-xs font-bold ${
-            cityFilter === 'all'
-              ? 'border-slate-900 bg-slate-900 text-white'
-              : 'border-slate-300 bg-white text-slate-700'
-          }`}
+          className={filterButton(cityFilter === 'all')}
         >
           Tümü ({routes.length})
         </button>
@@ -714,58 +750,47 @@ export default function Ulasim() {
           <button
             key={c.key}
             type="button"
+            aria-pressed={cityFilter === c.key}
             onClick={() => setCityFilter(c.key)}
-            className={`rounded-full border px-4 py-1.5 text-xs font-bold ${
-              cityFilter === c.key
-                ? 'border-amber-900 bg-amber-900 text-amber-50'
-                : 'border-slate-300 bg-white text-slate-700'
-            }`}
+            className={filterButton(cityFilter === c.key)}
           >
             {c.label} ({routes.filter((r) => r.cityKey === c.key).length})
           </button>
         ))}
       </div>
 
-      {/* Yeni Hat Ekleme */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <button
-          type="button"
-          onClick={() => setShowAdd((v) => !v)}
-          className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-bold text-slate-900 hover:bg-slate-50"
-        >
-          <span>+ Fotoğraf / Belgeden Yeni Sefer Hattı Ekle</span>
-          <span className="text-slate-400">{showAdd ? '▲' : '▼'}</span>
-        </button>
-
-        {showAdd ? (
-          <form onSubmit={handleCreate} className="flex flex-col gap-4 border-t border-slate-200 p-4">
-            <RouteFormFields form={draft} setForm={setDraft} onError={setAddError} />
-            {addError ? (
-              <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{addError}</p>
-            ) : null}
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                className="rounded-lg bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800"
-              >
-                Hattı Kaydet
-              </button>
-            </div>
-          </form>
-        ) : null}
-      </div>
-
       {/* Kayıtlı Hatlar */}
-      <div className="flex flex-col gap-3">
+      <ul className="flex flex-col gap-3">
         {filtered.map((item) => (
           <RouteItem key={item.id} item={item} onNotice={setNotice} />
         ))}
-        {filtered.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
-            Bu şehir için henüz kayıt yok. Yukarıdan <strong>Hazır 4 Şehir Tarifesini Yükle</strong> butonuna basabilir veya yeni tarife fotoğrafı/belgesi yükleyebilirsiniz.
-          </p>
-        ) : null}
-      </div>
+      </ul>
+      {filtered.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-600">
+          Bu şehir için henüz kayıt yok. Yukarıdan <strong>Hazır 4 Şehir Tarifesini Yükle</strong> butonuna basabilir veya yeni tarife fotoğrafı/belgesi yükleyebilirsiniz.
+        </p>
+      ) : null}
+
+      <FormModal
+        open={showAdd}
+        title="Yeni sefer hattı"
+        description="Afiş veya belge yükleyerek saatleri otomatik doldurabilir ya da elle yazabilirsiniz."
+        onClose={() => setShowAdd(false)}
+        onSubmit={handleCreate}
+        submitLabel="Hattı Kaydet"
+        saving={creating}
+        dirty={draftDirty}
+      >
+        <RouteFormFields
+          form={draft}
+          setForm={(updater) => {
+            setDraftDirty(true)
+            setDraft(updater)
+          }}
+          onError={setAddError}
+        />
+        <StatusMessage tone="error">{addError}</StatusMessage>
+      </FormModal>
     </div>
   )
 }

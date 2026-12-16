@@ -1,3 +1,18 @@
+/*
+================================================================================
+DOSYA: admin/src/pages/Yonetim.jsx
+NE YAPAR?
+  Okul Yönetimi ve Kadro sayfasıdır. Kişiler "Akademik Kadro" ve "Okul
+  Yönetimi ve İdari Kadro" başlıkları altında sade kartlar hâlinde listelenir.
+  "Yeni Kişi" ve kartlardaki "Düzenle" aynı formu ortadaki pencerede
+  (FormModal) açar; silme iki adımlıdır.
+
+VERİ AKIŞI:
+  - 'staff' koleksiyonu onSnapshot ile dinlenir; sıra no, sonra ada göre dizilir.
+  - "Tam Resmi Kadroyu Yükle" OFFICIAL_STAFF listesini sabit belge kimlikleriyle
+    setDoc(merge) olarak yazar; yalnızca düğmeye basılınca çalışır.
+================================================================================
+*/
 import { useEffect, useState } from 'react'
 import {
   addDoc,
@@ -8,12 +23,23 @@ import {
   setDoc,
   updateDoc,
 } from 'firebase/firestore'
-import { DownloadCloud, Phone } from 'lucide-react'
-import AccordionSection from '../components/AccordionSection.jsx'
+import { DownloadCloud, Pencil, Phone, Plus } from 'lucide-react'
+import FormModal from '../components/FormModal.jsx'
+import PageHeader from '../components/PageHeader.jsx'
+import RecordCard from '../components/RecordCard.jsx'
+import StatusMessage from '../components/StatusMessage.jsx'
+import {
+  BTN_DANGER,
+  BTN_DANGER_ARMED,
+  BTN_PRIMARY,
+  BTN_SECONDARY,
+  BTN_SMALL,
+  CHIP,
+  FIELD,
+  HINT,
+  LABEL,
+} from '../components/ui.js'
 import { db } from '../firebase.js'
-
-const FIELD =
-  'h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500'
 
 const SWITCHBOARD = '0312 785 60 60'
 
@@ -255,55 +281,66 @@ function payloadFrom(form) {
 
 function StaffFields({ form, onChange }) {
   return (
-    <>
-      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+    <div className="grid gap-4 sm:grid-cols-2">
+      <label className={LABEL}>
         Kategori
         <select className={FIELD} value={form.category} onChange={(e) => onChange('category', e.target.value)}>
           <option value="akademisyen">Akademik Kadro</option>
           <option value="yonetim">Okul Yönetimi / İdari Kadro</option>
         </select>
       </label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+      <label className={LABEL}>
         Unvan
         <input className={FIELD} value={form.title} maxLength={80} placeholder="Prof. Dr., Dr. Öğr. Üyesi, Öğr. Gör." onChange={(e) => onChange('title', e.target.value)} />
       </label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+      <label className={`${LABEL} sm:col-span-2`}>
         Ad Soyad
         <input className={FIELD} value={form.name} maxLength={120} onChange={(e) => onChange('name', e.target.value)} />
       </label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+      <label className={LABEL}>
         Görev / Pozisyon
         <input className={FIELD} value={form.roleTitle} maxLength={120} placeholder="MYO Müdürü, Öğrenci İşleri, Öğretim Görevlisi" onChange={(e) => onChange('roleTitle', e.target.value)} />
       </label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+      <label className={LABEL}>
         Program / Birim
         <input className={FIELD} value={form.department} maxLength={140} onChange={(e) => onChange('department', e.target.value)} />
       </label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-        Dahili Telefon (Santral: {SWITCHBOARD})
+      <label className={LABEL}>
+        Dahili Telefon
         <input className={FIELD} value={form.extension} maxLength={40} placeholder="Örn. 113 veya 112 / 119" onChange={(e) => onChange('extension', e.target.value)} />
+        <span className={HINT}>Santral: {SWITCHBOARD}</span>
       </label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+      <label className={LABEL}>
         E-posta Adresi
         <input className={FIELD} type="email" value={form.email} maxLength={160} onChange={(e) => onChange('email', e.target.value)} />
       </label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+      <label className={LABEL}>
         AVESİS Özgeçmiş Linki (Opsiyonel)
         <input className={FIELD} type="url" value={form.avesisUrl} maxLength={240} placeholder="https://avesis.ankara.edu.tr/..." onChange={(e) => onChange('avesisUrl', e.target.value)} />
       </label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+      <label className={LABEL}>
         Sıra No
         <input className={FIELD} inputMode="numeric" value={form.order} placeholder="Küçük sayı üstte görünür" onChange={(e) => onChange('order', e.target.value)} />
+        <span className={HINT}>0 ile 9999 arasında tam sayı; boşsa 0.</span>
       </label>
-    </>
+    </div>
   )
 }
 
 function StaffRecord({ item, onNotice }) {
+  const [open, setOpen] = useState(false)
+  const [dirty, setDirty] = useState(false)
   const [form, setForm] = useState(() => formFrom(item))
   const [saving, setSaving] = useState(false)
   const [pendingDelete, setPendingDelete] = useState(false)
   const [error, setError] = useState('')
+
+  function openEditor() {
+    setForm(formFrom(item))
+    setError('')
+    setDirty(false)
+    setOpen(true)
+  }
 
   async function handleSave(event) {
     event.preventDefault()
@@ -317,6 +354,8 @@ function StaffRecord({ item, onNotice }) {
       await updateDoc(doc(db, 'staff', item.id), next.payload)
       onNotice('Başarıyla Güncellendi')
       setError('')
+      setDirty(false)
+      setOpen(false)
     } catch (err) {
       setError(writeError(err?.code))
     } finally {
@@ -341,34 +380,57 @@ function StaffRecord({ item, onNotice }) {
   const subtitle = [item.department || item.roleTitle, item.extension ? `Dahili: ${item.extension}` : '', item.email]
     .filter(Boolean)
     .join(' · ')
-  const group = GROUPS.find((entry) => entry.id === item.category)
 
   return (
-    <AccordionSection title={label} badge={group?.label || 'Okul Yönetimi'} subtitle={subtitle}>
-      <form className="flex flex-col gap-4" onSubmit={handleSave}>
+    <RecordCard
+      title={label}
+      badges={item.roleTitle && item.department ? <span className={CHIP}>{item.roleTitle}</span> : null}
+      meta={subtitle}
+      actions={
+        <>
+          <button type="button" className={BTN_SMALL} onClick={openEditor}>
+            <Pencil size={14} aria-hidden="true" /> Düzenle
+          </button>
+          <button type="button" className={pendingDelete ? BTN_DANGER_ARMED : BTN_DANGER} onClick={handleDelete}>
+            {pendingDelete ? 'Silmeyi onayla' : 'Sil'}
+          </button>
+        </>
+      }
+    >
+      {error && !open ? (
+        <div className="mt-3">
+          <StatusMessage tone="error">{error}</StatusMessage>
+        </div>
+      ) : null}
+      <FormModal
+        open={open}
+        title="Kaydı düzenle"
+        description={label}
+        onClose={() => setOpen(false)}
+        onSubmit={handleSave}
+        submitLabel="Değişiklikleri Kaydet"
+        savingLabel="Kaydediliyor"
+        saving={saving}
+        dirty={dirty}
+      >
         <StaffFields
           form={form}
           onChange={(key, value) => {
             setError('')
+            setDirty(true)
             setForm((current) => ({ ...current, [key]: value }))
           }}
         />
-        {error ? <p className="text-sm font-medium text-red-700" role="alert">{error}</p> : null}
-        <div className="flex flex-wrap gap-2">
-          <button type="submit" disabled={saving} className="h-11 rounded-md bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/90 disabled:opacity-60">
-            {saving ? 'Kaydediliyor' : 'Değişiklikleri Kaydet'}
-          </button>
-          <button type="button" className="h-11 rounded-md bg-red-700 px-4 text-sm font-semibold text-white hover:bg-red-800" onClick={handleDelete}>
-            {pendingDelete ? 'Silmeyi onayla' : 'Sil'}
-          </button>
-        </div>
-      </form>
-    </AccordionSection>
+        <StatusMessage tone="error">{error}</StatusMessage>
+      </FormModal>
+    </RecordCard>
   )
 }
 
 export default function Yonetim() {
   const [form, setForm] = useState(EMPTY)
+  const [createOpen, setCreateOpen] = useState(false)
+  const [createDirty, setCreateDirty] = useState(false)
   const [items, setItems] = useState([])
   const [loadError, setLoadError] = useState('')
   const [formError, setFormError] = useState('')
@@ -424,6 +486,8 @@ export default function Yonetim() {
       setForm(EMPTY)
       setNotice('Başarıyla Eklendi')
       setFormError('')
+      setCreateDirty(false)
+      setCreateOpen(false)
     } catch (err) {
       setFormError(writeError(err?.code))
     } finally {
@@ -432,66 +496,81 @@ export default function Yonetim() {
   }
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-primary">Okul Yönetimi ve Kadro</h1>
-          <p className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-slate-500">
-            <Phone size={13} className="text-secondary" />
+    <div className="mx-auto flex max-w-4xl flex-col gap-5">
+      <PageHeader
+        title="Okul Yönetimi ve Kadro"
+        count={items.length ? `${items.length} kişi` : ''}
+        description={
+          <span className="inline-flex items-center gap-1.5">
+            <Phone size={14} className="shrink-0 text-secondary" aria-hidden="true" />
             Okul Santrali: {SWITCHBOARD} (tüm dahili numaralar bu santral üzerinden bağlanır)
-          </p>
-        </div>
-
-        <button
-          type="button"
-          disabled={seeding}
-          onClick={handleSeedOfficial}
-          className="inline-flex h-10 items-center gap-2 rounded-md bg-secondary px-4 text-sm font-semibold text-primary shadow-sm hover:opacity-90 disabled:opacity-60"
-        >
-          <DownloadCloud size={16} />
+          </span>
+        }
+      >
+        <button type="button" disabled={seeding} onClick={handleSeedOfficial} className={BTN_SECONDARY}>
+          <DownloadCloud size={16} aria-hidden="true" />
           {seeding ? 'Yükleniyor...' : 'Tam Resmi Kadroyu Yükle (13 Kişi)'}
         </button>
-      </div>
+        <button
+          type="button"
+          className={BTN_PRIMARY}
+          onClick={() => {
+            setFormError('')
+            setCreateOpen(true)
+          }}
+        >
+          <Plus size={16} aria-hidden="true" /> Yeni Kişi
+        </button>
+      </PageHeader>
 
-      {notice ? (
-        <p className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm font-medium text-green-800" role="status">
-          {notice}
-        </p>
-      ) : null}
-      {loadError ? <p className="text-sm font-medium text-red-700" role="alert">{loadError}</p> : null}
-
-      <AccordionSection title="+ Yeni Kayıt Ekle">
-        <form className="flex flex-col gap-4" onSubmit={handleCreate}>
-          <StaffFields
-            form={form}
-            onChange={(key, value) => {
-              setFormError('')
-              setForm((current) => ({ ...current, [key]: value }))
-            }}
-          />
-          {formError ? <p className="text-sm font-medium text-red-700" role="alert">{formError}</p> : null}
-          <button type="submit" disabled={saving} className="h-11 rounded-md bg-primary text-sm font-semibold text-white hover:bg-primary/90 disabled:opacity-60">
-            {saving ? 'Kaydediliyor' : 'Kaydı ekle'}
-          </button>
-        </form>
-      </AccordionSection>
+      <StatusMessage tone="success">{notice}</StatusMessage>
+      <StatusMessage tone="error">{loadError}</StatusMessage>
+      {!createOpen ? <StatusMessage tone="error">{formError}</StatusMessage> : null}
 
       {GROUPS.map((group) => {
         const rows = sortStaff(
           items.filter((item) => (item.category === 'akademisyen' ? 'akademisyen' : 'yonetim') === group.id),
         )
         return (
-          <div key={group.id} className="mt-4 flex flex-col gap-3">
-            <h2 className="text-sm font-semibold tracking-wide text-secondary">
-              {group.label} ({rows.length})
+          <section key={group.id} className="flex flex-col gap-3">
+            <h2 className="text-sm font-semibold text-slate-700">
+              {group.label} <span className="font-normal text-slate-500">({rows.length})</span>
             </h2>
-            {rows.length === 0 ? <p className="text-sm text-slate-600">Bu başlıkta kayıt yok.</p> : null}
-            {rows.map((item) => (
-              <StaffRecord key={`${item.id}-${item.createdAtMs || 0}`} item={item} onNotice={setNotice} />
-            ))}
-          </div>
+            {rows.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-slate-300 bg-white p-4 text-center text-sm text-slate-600">
+                Bu başlıkta kayıt yok.
+              </p>
+            ) : null}
+            <ul className="flex flex-col gap-3">
+              {rows.map((item) => (
+                <StaffRecord key={`${item.id}-${item.createdAtMs || 0}`} item={item} onNotice={setNotice} />
+              ))}
+            </ul>
+          </section>
         )
       })}
+
+      <FormModal
+        open={createOpen}
+        title="Yeni kişi"
+        description="Ad soyad zorunludur; kategori kişinin hangi listede görüneceğini belirler."
+        onClose={() => setCreateOpen(false)}
+        onSubmit={handleCreate}
+        submitLabel="Kaydı ekle"
+        savingLabel="Kaydediliyor"
+        saving={saving}
+        dirty={createDirty}
+      >
+        <StaffFields
+          form={form}
+          onChange={(key, value) => {
+            setFormError('')
+            setCreateDirty(true)
+            setForm((current) => ({ ...current, [key]: value }))
+          }}
+        />
+        <StatusMessage tone="error">{formError}</StatusMessage>
+      </FormModal>
     </div>
   )
 }
