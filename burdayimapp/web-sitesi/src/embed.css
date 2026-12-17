@@ -1,0 +1,77 @@
+/*
+ * GÖMÜLÜ GÖRÜNÜM STİLLERİ (embed.css)
+ * Yalnızca src/lib/embed.ts'in <html>'e eklediği sınıflarla çalışır; bu sınıflar
+ * sadece site Nallıhan MYO Rehber içinde çerçevede (?embed=1) açılınca eklenir.
+ * Normal ziyaretçilerin görünümünü etkileyen tek bir kural yoktur.
+ */
+
+/* Rehber zaten kurumun uygulaması: üstteki kurum şeridi ve APK kutusu gereksiz */
+html.rehber-embed aside.bg-brand-900 {
+  display: none !important;
+}
+html.rehber-embed a[href="/api/app/apk"] {
+  display: none !important;
+}
+
+/* ── Koyu tema (Rehber karanlık moddayken, ?theme=dark) ── */
+html.rehber-embed.rehber-dark {
+  color-scheme: dark;
+  --color-ink: #e6ecf5;
+  --color-muted: #9aa6bf;
+  --color-line: #273652;
+  --color-canvas: #0b1220;
+  --color-brand-50: #162238;
+  --color-brand-100: #1c2c4a;
+  --color-brand-200: #2a3e66;
+  --color-gold-100: rgba(223, 192, 112, 0.16);
+  --color-gold-700: #e5c97c;
+  --color-ok: #5fd39a;
+  --color-ok-bg: rgba(30, 123, 79, 0.22);
+  --color-warn: #f0b45a;
+  --color-warn-bg: rgba(154, 91, 0, 0.24);
+  --color-bad: #f2877e;
+  --color-bad-bg: rgba(180, 35, 24, 0.24);
+}
+
+html.rehber-embed.rehber-dark,
+html.rehber-embed.rehber-dark body,
+html.rehber-embed.rehber-dark #root {
+  background-color: #0b1220;
+  color: #e6ecf5;
+}
+
+/* Beyaz zeminli yüzeyler: kartlar, ikincil düğmeler, beyaz kutular */
+html.rehber-embed.rehber-dark .bg-white,
+html.rehber-embed.rehber-dark .card,
+html.rehber-embed.rehber-dark .btn-secondary {
+  background-color: #111a2e;
+}
+html.rehber-embed.rehber-dark .btn-secondary {
+  border-color: #2a3e66;
+}
+
+/* Form alanları */
+html.rehber-embed.rehber-dark input,
+html.rehber-embed.rehber-dark select,
+html.rehber-embed.rehber-dark textarea {
+  background-color: #111a2e;
+  color: #e6ecf5;
+  border-color: #2a3e66;
+}
+html.rehber-embed.rehber-dark input::placeholder,
+html.rehber-embed.rehber-dark textarea::placeholder {
+  color: #6b7891;
+}
+
+/* Lacivert yazılar ve bağlantılar koyu zeminde okunur olsun */
+html.rehber-embed.rehber-dark .text-brand-600,
+html.rehber-embed.rehber-dark .text-brand-700,
+html.rehber-embed.rehber-dark .text-brand-800,
+html.rehber-embed.rehber-dark .text-brand-900 {
+  color: #a9bde8;
+}
+
+/* QR görselleri okunabilir kalsın */
+html.rehber-embed.rehber-dark img[src^="data:image"] {
+  background-color: #ffffff;
+}
