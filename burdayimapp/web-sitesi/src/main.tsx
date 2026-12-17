@@ -13,6 +13,9 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 // Sitenin tüm renk ve yazı stilleri
 import "./index.css";
+// Rehber uygulamasında çerçeve içinde açılınca kullanılan sade/koyu görünüm (yalnız ?embed=1)
+import "./embed.css";
+import { applyEmbedMode } from "./lib/embed";
 // Oturum: kim giriş yaptı, hangi role izin var
 import { AuthProvider, FullPageSpinner, RequireRole, homeFor, useAuth } from "./lib/auth";
 // Herkese açık sayfalar: giriş, kayıt, KVKK metni
@@ -44,6 +47,7 @@ function Root() {
 // ── 3. YÖNLENDİRME TABLOSU ───────────────────────────────────────────────────
 // Her <Route> satırı "bu adreste bu sayfa açılsın" der.
 // <RequireRole> bekçidir: sayfayı yalnız izin verilen role açar, diğerlerini giriş sayfasına yollar.
+applyEmbedMode();
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
