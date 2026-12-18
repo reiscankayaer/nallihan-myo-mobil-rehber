@@ -11,6 +11,9 @@ VERİ AKIŞI:
   - 'staff' koleksiyonu onSnapshot ile dinlenir; sıra no, sonra ada göre dizilir.
   - "Tam Resmi Kadroyu Yükle" OFFICIAL_STAFF listesini sabit belge kimlikleriyle
     setDoc(merge) olarak yazar; yalnızca düğmeye basılınca çalışır.
+  - "Yönetim Görevi" (leadership: 'mudur' | 'mudur_yardimcisi' | '') formdan
+    değiştirilir. Uygulama müdürü ve yardımcılarını bu alandan okur ve
+    Yönetim sekmesinin en üstünde gösterir.
 ================================================================================
 */
 import { useEffect, useState } from 'react'
@@ -35,6 +38,7 @@ import {
   BTN_SECONDARY,
   BTN_SMALL,
   CHIP,
+  CHIP_ACCENT,
   FIELD,
   HINT,
   LABEL,
@@ -52,8 +56,16 @@ const EMPTY = {
   extension: '',
   email: '',
   avesisUrl: '',
+  leadership: '',
   order: '',
 }
+
+const LEADERSHIP_OPTIONS = [
+  { id: '', label: 'Yok' },
+  { id: 'mudur', label: 'Yüksekokul Müdürü' },
+  { id: 'mudur_yardimcisi', label: 'Müdür Yardımcısı' },
+]
+const LEADERSHIP_LABELS = Object.fromEntries(LEADERSHIP_OPTIONS.filter((o) => o.id).map((o) => [o.id, o.label]))
 
 const GROUPS = [
   { id: 'akademisyen', label: 'Akademik Kadro' },
@@ -72,6 +84,7 @@ const OFFICIAL_STAFF = [
     extension: '113',
     email: 'ayaydin@ankara.edu.tr',
     avesisUrl: 'https://avesis.ankara.edu.tr/ayaydin',
+    leadership: 'mudur',
     order: 10,
   },
   {
@@ -121,6 +134,7 @@ const OFFICIAL_STAFF = [
     extension: '117',
     email: 'helinkahriman@ankara.edu.tr',
     avesisUrl: 'https://avesis.ankara.edu.tr/helinkahriman',
+    leadership: 'mudur_yardimcisi',
     order: 50,
   },
   {
@@ -133,6 +147,7 @@ const OFFICIAL_STAFF = [
     extension: '130',
     email: 'ealp@ankara.edu.tr',
     avesisUrl: 'https://avesis.ankara.edu.tr/ealp',
+    leadership: 'mudur_yardimcisi',
     order: 60,
   },
   // Yenilenebilir Enerji Teknikerliği Programı
@@ -249,6 +264,7 @@ function formFrom(item) {
     extension: typeof item.extension === 'string' ? item.extension : '',
     email: typeof item.email === 'string' ? item.email : '',
     avesisUrl: typeof item.avesisUrl === 'string' ? item.avesisUrl : '',
+    leadership: LEADERSHIP_LABELS[item.leadership] ? item.leadership : '',
     order: Number.isFinite(item.order) ? String(item.order) : '',
   }
 }
@@ -262,6 +278,7 @@ function payloadFrom(form) {
   const extension = form.extension.trim().slice(0, 40)
   const email = form.email.trim().slice(0, 160)
   const avesisUrl = form.avesisUrl.trim().slice(0, 240)
+  const leadership = LEADERSHIP_LABELS[form.leadership] ? form.leadership : ''
   const orderText = form.order.trim()
   const order = orderText === '' ? 0 : Number(orderText)
 
@@ -276,7 +293,7 @@ function payloadFrom(form) {
   if (avesisUrl && !/^https?:\/\//i.test(avesisUrl)) {
     return { error: 'AVESİS bağlantısı https:// ile başlamalıdır.' }
   }
-  return { payload: { category, title, name, roleTitle, department, extension, email, avesisUrl, order } }
+  return { payload: { category, title, name, roleTitle, department, extension, email, avesisUrl, leadership, order } }
 }
 
 function StaffFields({ form, onChange }) {
@@ -296,6 +313,17 @@ function StaffFields({ form, onChange }) {
       <label className={`${LABEL} sm:col-span-2`}>
         Ad Soyad
         <input className={FIELD} value={form.name} maxLength={120} onChange={(e) => onChange('name', e.target.value)} />
+      </label>
+      <label className={`${LABEL} sm:col-span-2`}>
+        Yönetim Görevi
+        <select className={FIELD} value={form.leadership} onChange={(e) => onChange('leadership', e.target.value)}>
+          {LEADERSHIP_OPTIONS.map((option) => (
+            <option key={option.id || 'yok'} value={option.id}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <span className={HINT}>Müdür ve müdür yardımcıları uygulamada Yönetim sekmesinin en üstünde gösterilir.</span>
       </label>
       <label className={LABEL}>
         Görev / Pozisyon
@@ -384,7 +412,14 @@ function StaffRecord({ item, onNotice }) {
   return (
     <RecordCard
       title={label}
-      badges={item.roleTitle && item.department ? <span className={CHIP}>{item.roleTitle}</span> : null}
+      badges={
+        <>
+          {LEADERSHIP_LABELS[item.leadership] ? (
+            <span className={CHIP_ACCENT}>{LEADERSHIP_LABELS[item.leadership]}</span>
+          ) : null}
+          {item.roleTitle && item.department ? <span className={CHIP}>{item.roleTitle}</span> : null}
+        </>
+      }
       meta={subtitle}
       actions={
         <>

@@ -1,10 +1,30 @@
-import { forwardRef, useImperativeHandle, useState } from 'react';
+import { forwardRef, useImperativeHandle, useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { useTheme } from '../../shared/context/ThemeContext';
+import { attendancePageBg } from './embedTheme';
+
+/*
+  BurdayımAPP'e çerçeve içinde açıldığını ve Rehber'in temasını bildirir.
+  ?embed=1 → kurum şeridi ve APK indirme kutusu gizlenir; ?theme=dark|light →
+  sayfa Rehber'in temasıyla açılır. Bu ayarları BurdayımAPP yalnızca çerçeve
+  içinde uygular (bkz. burdayimapp/web-sitesi/src/lib/embed.ts).
+*/
+function embedUrl(url, isDark) {
+  try {
+    const u = new URL(url);
+    u.searchParams.set('embed', '1');
+    u.searchParams.set('theme', isDark ? 'dark' : 'light');
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
 
 const AttendanceEmbed = forwardRef(function AttendanceEmbed({ url }, ref) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const src = useMemo(() => embedUrl(url, isDark), [url, isDark]);
+  const pageBg = attendancePageBg(isDark);
   const [reloadKey, setReloadKey] = useState(0);
   const [loading, setLoading] = useState(true);
 
@@ -17,11 +37,11 @@ const AttendanceEmbed = forwardRef(function AttendanceEmbed({ url }, ref) {
   }));
 
   return (
-    <View style={[styles.wrap, { backgroundColor: colors.background }]}>
+    <View style={[styles.wrap, { backgroundColor: pageBg }]}>
       <iframe
         key={reloadKey}
         title="Burdayım QR Yoklama"
-        src={url}
+        src={src}
         width="100%"
         height="100%"
         allow="camera; geolocation; clipboard-read; clipboard-write"
@@ -38,11 +58,11 @@ const AttendanceEmbed = forwardRef(function AttendanceEmbed({ url }, ref) {
           minWidth: '100%',
           border: 0,
           display: 'block',
-          backgroundColor: '#FFFFFF',
+          backgroundColor: pageBg,
         }}
       />
       {loading ? (
-        <View style={[styles.loader, { backgroundColor: colors.background }]}>
+        <View style={[styles.loader, { backgroundColor: pageBg }]}>
           <ActivityIndicator size="large" color={colors.accent} />
         </View>
       ) : null}

@@ -4,7 +4,8 @@ DOSYA: mobile/app/oyunlar.js
 NE YAPAR?
   Kampüs Oyun Merkezi ekranıdır. İnternet olmadan da oynanabilen 4 mini oyunu
   (Block Blast, 2048, Nallıhan Hafıza, Refleks Testi) tek menüde toplar ve
-  kullanıcının cihazındaki kişisel rekorlarını gösterir.
+  kullanıcının cihazındaki kişisel rekorlarını gösterir. Oyun listesi
+  gamesMeta.js'tedir; adres ?oyun=<kimlik> ile gelirse o oyun doğrudan açılır.
 
 VERİ AKIŞI:
   - Oyun rekorları gameStorage.js aracılığıyla AsyncStorage'dan okunur/yazılır.
@@ -16,7 +17,7 @@ VERİ AKIŞI:
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import BlockBlastGame from '../src/features/games/BlockBlastGame';
@@ -24,45 +25,19 @@ import Game2048 from '../src/features/games/Game2048';
 import MemoryGame from '../src/features/games/MemoryGame';
 import ReflexGame from '../src/features/games/ReflexGame';
 import { loadGameScores, saveGameScores } from '../src/features/games/gameStorage';
+import GameIcon from '../src/features/games/GameIcon';
+import { GAMES, GAME_IDS, scoreSummary as summarize } from '../src/features/games/gamesMeta';
 import LogoWatermark from '../src/shared/components/LogoWatermark';
 import ScalePressable from '../src/shared/components/ScalePressable';
 import { useTheme } from '../src/shared/context/ThemeContext';
 
-const GAMES = [
-  {
-    id: 'blockblast',
-    title: 'Kampüs Block Blast',
-    desc: '8×8 tahtaya blokları yerleştir, satır ve sütunları patlat.',
-    icon: 'cube-outline',
-    badge: 'Popüler',
-  },
-  {
-    id: '2048',
-    title: 'Kampüs 2048',
-    desc: 'Sayıları kaydırıp birleştirerek 2048 taşına ulaş.',
-    icon: 'grid-outline',
-    badge: 'Strateji',
-  },
-  {
-    id: 'memory',
-    title: 'Nallıhan Hafıza',
-    desc: '16 kampüs kartını en az hamlede eşleştir.',
-    icon: 'albums-outline',
-    badge: 'Hafıza',
-  },
-  {
-    id: 'reflex',
-    title: 'Refleks Testi',
-    desc: 'Altın ışık yandığı an kaç milisaniyede basabilirsin?',
-    icon: 'flash-outline',
-    badge: 'Hız',
-  },
-];
-
 export default function OyunlarScreen() {
   const router = useRouter();
   const { colors, scaleFont } = useTheme();
-  const [activeGame, setActiveGame] = useState(null);
+  // Ana Sayfa'daki oyun kartından gelindiyse (?oyun=2048) o oyun doğrudan açılır
+  const { oyun } = useLocalSearchParams();
+  const initialGame = GAME_IDS.includes(oyun) ? oyun : null;
+  const [activeGame, setActiveGame] = useState(initialGame);
   const [scores, setScores] = useState({
     bestBlockBlast: 0,
     best2048: 0,
@@ -84,30 +59,15 @@ export default function OyunlarScreen() {
       setActiveGame(null);
       return;
     }
-    router.back();
+    // Sayfa doğrudan açıldıysa geri gidilecek geçmiş yoktur: Ana Sayfa'ya dön
+    if (router.canGoBack()) router.back();
+    else router.replace('/(tabs)');
   }
 
   const currentMeta = GAMES.find((g) => g.id === activeGame);
   const lockScroll = activeGame === 'blockblast' || activeGame === '2048';
 
-  function scoreSummary(id) {
-    if (id === 'blockblast') {
-      return scores.bestBlockBlast > 0
-        ? `Rekor: ${scores.bestBlockBlast}`
-        : 'Henüz skor yok';
-    }
-    if (id === '2048') {
-      return scores.best2048 > 0 ? `Rekor: ${scores.best2048}` : 'Henüz skor yok';
-    }
-    if (id === 'memory') {
-      return scores.bestMemoryMoves !== null
-        ? `En iyi: ${scores.bestMemoryMoves} hamle`
-        : 'Henüz skor yok';
-    }
-    return scores.bestReflexMs !== null
-      ? `En hızlı: ${scores.bestReflexMs} ms`
-      : 'Henüz skor yok';
-  }
+  const scoreSummary = (id) => summarize(id, scores);
 
   return (
     <SafeAreaView
@@ -159,9 +119,7 @@ export default function OyunlarScreen() {
                   { backgroundColor: colors.card, borderColor: colors.border },
                 ]}
               >
-                <View style={[styles.gameIconWrap, { backgroundColor: '#12234A' }]}>
-                  <Ionicons name={game.icon} size={24} color="#DFC070" />
-                </View>
+                <GameIcon id={game.id} size={52} />
                 <View style={styles.gameInfo}>
                   <View style={styles.gameTitleRow}>
                     <Text
@@ -254,15 +212,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-  },
-  gameIconWrap: {
-    width: 50,
-    height: 50,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(223, 192, 112, 0.5)',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   gameInfo: { flex: 1, gap: 3 },
   gameTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },

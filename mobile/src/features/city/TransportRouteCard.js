@@ -32,6 +32,7 @@ import {
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import ScalePressable from '../../shared/components/ScalePressable';
+import { joinKeepWords } from '../../shared/components/FeatureList';
 import { useTheme } from '../../shared/context/ThemeContext';
 import { isImageSource } from '../../shared/utils/safeUrl';
 
@@ -169,7 +170,7 @@ function ScheduleBlock({ title, value, highlightNext, ink, colors, scaleFont }) 
 
             {group.subChips.length > 0 ? (
               <Text style={[styles.subTimes, { color: colors.textSecondary, fontSize: scaleFont(12.5) }]}>
-                {group.subChips.join('  ·  ')}
+                {joinKeepWords(group.subChips)}
               </Text>
             ) : null}
           </View>
@@ -191,8 +192,8 @@ export default function TransportRouteCard({ route }) {
   const posterImage = isImageSource(route.posterImage) ? route.posterImage.trim() : '';
 
   // Vurgu yazı/ikon rengi: açık modda lacivert, koyu modda altın
-  const ink = isDark ? colors.accent : '#0B2A5B';
-  const segActiveBg = isDark ? colors.accent : '#12234A';
+  const ink = isDark ? colors.accent : '#162C5B';
+  const segActiveBg = isDark ? colors.accent : '#162C5B';
   const segActiveFg = isDark ? '#0B1633' : '#F8FAFC';
 
   const activeFrom = period === 'weekend' ? route.weekendFromNallihan : route.weekdayFromNallihan;
@@ -205,7 +206,6 @@ export default function TransportRouteCard({ route }) {
 
   return (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <View style={[styles.goldLine, { backgroundColor: colors.accent }]} />
 
       <View style={styles.body}>
         <View style={styles.headRow}>
@@ -360,7 +360,7 @@ export default function TransportRouteCard({ route }) {
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 16,
+    borderRadius: 14,
     borderWidth: 1,
     overflow: 'hidden',
     marginBottom: 15,

@@ -16,6 +16,7 @@
     "expo-router": "~58.1.0",
     "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.6",
+    "expo-updates": "~58.0.24",
     "expo-video": "~58.0.14",
     "firebase": "^13.2.0",
     "react": "19.3.0",
@@ -31,7 +32,8 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "guncelle": "eas update --channel preview --environment preview --message \"Expo Go guncellemesi\""
   },
   "private": true
 }

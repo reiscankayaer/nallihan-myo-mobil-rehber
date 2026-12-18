@@ -15,9 +15,7 @@ kalkınca bırakılır.
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { collection, doc, onSnapshot } from 'firebase/firestore'
-import { Building, GraduationCap, Megaphone, Users } from 'lucide-react'
-import PageHeader from '../components/PageHeader.jsx'
-import { CARD } from '../components/ui.js'
+import { ArrowUpRight, Building, ChevronRight, GraduationCap, Megaphone, Users } from 'lucide-react'
 import { db } from '../firebase.js'
 
 const CARDS = [
@@ -70,6 +68,27 @@ function stampLabel(snapshot) {
   return formatStamp(snapshot.data()?.updatedAt) || 'Henüz güncellenmedi'
 }
 
+// Durum noktası: tarih varsa yeşil, kayıt yok / güncellenmedi ise amber, bilinmiyorsa gri
+function stampTone(label) {
+  if (label === null || label === undefined) return 'bg-slate-300'
+  return /^\d/.test(label) ? 'bg-emerald-500' : 'bg-amber-400'
+}
+
+function greeting(date) {
+  const hour = date.getHours()
+  if (hour < 6) return 'İyi geceler'
+  if (hour < 12) return 'Günaydın'
+  if (hour < 18) return 'İyi günler'
+  return 'İyi akşamlar'
+}
+
+const TODAY_FORMAT = new Intl.DateTimeFormat('tr-TR', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+})
+
 export default function Dashboard() {
   const [counts, setCounts] = useState({
     duyurular: null,
@@ -115,70 +134,105 @@ export default function Dashboard() {
     }
   }, [])
 
+  const now = new Date()
+
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
-      <PageHeader
-        title="Hoş Geldiniz, Yönetici"
-        description="Panelin özeti: kayıt sayıları ve belgelerin son güncellenme zamanı."
-      />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {CARDS.map((card) => {
+      {/* Karşılama bandı: lacivert, ince altın halkalar, tarih */}
+      <section className="relative overflow-hidden rounded-2xl bg-[#0E1C3D] px-6 py-7 text-white sm:px-8 sm:py-8">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 400 200"
+          preserveAspectRatio="xMaxYMid slice"
+          className="pointer-events-none absolute inset-y-0 right-0 h-full w-2/3 select-none"
+        >
+          <g fill="none" stroke="rgba(223,200,138,0.18)" strokeWidth="1">
+            <circle cx="330" cy="40" r="120" />
+            <circle cx="400" cy="170" r="150" stroke="rgba(223,200,138,0.1)" />
+            <circle cx="300" cy="100" r="70" strokeDasharray="1.5 8" strokeLinecap="round" strokeWidth="1.5" />
+          </g>
+        </svg>
+        <div className="relative">
+          <p className="text-xs font-medium tracking-wide text-white/55 first-letter:uppercase">
+            {TODAY_FORMAT.format(now)}
+          </p>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-[28px]">
+            {greeting(now)}, Yönetici
+          </h1>
+          <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-white/65">
+            Panelde yaptığınız her değişiklik öğrenci uygulamasına anında yansır.
+          </p>
+        </div>
+      </section>
+
+      {/* Kayıt sayıları: tek şerit, ince çizgilerle ayrılmış dört hücre */}
+      <section
+        aria-label="Kayıt sayıları"
+        className="grid grid-cols-2 overflow-hidden rounded-2xl border border-slate-200 bg-white xl:grid-cols-4"
+      >
+        {CARDS.map((card, index) => {
           const Icon = card.icon
           const count = counts[card.countKey]
           return (
             <Link
               key={card.to}
               to={card.to}
-              className={`${CARD} flex flex-col gap-3 p-4 hover:border-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2`}
+              className={[
+                'group relative flex flex-col gap-4 p-5 transition hover:bg-slate-50 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-secondary',
+                index % 2 === 1 ? 'border-l border-slate-200' : '',
+                index >= 2 ? 'border-t border-slate-200 xl:border-t-0' : '',
+                index === 2 ? 'xl:border-l' : '',
+              ].join(' ')}
             >
-              <span className="grid h-10 w-10 place-items-center rounded-lg bg-primary/5 text-primary">
-                <Icon aria-hidden="true" size={20} />
-              </span>
-              <p className="text-3xl font-semibold text-primary">{count === null ? '—' : count}</p>
+              <div className="flex items-center justify-between">
+                <Icon aria-hidden="true" size={19} className="text-slate-400" />
+                <ArrowUpRight
+                  aria-hidden="true"
+                  size={16}
+                  className="text-slate-300 transition group-hover:text-primary"
+                />
+              </div>
               <div>
-                <p className="font-semibold text-primary">{card.title}</p>
-                <p className="mt-1 text-sm text-slate-600">{card.note}</p>
+                <p className="text-[32px] leading-none font-bold tracking-tight text-primary tabular-nums">
+                  {count === null ? '—' : count}
+                </p>
+                <p className="mt-2 text-sm font-semibold text-slate-800">{card.title}</p>
+                <p className="mt-0.5 text-xs text-slate-500">{card.note}</p>
               </div>
             </Link>
           )
         })}
-      </div>
+      </section>
 
-      <section className={`${CARD} overflow-hidden`}>
-        <h2 className="border-b border-slate-200 px-4 py-3 text-base font-semibold text-primary">
-          Son güncelleme durumu
-        </h2>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[32rem] text-left text-sm">
-            <thead className="bg-slate-50 text-slate-600">
-              <tr>
-                <th className="px-4 py-3 font-semibold">Kayıt</th>
-                <th className="px-4 py-3 font-semibold">Son güncelleme</th>
-                <th className="px-4 py-3 font-semibold">
-                  <span className="sr-only">İşlem</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {STATUS_ROWS.map((row) => (
-                <tr key={row.id} className="border-t border-slate-200">
-                  <th className="px-4 py-3 font-semibold text-primary" scope="row">
-                    {row.label}
-                  </th>
-                  <td className="px-4 py-3 text-slate-700">{stamps[row.id] === null ? '—' : stamps[row.id]}</td>
-                  <td className="px-4 py-3 text-right">
-                    <Link
-                      to={row.to}
-                      className="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
-                    >
-                      Düzenle
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {/* Son güncellemeler: düz liste, durum noktası ve ok */}
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <div className="flex items-baseline justify-between px-5 pt-5 pb-3">
+          <h2 className="text-base font-semibold text-primary">Son güncellemeler</h2>
+          <p className="hidden text-xs text-slate-500 sm:block">Belgelerin son düzenlenme zamanı</p>
         </div>
+        <ul className="divide-y divide-slate-100 border-t border-slate-100">
+          {STATUS_ROWS.map((row) => {
+            const label = stamps[row.id]
+            return (
+              <li key={row.id}>
+                <Link
+                  to={row.to}
+                  className="group flex items-center gap-3 px-5 py-3.5 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-secondary"
+                >
+                  <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${stampTone(label)}`} />
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-800">{row.label}</span>
+                  <span className="text-sm text-slate-500 tabular-nums">{label === null ? '—' : label}</span>
+                  <span className="sr-only">Düzenle</span>
+                  <ChevronRight
+                    aria-hidden="true"
+                    size={16}
+                    className="shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-primary"
+                  />
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
       </section>
     </div>
   )

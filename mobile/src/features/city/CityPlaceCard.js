@@ -206,7 +206,7 @@ function FeatureRow({ item, first, colors, isDark, scaleFont }) {
 export default function CityPlaceCard({ place }) {
   const { colors, isDark, scaleFont } = useTheme();
   // Vurgu yazı/ikon rengi: açık modda lacivert, koyu modda altın (beyazda altın soluk kalır)
-  const ink = isDark ? colors.accent : '#0B2A5B';
+  const ink = isDark ? colors.accent : '#162C5B';
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const progress = useRef(new Animated.Value(0)).current;
@@ -253,7 +253,6 @@ export default function CityPlaceCard({ place }) {
   if (hasFeatures) {
     return (
       <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <View style={[styles.goldLine, { backgroundColor: colors.accent }]} />
         {hasPhotos ? <DormPhotoSlider photos={place.photos} /> : null}
 
         <View style={styles.body}>
@@ -313,13 +312,13 @@ export default function CityPlaceCard({ place }) {
               style={[
                 styles.action,
                 {
-                  backgroundColor: '#12234A',
+                  backgroundColor: '#162C5B',
                   borderColor: 'rgba(223, 192, 112, 0.55)',
                   opacity: directions ? 1 : 0.45,
                 },
               ]}
             >
-              <Ionicons name="navigate-outline" size={16} color="#DFC070" />
+              <Ionicons name="navigate-outline" size={16} color="#FFFFFF" />
               <Text numberOfLines={1} style={[styles.actionLabel, { color: '#FFFFFF', fontSize: scaleFont(13) }]}>
                 Yol Tarifi Al
               </Text>
@@ -412,13 +411,13 @@ export default function CityPlaceCard({ place }) {
             style={[
               styles.action,
               {
-                backgroundColor: '#12234A',
+                backgroundColor: '#162C5B',
                 borderColor: 'rgba(223, 192, 112, 0.55)',
                 opacity: directions ? 1 : 0.45,
               },
             ]}
           >
-            <Ionicons name="navigate-outline" size={16} color="#DFC070" />
+            <Ionicons name="navigate-outline" size={16} color="#FFFFFF" />
             <Text numberOfLines={1} style={[styles.actionLabel, { color: '#FFFFFF', fontSize: scaleFont(13) }]}>
               Yol Tarifi Al
             </Text>
@@ -472,7 +471,7 @@ export default function CityPlaceCard({ place }) {
 const styles = StyleSheet.create({
   card: {
     borderWidth: 1,
-    borderRadius: 16,
+    borderRadius: 14,
     overflow: 'hidden',
   },
   body: {

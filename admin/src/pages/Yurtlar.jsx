@@ -6,6 +6,12 @@ pencerede (FormModal) açar; düzenlemede mevcut bilgiler dolu kutularda
 durur. Türler KYK, Özel Yurt, Pansiyon ve katalogdaki Okul
 Lojmanı'dır. Ücret uydurulmaz. Kapasite notu yalnızca yayımlanmış cümledir.
 
+FOTOĞRAF VE UYGULAMA
+Yeni yurtta ve düzenlemede bilgisayardan fotoğraf seçilir (PhotoPicker);
+fotoğraflar sıkıştırılıp 'photos' dizisine data URL olarak yazılır.
+Mobil uygulama, Cinsiyet (Erkek/Kız) seçili ve Yayında olan kayıtları
+Yurtlarımız ekranında ilgili sekmede, fotoğraflarıyla gösterir.
+
 REAL-TIME VERİ YÖNETİMİ
 Sayfa açılınca koleksiyon boşsa ensureDefaultDormitories bir kez
 yazar. Liste onSnapshot ile dinlenir. Yeni kayıt addDoc, değişiklik
@@ -15,6 +21,7 @@ import { useEffect, useState } from 'react'
 import { addDoc, collection, deleteDoc, doc, onSnapshot, updateDoc } from 'firebase/firestore'
 import { Pencil, Plus } from 'lucide-react'
 import FormModal from '../components/FormModal.jsx'
+import PhotoPicker from '../components/PhotoPicker.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import RecordCard from '../components/RecordCard.jsx'
 import StatusMessage from '../components/StatusMessage.jsx'
@@ -35,10 +42,14 @@ import { ensureDefaultDormitories } from '../utils/seedDefaults.js'
 
 const TYPES = ['KYK', 'Özel Yurt', 'Pansiyon', 'Okul Lojmanı']
 const STATUSES = ['Yayında', 'Taslak']
+const GENDERS = ['Erkek', 'Kız']
 
 const EMPTY = {
   name: '',
   type: 'KYK',
+  gender: 'Erkek',
+  capacity: '',
+  photos: [],
   phone: '',
   location: '',
   features: '',
@@ -75,12 +86,20 @@ function splitLocation(value) {
   return { mapUrl: '', address: trimmed.slice(0, 240) }
 }
 
+function photosFrom(item) {
+  if (!Array.isArray(item?.photos)) return []
+  return item.photos.filter((u) => typeof u === 'string' && (u.startsWith('data:image/') || /^https?:\/\//.test(u)))
+}
+
 function formFrom(item) {
   const type = TYPES.includes(item?.type) ? item.type : TYPES[0]
   const status = STATUSES.includes(item?.status) ? item.status : item?.draft === true ? 'Taslak' : 'Yayında'
   return {
     name: readText(item?.name),
     type,
+    gender: GENDERS.includes(item?.gender) ? item.gender : '',
+    capacity: readText(item?.capacity),
+    photos: photosFrom(item),
     phone: readText(item?.phone),
     location: locationFrom(item),
     features: readText(item?.features),
@@ -112,10 +131,13 @@ function payloadFrom(form) {
   const features = cleanList(form.features)
   const capacityNote = form.capacityNote.trim().slice(0, 400)
   const status = STATUSES.includes(form.status) ? form.status : 'Yayında'
-  return { name, type, phone, place, features, capacityNote, status }
+  const gender = GENDERS.includes(form.gender) ? form.gender : ''
+  const capacity = form.capacity.trim().slice(0, 60)
+  const photos = Array.isArray(form.photos) ? form.photos : []
+  return { name, type, gender, capacity, photos, phone, place, features, capacityNote, status }
 }
 
-function DormFields({ form, onChange }) {
+function DormFields({ form, onChange, onError }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <label className={`${LABEL} sm:col-span-2`}>
@@ -131,6 +153,27 @@ function DormFields({ form, onChange }) {
             </option>
           ))}
         </select>
+      </label>
+      <label className={LABEL}>
+        Cinsiyet
+        <select className={FIELD} value={form.gender} onChange={(event) => onChange('gender', event.target.value)}>
+          <option value="">Seçilmedi (uygulamada görünmez)</option>
+          {GENDERS.map((gender) => (
+            <option key={gender} value={gender}>
+              {gender}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className={LABEL}>
+        Kapasite
+        <input
+          className={FIELD}
+          value={form.capacity}
+          maxLength={60}
+          placeholder="Örn. 40 Kişilik"
+          onChange={(event) => onChange('capacity', event.target.value)}
+        />
       </label>
       <label className={LABEL}>
         Durum
@@ -176,6 +219,14 @@ function DormFields({ form, onChange }) {
         />
         <span className={HINT}>Yalnızca yayımlanmış bilgiyi yazın; ücret uydurulmaz.</span>
       </label>
+      <div className="sm:col-span-2">
+        <PhotoPicker
+          photos={form.photos}
+          onChange={(next) => onChange('photos', next)}
+          onError={onError}
+          hint="Uygulamada kaydırmalı galeri olarak görünür; ilk fotoğraf kapaktır."
+        />
+      </div>
     </div>
   )
 }
@@ -217,6 +268,9 @@ function DormRecord({ item, onNotice, onError }) {
       await updateDoc(doc(db, 'dormitories', item.id), {
         name: next.name,
         type: next.type,
+        gender: next.gender,
+        capacity: next.capacity,
+        photos: next.photos,
         phone: next.phone,
         mapUrl: next.place.mapUrl,
         address: next.place.address,
@@ -261,6 +315,8 @@ function DormRecord({ item, onNotice, onError }) {
       badges={
         <>
           <span className={CHIP_ACCENT}>{item.type || 'Tür yok'}</span>
+          {GENDERS.includes(item.gender) ? <span className={CHIP}>{item.gender}</span> : null}
+          {photosFrom(item).length ? <span className={CHIP}>{photosFrom(item).length} fotoğraf</span> : null}
           {item.status === 'Taslak' ? <span className={CHIP}>Taslak</span> : null}
         </>
       }
@@ -295,7 +351,7 @@ function DormRecord({ item, onNotice, onError }) {
         saving={saving}
         dirty={dirty}
       >
-        <DormFields form={form} onChange={setField} />
+        <DormFields form={form} onChange={setField} onError={setError} />
         <StatusMessage tone="error">{error}</StatusMessage>
       </FormModal>
     </RecordCard>
@@ -361,6 +417,9 @@ export default function Yurtlar() {
       await addDoc(collection(db, 'dormitories'), {
         name: next.name,
         type: next.type,
+        gender: next.gender,
+        capacity: next.capacity,
+        photos: next.photos,
         phone: next.phone,
         mapUrl: next.place.mapUrl,
         address: next.place.address,
@@ -426,7 +485,7 @@ export default function Yurtlar() {
         saving={saving}
         dirty={createDirty}
       >
-        <DormFields form={form} onChange={setField} />
+        <DormFields form={form} onChange={setField} onError={setFormError} />
         <StatusMessage tone="error">{formError}</StatusMessage>
       </FormModal>
     </div>

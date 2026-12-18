@@ -321,7 +321,7 @@ export default function BolumlerScreen() {
         <ScalePressable
           accessibilityRole="button"
           accessibilityLabel="Geri"
-          onPress={() => router.back()}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
           scaleTo={0.9}
           style={[styles.back, { backgroundColor: colors.surface }]}
         >

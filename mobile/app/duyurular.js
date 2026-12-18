@@ -18,6 +18,9 @@ import { collection, onSnapshot } from 'firebase/firestore';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import ScalePressable from '../src/shared/components/ScalePressable';
+import InfoModal from '../src/shared/components/InfoModal';
+import AnnouncementCard from '../src/features/announcements/AnnouncementCard';
+import SourceTabs from '../src/features/announcements/SourceTabs';
 import { SkeletonList } from '../src/shared/components/Skeleton';
 import { db } from '../src/shared/services/firebase';
 import { useTheme } from '../src/shared/context/ThemeContext';
@@ -26,13 +29,6 @@ import { useOfficialAnnouncements } from '../src/features/announcements/useOffic
 
 const ALLOWED_PROTOCOLS = new Set(['http' + ':', 'https' + ':']);
 const DATA_IMAGE_PREFIX = 'data' + ':image/';
-
-const SOURCE_FILTERS = [
-  { id: 'all', label: 'Tümü' },
-  { id: 'panel', label: 'Okul Paneli' },
-  { id: 'myo', label: 'Nallıhan MYO' },
-  { id: 'oidb', label: 'Ankara Üni (ÖİDB)' },
-];
 
 function safeHttpUrl(value) {
   if (typeof value !== 'string') return '';
@@ -109,109 +105,6 @@ function listenAnnouncements(onNext, onError) {
   );
 }
 
-// Kaynak işareti: turuncu/mavi balon yerine küçük renkli nokta + düz yazı.
-// Renkler tema token'larından; lacivert ton koyu modda açık maviye döner.
-function sourceDotColor(source, colors, isDark) {
-  if (source === 'myo') return isDark ? '#8FB0EA' : '#12234A';
-  if (source === 'oidb') return colors.accent;
-  return colors.textSecondary;
-}
-
-function AnnouncementCard({ item, onPreviewImage }) {
-  const { colors, isDark, scaleFont } = useTheme();
-  const date = formatDate(item.timestampMs);
-  const title = item.baslik || 'Başlıksız duyuru';
-  const summary = item.ozet || '';
-  const link = safeHttpUrl(item.link);
-  const imageUri = safeImageUrl(item.gorsel);
-  const dotColor = sourceDotColor(item.source, colors, isDark);
-
-  return (
-    <View
-      style={[
-        styles.card,
-        {
-          backgroundColor: colors.card,
-          borderColor: item.urgent ? colors.accent : colors.border,
-          borderLeftWidth: item.urgent ? 4 : 1,
-        },
-      ]}
-    >
-      {imageUri ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${title} görselini büyüt`}
-          onPress={() => onPreviewImage(imageUri)}
-          style={styles.imageWrap}
-        >
-          <Image source={{ uri: imageUri }} resizeMode="cover" style={styles.image} />
-          <View style={styles.zoomBadge}>
-            <Ionicons name="expand-outline" size={13} color="#FFFFFF" />
-            <Text style={styles.zoomText}>Büyüt</Text>
-          </View>
-        </Pressable>
-      ) : null}
-
-      <View style={styles.cardBody}>
-        <View style={styles.cardTop}>
-          <View style={styles.cardMeta}>
-            {item.urgent ? (
-              <View style={styles.metaItem}>
-                <Ionicons name="alert-circle" size={14} color={colors.danger} />
-                <Text style={[styles.urgent, { color: colors.danger, fontSize: scaleFont(11.5) }]}>
-                  ACİL
-                </Text>
-              </View>
-            ) : null}
-            {item.sourceLabel ? (
-              <View style={styles.metaItem}>
-                <View style={[styles.sourceDot, { backgroundColor: dotColor }]} />
-                <Text
-                  style={[styles.sourceText, { color: colors.textSecondary, fontSize: scaleFont(11.5) }]}
-                >
-                  {item.sourceLabel}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-          {date ? (
-            <Text style={[styles.date, { color: colors.textSecondary, fontSize: scaleFont(11.5) }]}>
-              {date}
-            </Text>
-          ) : null}
-        </View>
-
-        <Text style={[styles.title, { color: colors.textPrimary, fontSize: scaleFont(16) }]}>
-          {title}
-        </Text>
-
-        {summary ? (
-          <Text style={[styles.summary, { color: colors.textSecondary, fontSize: scaleFont(14) }]}>
-            {summary}
-          </Text>
-        ) : null}
-
-        {link ? (
-          <ScalePressable
-            accessibilityRole="link"
-            accessibilityLabel={`${title} bağlantısını aç`}
-            onPress={() => Linking.openURL(link).catch(() => {})}
-            style={[
-              styles.linkBtn,
-              { backgroundColor: colors.accentSoft, borderColor: colors.border },
-            ]}
-          >
-            <Ionicons name="open-outline" size={15} color={colors.accent} />
-            <Text style={[styles.linkBtnText, { color: colors.accent, fontSize: scaleFont(13) }]}>
-              Duyuru Bağlantısını Aç
-            </Text>
-          </ScalePressable>
-        ) : null}
-      </View>
-    </View>
-  );
-}
-
 export default function DuyurularScreen() {
   const router = useRouter();
   const { colors, scaleFont } = useTheme();
@@ -224,6 +117,7 @@ export default function DuyurularScreen() {
   const [sourceFilter, setSourceFilter] = useState('all');
   const [refreshing, setRefreshing] = useState(false);
   const [previewUri, setPreviewUri] = useState('');
+  const [detail, setDetail] = useState(null);
 
   const panelItems = useMemo(
     () => (Array.isArray(data) ? data.map((d) => ({ ...d, source: 'panel', sourceLabel: 'Okul Paneli' })) : []),
@@ -269,7 +163,7 @@ export default function DuyurularScreen() {
         <ScalePressable
           accessibilityRole="button"
           accessibilityLabel="Geri"
-          onPress={() => router.back()}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
           scaleTo={0.9}
           style={[styles.back, { backgroundColor: colors.surface }]}
         >
@@ -290,42 +184,7 @@ export default function DuyurularScreen() {
 
       <OfflineBanner visible={isOffline} />
 
-      <View style={[styles.filterBar, { borderBottomColor: colors.border }]}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterContent}
-        >
-          {SOURCE_FILTERS.map((f) => {
-            const active = sourceFilter === f.id;
-            return (
-              <ScalePressable
-                key={f.id}
-                onPress={() => setSourceFilter(f.id)}
-                style={[
-                  styles.filterChip,
-                  {
-                    backgroundColor: active ? colors.accent : colors.surface,
-                    borderColor: active ? colors.accent : colors.border,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.filterText,
-                    {
-                      color: active ? '#12234A' : colors.textPrimary,
-                      fontSize: scaleFont(12.5),
-                    },
-                  ]}
-                >
-                  {f.label} ({counts[f.id] ?? 0})
-                </Text>
-              </ScalePressable>
-            );
-          })}
-        </ScrollView>
-      </View>
+      <SourceTabs active={sourceFilter} onChange={setSourceFilter} counts={counts} />
 
       {!ready && official.loading ? (
         <SkeletonList count={5} lines={3} />
@@ -351,10 +210,58 @@ export default function DuyurularScreen() {
             </Text>
           }
           renderItem={({ item }) => (
-            <AnnouncementCard item={item} onPreviewImage={setPreviewUri} />
+            <AnnouncementCard item={item} onPress={() => setDetail(item)} />
           )}
         />
       )}
+
+      <InfoModal
+        visible={detail !== null}
+        title={detail?.baslik || 'Duyuru'}
+        onClose={() => setDetail(null)}
+      >
+        {detail ? (
+          <View style={styles.detailBody}>
+            {safeImageUrl(detail.gorsel) ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Görseli büyüt"
+                onPress={() => {
+                  const uri = safeImageUrl(detail.gorsel);
+                  setDetail(null);
+                  setPreviewUri(uri);
+                }}
+              >
+                <Image
+                  source={{ uri: safeImageUrl(detail.gorsel) }}
+                  resizeMode="cover"
+                  style={[styles.detailImage, { backgroundColor: colors.surface }]}
+                />
+              </Pressable>
+            ) : null}
+            <Text style={[styles.detailMeta, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>
+              {[detail.urgent ? 'ACİL' : '', detail.sourceLabel, formatDate(detail.timestampMs)]
+                .filter(Boolean)
+                .join(' · ')}
+            </Text>
+            {detail.ozet ? (
+              <Text style={[styles.detailText, { color: colors.textPrimary, fontSize: scaleFont(15.5) }]}>
+                {detail.ozet}
+              </Text>
+            ) : null}
+            {safeHttpUrl(detail.link) ? (
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => Linking.openURL(safeHttpUrl(detail.link)).catch(() => {})}
+                style={({ pressed }) => [styles.detailLink, pressed && { opacity: 0.85 }]}
+              >
+                <Text style={styles.detailLinkText}>Duyuru Bağlantısını Aç</Text>
+                <Ionicons name="open-outline" size={17} color="#FFFFFF" />
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+      </InfoModal>
 
       <Modal
         visible={Boolean(previewUri)}
@@ -401,60 +308,23 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  heading: { fontWeight: '700' },
-  filterBar: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingVertical: 10,
-  },
-  filterContent: {
-    paddingHorizontal: 14,
-    gap: 8,
-  },
-  filterChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  filterText: { fontWeight: '700' },
-  list: { paddingHorizontal: 16, paddingBottom: 28, paddingTop: 12, gap: 14 },
-  card: { borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
-  imageWrap: { width: '100%', height: 190, position: 'relative', backgroundColor: '#0E172A' },
-  image: { width: '100%', height: '100%' },
-  zoomBadge: {
-    position: 'absolute',
-    right: 10,
-    bottom: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(15, 23, 42, 0.78)',
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  zoomText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
-  cardBody: { padding: 14, gap: 7 },
-  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  cardMeta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12, flexShrink: 1 },
-  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  urgent: { fontWeight: '800', letterSpacing: 0.6 },
-  sourceDot: { width: 7, height: 7, borderRadius: 4 },
-  sourceText: { fontWeight: '700', letterSpacing: 0.3, textTransform: 'uppercase' },
-  date: { fontWeight: '600' },
-  title: { fontWeight: '700' },
-  summary: { lineHeight: 20 },
-  linkBtn: {
+  heading: { fontWeight: '800' },
+  list: { paddingHorizontal: 16, paddingBottom: 28, paddingTop: 14, gap: 12 },
+  detailBody: { gap: 10 },
+  detailImage: { width: '100%', height: 220, borderRadius: 10 },
+  detailMeta: { fontWeight: '600' },
+  detailText: { lineHeight: 22 },
+  detailLink: {
     marginTop: 4,
+    minHeight: 46,
+    borderRadius: 10,
+    backgroundColor: '#162C5B',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 9,
-    borderRadius: 10,
-    borderWidth: 1,
+    gap: 8,
   },
-  linkBtnText: { fontWeight: '700' },
+  detailLinkText: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
   empty: { lineHeight: 22, paddingTop: 24, textAlign: 'center' },
   modalBackdrop: {
     flex: 1,

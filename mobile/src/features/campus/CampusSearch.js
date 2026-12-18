@@ -29,6 +29,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
+import LogoWatermark from '../../shared/components/LogoWatermark';
+
 import { CAMPUS_UNITS } from './campusData';
 import { PROGRAMS } from './programsData';
 import { useTheme } from '../../shared/context/ThemeContext';
@@ -166,13 +168,15 @@ function SearchRow({ item, onClose, onOpenPrograms }) {
     <Pressable
       disabled={!clickable}
       onPress={clickable ? handlePress : undefined}
-      style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}
+      style={({ pressed }) => [
+        styles.row,
+        { borderBottomColor: colors.border },
+        pressed && clickable && { backgroundColor: colors.chip },
+      ]}
     >
       <View style={styles.rowTop}>
-        <Text style={[styles.rowTitle, { color: colors.textPrimary, fontSize: scaleFont(16) }]}>{item.title}</Text>
-        <View style={[styles.badge, { backgroundColor: colors.accent }]}>
-          <Text style={[styles.badgeText, { color: '#12234A', fontSize: scaleFont(11) }]}>{item.badge}</Text>
-        </View>
+        <Text style={[styles.rowTitle, { color: colors.navy, fontSize: scaleFont(16) }]}>{item.title}</Text>
+        <Text style={[styles.badgeText, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>{item.badge}</Text>
       </View>
 
       <Text style={[styles.meta, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>{item.subtitle}</Text>
@@ -187,20 +191,21 @@ function SearchRow({ item, onClose, onOpenPrograms }) {
             accessibilityRole="button"
             accessibilityLabel={`Öğrenci İşleri ${item.phone.display} ara`}
             onPress={() => Linking.openURL(`tel:${item.phone.tel}`)}
-            style={[styles.call, { backgroundColor: '#12234A', borderColor: colors.accent }]}
+            hitSlop={8}
+            style={styles.call}
           >
-            <Ionicons name="call" size={16} color="#FFFFFF" />
-            <Text style={[styles.callLabel, { color: '#FFFFFF', fontSize: scaleFont(14) }]}>Ara</Text>
+            <Ionicons name="call-outline" size={16} color={colors.navy} />
+            <Text style={[styles.callLabel, { color: colors.navy, fontSize: scaleFont(14) }]}>Ara</Text>
           </Pressable>
         </View>
       ) : null}
 
       {clickable ? (
         <View style={styles.goRow}>
-          <Text style={[styles.link, { color: colors.accent, fontSize: scaleFont(13) }]}>
+          <Text style={[styles.link, { color: colors.navy, fontSize: scaleFont(13) }]}>
             {item.kind === 'program' ? 'Bölümlerimize git' : 'Aç'}
           </Text>
-          <Ionicons name="chevron-forward" size={15} color={colors.accent} />
+          <Ionicons name="chevron-forward" size={15} color={colors.navy} />
         </View>
       ) : null}
     </Pressable>
@@ -226,10 +231,12 @@ export default function CampusSearch({ visible = false, onClose = () => {}, phon
   return (
     <Modal visible={visible} animationType="fade" transparent={false} onRequestClose={onClose}>
       <View style={[styles.modalRoot, { backgroundColor: colors.background }]}>
+        {/* Arka planda yarısı görünen saydam üniversite logosu */}
+        <LogoWatermark />
         {/* Kurumsal Lacivert Üst Arama Çubuğu */}
         <View style={[styles.searchHeader, { paddingTop: Math.max(insets.top, 12) }]}>
           <View style={styles.inputBox}>
-            <Ionicons name="search" size={19} color="#C0A058" />
+            <Ionicons name="search" size={19} color="rgba(255, 255, 255, 0.8)" />
             <TextInput
               autoFocus
               value={query}
@@ -281,17 +288,24 @@ export default function CampusSearch({ visible = false, onClose = () => {}, phon
               <Text style={[styles.emptyTitle, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>
                 Hızlı Aramalar
               </Text>
-              <View style={styles.chipWrap}>
+              <View style={[styles.list, { borderTopColor: colors.border }]}>
                 {QUICK_SUGGESTIONS.map((word) => (
                   <Pressable
                     key={word}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${word} ara`}
                     onPress={() => setQuery(word)}
-                    style={[styles.suggestChip, { backgroundColor: colors.card, borderColor: colors.border }]}
+                    style={({ pressed }) => [
+                      styles.suggestRow,
+                      { borderBottomColor: colors.border },
+                      pressed && { backgroundColor: colors.chip },
+                    ]}
                   >
-                    <Ionicons name="search-outline" size={14} color={colors.accent} />
-                    <Text style={[styles.suggestText, { color: colors.textPrimary, fontSize: scaleFont(13) }]}>
+                    <Ionicons name="search-outline" size={17} color={colors.textSecondary} />
+                    <Text style={[styles.suggestText, { color: colors.textPrimary, fontSize: scaleFont(15.5) }]}>
                       {word}
                     </Text>
+                    <Ionicons name="arrow-up-outline" size={16} color={colors.textSecondary} style={styles.fillArrow} />
                   </Pressable>
                 ))}
               </View>
@@ -301,7 +315,7 @@ export default function CampusSearch({ visible = false, onClose = () => {}, phon
               <Text style={[styles.count, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>
                 {results.length === 0 ? `"${query}" için eşleşen kayıt bulunamadı.` : `${results.length} sonuç bulundu`}
               </Text>
-              <View style={styles.results}>
+              <View style={[styles.results, { borderTopColor: colors.border }]}>
                 {results.map((item) => (
                   <SearchRow
                     key={`${item.kind}-${item.id}`}
@@ -378,33 +392,34 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
-  chipWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+  list: {
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  suggestChip: {
+  suggestRow: {
+    minHeight: 52,
+    paddingHorizontal: 4,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    gap: 14,
   },
   suggestText: {
-    fontWeight: '600',
+    flex: 1,
+    fontWeight: '500',
+  },
+  fillArrow: {
+    transform: [{ rotate: '-45deg' }],
   },
   count: {
     fontWeight: '600',
   },
   results: {
-    gap: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   row: {
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 13,
+    paddingVertical: 14,
+    paddingHorizontal: 4,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     gap: 4,
   },
   rowTop: {
@@ -416,11 +431,6 @@ const styles = StyleSheet.create({
   rowTitle: {
     flex: 1,
     fontWeight: '700',
-  },
-  badge: {
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
   },
   badgeText: {
     fontWeight: '700',
@@ -443,10 +453,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   call: {
-    minHeight: 40,
-    borderRadius: 8,
-    borderWidth: 1,
-    paddingHorizontal: 14,
+    minHeight: 36,
+    paddingHorizontal: 4,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,

@@ -8,3 +8,82 @@ primary ve secondary renklerini bu dosyaya bağlar.
 */
 @import "tailwindcss";
 @config "../tailwind.config.js";
+
+/* Giriş ekranı: arka plandaki halkaların yavaş dönüşü ve içeriğin yumuşak girişi */
+@keyframes login-spin {
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+@keyframes login-spin-reverse {
+  to {
+    transform: translate(-50%, -50%) rotate(-360deg);
+  }
+}
+/* Yalnızca kayma: animasyon çalışmasa bile form hep görünür kalır */
+@keyframes login-rise {
+  from {
+    transform: translateY(14px);
+  }
+}
+.login-spin {
+  animation: login-spin 120s linear infinite;
+}
+.login-spin-reverse {
+  animation: login-spin-reverse 160s linear infinite;
+}
+.login-rise {
+  animation: login-rise 600ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+.login-rise-late {
+  animation-delay: 120ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-spin,
+  .login-spin-reverse,
+  .login-rise {
+    animation: none;
+  }
+}
+
+/* Panel tanıtımı: görüntüler yana kayar, metin yumuşakça belirir, kenarlar laciverde karışır */
+.intro-layer {
+  transition:
+    transform 640ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 420ms ease;
+}
+@keyframes intro-float {
+  50% {
+    translate: 0 -7px;
+  }
+}
+.intro-float {
+  animation: intro-float 6s ease-in-out infinite;
+}
+.intro-float-slow {
+  animation: intro-float 8s ease-in-out -2s infinite;
+}
+.intro-dot {
+  transition:
+    width 300ms cubic-bezier(0.2, 0, 0, 1),
+    background-color 300ms;
+}
+@keyframes intro-text {
+  from {
+    transform: translateY(8px);
+  }
+}
+.intro-text {
+  animation: intro-text 420ms cubic-bezier(0.2, 0, 0, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .intro-layer,
+  .intro-dot {
+    transition: none;
+  }
+  .intro-text,
+  .intro-float,
+  .intro-float-slow {
+    animation: none;
+  }
+}

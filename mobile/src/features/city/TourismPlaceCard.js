@@ -50,8 +50,9 @@ const TAG_TONES = {
     light: { bg: '#EAF2FB', border: '#BFD5EE', fg: '#1E4F8A' },
   },
   gold: {
-    dark: { bg: 'rgba(223, 192, 112, 0.14)', border: 'rgba(223, 192, 112, 0.4)', fg: '#DFC070' },
-    light: { bg: '#F7F1E0', border: '#E3D3A3', fg: '#0B2A5B' },
+    // Varsayılan etiket: sade gri-mavi hap (uygulamanın kart dili)
+    dark: { bg: '#1F2A3F', border: '#2A3650', fg: '#A9BDE8' },
+    light: { bg: '#ECEFF4', border: '#E4E9F0', fg: '#162C5B' },
   },
   slate: {
     dark: { bg: 'rgba(203, 213, 225, 0.1)', border: 'rgba(203, 213, 225, 0.3)', fg: '#CBD5E1' },
@@ -257,7 +258,6 @@ export default function TourismPlaceCard({ place }) {
   return (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
       {/* Üstte ince altın çizgi */}
-      <View style={[styles.goldLine, { backgroundColor: colors.accent }]} />
 
       <SmartPhotoHeader
         photos={place.photos || []}
@@ -305,7 +305,7 @@ export default function TourismPlaceCard({ place }) {
             ]}
           >
             <View style={styles.tipHeader}>
-              <Ionicons name="sparkles-outline" size={14} color={isDark ? colors.accent : '#0B2A5B'} />
+              <Ionicons name="sparkles-outline" size={14} color={isDark ? colors.accent : '#162C5B'} />
               <Text style={[styles.tipLabel, { color: colors.textPrimary, fontSize: scaleFont(12) }]}>
                 Öğrenci Notu
               </Text>
@@ -323,7 +323,7 @@ export default function TourismPlaceCard({ place }) {
           onPress={() => openDirections(place)}
           style={styles.directionsBtn}
         >
-          <Ionicons name="navigate-outline" size={16} color="#DFC070" />
+          <Ionicons name="navigate-outline" size={16} color="#FFFFFF" />
           <Text style={[styles.directionsText, { fontSize: scaleFont(13.5) }]}>
             Yol Tarifi Al
           </Text>
@@ -352,7 +352,7 @@ export default function TourismPlaceCard({ place }) {
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 16,
+    borderRadius: 14,
     borderWidth: 1,
     overflow: 'hidden',
     marginBottom: 16,
@@ -422,7 +422,7 @@ const styles = StyleSheet.create({
     marginTop: -16,
     width: 32,
     height: 32,
-    borderRadius: 16,
+    borderRadius: 14,
     backgroundColor: 'rgba(11, 22, 51, 0.68)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -508,7 +508,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     marginTop: 2,
-    backgroundColor: '#12234A',
+    backgroundColor: '#162C5B',
     borderColor: 'rgba(223, 192, 112, 0.55)',
   },
   directionsText: {

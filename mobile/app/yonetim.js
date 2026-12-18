@@ -2,12 +2,18 @@
 ================================================================================
 DOSYA: mobile/app/yonetim.js
 NE YAPAR?
-  Nallıhan MYO Akademik Kadrosunu program başlıklarına göre (Bilgisayar
-  Programcılığı, Elektronik Teknolojisi, Yenilenebilir Enerji Teknikerliği,
-  Elektrik Enerjisi Üretim, İletim ve Dağıtımı) ve Yönetim/İdari Kadroyu iki
-  sekmede listeler. Tek dokunuşla santral araması, e-posta ve AVESİS özgeçmiş
-  bağlantısı sunar. Görev/program bilgisi rozet değil sade alt satırdır;
-  seçili sekme ve AVESİS düğmesi renklerini useTheme() token'larından alır.
+  Nallıhan MYO kadrosunu iki sekmede listeler. İlk sekme "Yönetim": en üstte
+  sabit olarak Yüksekokul Müdürü ve iki Müdür Yardımcısı, altında idari personel. İkinci sekme
+  "Akademik Kadro": program başlıklarına göre (Bilgisayar Programcılığı,
+  Elektronik Teknolojisi, Yenilenebilir Enerji, Elektrik Enerjisi).
+  Diğer ekranlarla aynı sade dil: kart, balon ve altın rozet yok; kişiler ince
+  çizgilerle ayrılır, Ara / E-posta / AVESİS düz metin bağlantılarıdır.
+
+  YÖNETİM GÖREVİ: Müdür ve müdür yardımcıları admin panelindeki "Yönetim
+  Görevi" alanından (staff.leadership: 'mudur' | 'mudur_yardimcisi') gelir.
+  Hiçbir kayıtta bu alan yoksa LEADERSHIP listesi isimle eşlenir (yedek).
+  Kişi akademisyen olarak kayıtlı olsa da Yönetim sekmesinin başına alınır ve
+  görevi her iki sekmede de "Müdür" / "Müdür Yardımcısı" olarak gösterilir.
 ================================================================================
 */
 
@@ -15,6 +21,7 @@ import { useMemo, useState } from 'react';
 import {
   Linking,
   Platform,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -27,9 +34,10 @@ import { useRouter } from 'expo-router';
 import { collection, onSnapshot } from 'firebase/firestore';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
+import PillTabs from '../src/shared/components/PillTabs';
 import { normalizeTurkish } from '../src/features/campus/CampusSearch';
+import { joinKeepWords } from '../src/shared/components/FeatureList';
 import LogoWatermark from '../src/shared/components/LogoWatermark';
-import ScalePressable from '../src/shared/components/ScalePressable';
 import { SkeletonList } from '../src/shared/components/Skeleton';
 import { db } from '../src/shared/services/firebase';
 import { useTheme } from '../src/shared/context/ThemeContext';
@@ -39,9 +47,19 @@ const SWITCHBOARD_DISPLAY = '0312 785 60 60';
 const SWITCHBOARD_TEL = '+903127856060';
 
 const TABS = [
-  { id: 'akademisyen', label: 'Akademik Kadro', icon: 'people-outline' },
-  { id: 'yonetim', label: 'Yönetim & İdari', icon: 'ribbon-outline' },
+  { id: 'yonetim', label: 'Yönetim' },
+  { id: 'akademisyen', label: 'Akademik Kadro' },
 ];
+
+// Yedek yönetim listesi: admin panelinde hiçbir kişiye görev atanmamışsa kullanılır
+const LEADERSHIP = [
+  { name: 'Ayhan Aydın', roleTitle: 'Yüksekokul Müdürü' },
+  { name: 'Helin Kahrıman', roleTitle: 'Müdür Yardımcısı' },
+  { name: 'Emre Alp', roleTitle: 'Müdür Yardımcısı' },
+];
+
+const LEADERSHIP_TITLES = { mudur: 'Yüksekokul Müdürü', mudur_yardimcisi: 'Müdür Yardımcısı' };
+const LEADERSHIP_RANK = { mudur: 0, mudur_yardimcisi: 1 };
 
 const OFFICIAL_FALLBACK = [
   {
@@ -244,6 +262,7 @@ function listenStaff(onNext, onError) {
           extension: readText(data.extension),
           email: readText(data.email),
           avesisUrl: readText(data.avesisUrl),
+          leadership: LEADERSHIP_TITLES[data.leadership] ? data.leadership : '',
           order: Number.isFinite(order) ? order : 0,
         };
       });
@@ -254,95 +273,104 @@ function listenStaff(onNext, onError) {
   );
 }
 
-function StaffCard({ item, hideDeptBadge = false }) {
+function leaderFor(item) {
+  const key = normalizeTurkish(item.name);
+  return LEADERSHIP.findIndex((leader) => normalizeTurkish(leader.name) === key);
+}
+
+// Müdür / müdür yardımcısı görevini kişinin kaydına işler (iki sekmede de görünür).
+// Admin panelinde görev atanmışsa o kullanılır; yoksa yedek LEADERSHIP listesi.
+function withLeadership(items) {
+  if (items.some((item) => item.leadership)) {
+    return items.map((item) =>
+      item.leadership
+        ? { ...item, roleTitle: LEADERSHIP_TITLES[item.leadership], leaderRank: LEADERSHIP_RANK[item.leadership] }
+        : item,
+    );
+  }
+  return items.map((item) => {
+    const index = leaderFor(item);
+    return index === -1
+      ? item
+      : { ...item, roleTitle: LEADERSHIP[index].roleTitle, leaderRank: index === 0 ? 0 : 1 };
+  });
+}
+
+// Yönetim sekmesi: önce müdür, sonra yardımcıları (kayıtları akademik kadrodan da gelebilir), sonra idari personel
+function managementList(items) {
+  const seen = new Set();
+  const leaders = items
+    .filter((item) => item.leaderRank !== undefined)
+    .filter((item) => {
+      const key = normalizeTurkish(item.name);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort((a, b) => a.leaderRank - b.leaderRank);
+  const rest = items.filter((item) => item.category === 'yonetim' && item.leaderRank === undefined);
+  return [...leaders, ...rest];
+}
+
+function StaffEntry({ item, hideDept = false, first = false }) {
   const { colors, scaleFont } = useTheme();
   const href = mailHref(item.email);
   const avesis = deriveAvesisUrl(item);
   const heading = [item.title, item.name].filter(Boolean).join(' ') || 'Adsız kayıt';
+  const showDept = item.department && !hideDept;
+  const contact = joinKeepWords([item.extension ? `Dahili ${item.extension}` : '', item.email]);
+
+  const actions = [
+    item.extension
+      ? {
+          key: 'call',
+          label: 'Ara',
+          a11y: `${heading} için santrali ara, dahili ${item.extension}`,
+          onPress: () => Linking.openURL(`tel:${SWITCHBOARD_TEL}`),
+        }
+      : null,
+    href ? { key: 'mail', label: 'E-posta', a11y: `${heading} e-posta gönder`, onPress: () => Linking.openURL(href) } : null,
+    avesis
+      ? { key: 'avesis', label: 'AVESİS', a11y: `${heading} AVESİS özgeçmişi`, onPress: () => Linking.openURL(avesis) }
+      : null,
+  ].filter(Boolean);
 
   return (
-    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <Text style={[styles.name, { color: colors.textPrimary, fontSize: scaleFont(16) }]}>
-        {heading}
-      </Text>
+    <View style={[styles.entry, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
+      <Text style={[styles.name, { color: colors.navy, fontSize: scaleFont(16) }]}>{heading}</Text>
 
-      {/* Görev ve program: rozet yerine sade alt satır */}
-      {item.roleTitle || (item.department && !hideDeptBadge) ? (
-        <Text style={[styles.meta, { fontSize: scaleFont(12.5) }]}>
+      {item.roleTitle || showDept ? (
+        <Text style={[styles.meta, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>
           {item.roleTitle ? (
-            <Text style={[styles.metaRole, { color: colors.accent }]}>{item.roleTitle}</Text>
+            <Text style={[styles.metaRole, { color: colors.textPrimary }]}>{item.roleTitle}</Text>
           ) : null}
-          {item.roleTitle && item.department && !hideDeptBadge ? (
-            <Text style={{ color: colors.textSecondary }}>{'  ·  '}</Text>
-          ) : null}
-          {item.department && !hideDeptBadge ? (
-            <Text style={{ color: colors.textSecondary }}>{item.department}</Text>
-          ) : null}
+          {item.roleTitle && showDept ? '  ·  ' : ''}
+          {showDept ? item.department : ''}
         </Text>
       ) : null}
 
-      {item.extension ? (
-        <View style={styles.infoRow}>
-          <Ionicons name="call-outline" size={14} color={colors.accent} />
-          <Text style={[styles.infoText, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>
-            {SWITCHBOARD_DISPLAY} — Dahili {item.extension}
-          </Text>
-        </View>
+      {contact ? (
+        <Text style={[styles.contact, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>{contact}</Text>
       ) : null}
 
-      {item.email ? (
-        <View style={styles.infoRow}>
-          <Ionicons name="mail-outline" size={14} color={colors.accent} />
-          <Text style={[styles.infoText, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>
-            {item.email}
-          </Text>
+      {actions.length > 0 ? (
+        <View style={styles.actionsRow}>
+          {actions.map((action, index) => (
+            <View key={action.key} style={styles.actionWrap}>
+              {index > 0 ? <View style={[styles.actionRule, { backgroundColor: colors.border }]} /> : null}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={action.a11y}
+                onPress={action.onPress}
+                hitSlop={6}
+                style={({ pressed }) => [styles.action, pressed && { opacity: 0.55 }]}
+              >
+                <Text style={[styles.actionText, { color: colors.navy, fontSize: scaleFont(14) }]}>{action.label}</Text>
+              </Pressable>
+            </View>
+          ))}
         </View>
       ) : null}
-
-      <View style={styles.actionsRow}>
-        {item.extension ? (
-          <ScalePressable
-            accessibilityRole="button"
-            accessibilityLabel={`${heading} için santrali ara, dahili ${item.extension}`}
-            onPress={() => Linking.openURL(`tel:${SWITCHBOARD_TEL}`)}
-            style={[styles.actionBtn, { borderColor: colors.border, backgroundColor: colors.surface }]}
-          >
-            <Ionicons name="call" size={14} color={colors.accent} />
-            <Text style={[styles.actionLabel, { color: colors.textPrimary, fontSize: scaleFont(12) }]}>
-              Ara ({item.extension})
-            </Text>
-          </ScalePressable>
-        ) : null}
-
-        {href ? (
-          <ScalePressable
-            accessibilityRole="button"
-            accessibilityLabel={`${heading} e-posta gönder`}
-            onPress={() => Linking.openURL(href)}
-            style={[styles.actionBtn, { borderColor: colors.accent, backgroundColor: colors.accentSoft }]}
-          >
-            <Ionicons name="mail" size={14} color={colors.accent} />
-            <Text style={[styles.actionLabel, { color: colors.textPrimary, fontSize: scaleFont(12) }]}>
-              E-posta
-            </Text>
-          </ScalePressable>
-        ) : null}
-
-        {avesis ? (
-          <ScalePressable
-            accessibilityRole="button"
-            accessibilityLabel={`${heading} AVESİS özgeçmişini görüntüle`}
-            onPress={() => Linking.openURL(avesis)}
-            style={[styles.actionBtn, { backgroundColor: colors.primary, borderColor: colors.accent }]}
-          >
-            <Ionicons name="school" size={14} color={colors.accentLight} />
-            <Text style={[styles.avesisLabel, { color: colors.onPrimary, fontSize: scaleFont(12) }]}>
-              AVESİS
-            </Text>
-            <Ionicons name="open-outline" size={12} color={colors.accentLight} />
-          </ScalePressable>
-        ) : null}
-      </View>
     </View>
   );
 }
@@ -351,16 +379,19 @@ export default function YonetimScreen() {
   const router = useRouter();
   const { colors, scaleFont } = useTheme();
   const staff = useFirestoreWithCache('staff-v3', listenStaff);
-  const [tab, setTab] = useState('akademisyen');
+  const [tab, setTab] = useState('yonetim');
   const [query, setQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
   const remoteItems = Array.isArray(staff.data) ? staff.data : [];
-  const items = remoteItems.length > 0 ? remoteItems : OFFICIAL_FALLBACK;
+  const items = useMemo(
+    () => withLeadership(remoteItems.length > 0 ? remoteItems : OFFICIAL_FALLBACK),
+    [remoteItems],
+  );
   const folded = normalizeTurkish(query);
 
   const rows = useMemo(() => {
-    const group = items.filter((item) => item.category === tab);
+    const group = tab === 'yonetim' ? managementList(items) : items.filter((item) => item.category === tab);
     if (!folded) return group;
     return group.filter((item) =>
       normalizeTurkish(
@@ -394,100 +425,62 @@ export default function YonetimScreen() {
     >
       <LogoWatermark />
 
-      <View style={[styles.topBar, { borderBottomColor: colors.border }]}>
-        <ScalePressable
+      <View style={styles.topBar}>
+        <Pressable
           accessibilityRole="button"
           accessibilityLabel="Geri"
-          onPress={() => router.back()}
-          scaleTo={0.9}
-          style={[styles.back, { backgroundColor: colors.surface }]}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
+          hitSlop={10}
+          style={({ pressed }) => [styles.back, pressed && { opacity: 0.5 }]}
         >
-          <Ionicons name="chevron-back" size={20} color={colors.textPrimary} />
-        </ScalePressable>
-        <Text
-          accessibilityRole="header"
-          style={[styles.heading, { color: colors.textPrimary, fontSize: scaleFont(19) }]}
-        >
-          Okul Yönetimi ve Kadro
+          <Ionicons name="chevron-back" size={24} color={colors.navy} />
+        </Pressable>
+        <Text accessibilityRole="header" style={[styles.heading, { color: colors.navy, fontSize: scaleFont(22) }]}>
+          Okul Yönetimi
         </Text>
       </View>
 
       <OfflineBanner visible={staff.isOffline} />
 
-      <View style={[styles.switchboardBar, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={[styles.sbTitle, { color: colors.textPrimary, fontSize: scaleFont(13) }]}>
-            Okul Santrali: {SWITCHBOARD_DISPLAY}
-          </Text>
-          <Text style={[styles.sbNote, { color: colors.textSecondary, fontSize: scaleFont(11.5) }]}>
-            Tüm dahili numaralara santral üzerinden ulaşabilirsiniz.
-          </Text>
-        </View>
-        <ScalePressable
+      <View style={[styles.switchboard, { borderColor: colors.border }]}>
+        <Text style={[styles.sbLabel, { color: colors.textPrimary, fontSize: scaleFont(14) }]}>
+          Okul santrali <Text style={{ color: colors.textSecondary, fontWeight: '600' }}>{SWITCHBOARD_DISPLAY}</Text>
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Okul santralini ara"
           onPress={() => Linking.openURL(`tel:${SWITCHBOARD_TEL}`)}
-          style={styles.sbCallBtn}
+          hitSlop={8}
+          style={({ pressed }) => pressed && { opacity: 0.55 }}
         >
-          <Ionicons name="call" size={14} color="#12234A" />
-          <Text style={styles.sbCallText}>Santrali Ara</Text>
-        </ScalePressable>
+          <Text style={[styles.sbCall, { color: colors.navy, fontSize: scaleFont(14) }]}>Ara</Text>
+        </Pressable>
       </View>
 
-      <View style={styles.tabs}>
-        {TABS.map((item) => {
-          const selected = tab === item.id;
-          return (
-            <ScalePressable
-              key={item.id}
-              accessibilityRole="tab"
-              accessibilityState={{ selected }}
-              haptic="selection"
-              onPress={() => setTab(item.id)}
-              style={[
-                styles.tab,
-                {
-                  borderColor: selected ? colors.accent : colors.border,
-                  backgroundColor: selected ? colors.primary : colors.card,
-                },
-              ]}
-            >
-              <Ionicons
-                name={item.icon}
-                size={16}
-                color={selected ? colors.accentLight : colors.textSecondary}
-              />
-              <Text
-                style={[
-                  styles.tabLabel,
-                  { color: selected ? colors.onPrimary : colors.textPrimary, fontSize: scaleFont(13) },
-                ]}
-              >
-                {item.label}
-              </Text>
-            </ScalePressable>
-          );
-        })}
+      <View style={styles.tabsWrap}>
+        <PillTabs items={TABS} active={tab} onChange={setTab} underline inset={16} />
       </View>
 
-      <View style={[styles.search, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <Ionicons name="search" size={18} color={colors.accent} />
+      <View style={[styles.search, { borderBottomColor: colors.border }]}>
+        <Ionicons name="search" size={17} color={colors.textSecondary} />
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="İsim, program, görev veya dahili ara..."
+          placeholder="İsim, program veya dahili ara"
           placeholderTextColor={colors.textSecondary}
           accessibilityLabel="Kadroda isim, program veya dahili ara"
           autoCorrect={false}
           autoCapitalize="none"
           style={[
             styles.searchInput,
-            { color: colors.textPrimary, fontSize: scaleFont(14) },
+            { color: colors.textPrimary, fontSize: scaleFont(15) },
             Platform.OS === 'web' ? { outlineStyle: 'none' } : null,
           ]}
         />
         {query ? (
-          <ScalePressable onPress={() => setQuery('')} scaleTo={0.85} style={{ flexShrink: 0 }}>
-            <Ionicons name="close-circle" size={18} color={colors.textSecondary} />
-          </ScalePressable>
+          <Pressable accessibilityLabel="Aramayı temizle" onPress={() => setQuery('')} hitSlop={8}>
+            <Ionicons name="close" size={18} color={colors.textSecondary} />
+          </Pressable>
         ) : null}
       </View>
 
@@ -503,8 +496,8 @@ export default function YonetimScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={handleRefresh}
-              tintColor={colors.accent}
-              colors={[colors.accent]}
+              tintColor={colors.navy}
+              colors={[colors.navy]}
             />
           }
         >
@@ -515,19 +508,16 @@ export default function YonetimScreen() {
           ) : tab === 'akademisyen' ? (
             academicGroups.map((group) => (
               <View key={group.program} style={styles.programSection}>
-                <View style={styles.programHeader}>
-                  <View style={[styles.programAccent, { backgroundColor: colors.accent }]} />
-                  <Text style={[styles.programTitle, { color: colors.textPrimary, fontSize: scaleFont(14.5) }]}>
-                    {group.program}
-                  </Text>
-                </View>
-                {group.members.map((item) => (
-                  <StaffCard key={item.id} item={item} hideDeptBadge />
+                <Text style={[styles.programTitle, { color: colors.textSecondary, fontSize: scaleFont(11.5) }]}>
+                  {group.program.toLocaleUpperCase('tr')}
+                </Text>
+                {group.members.map((item, index) => (
+                  <StaffEntry key={item.id} item={item} hideDept first={index === 0} />
                 ))}
               </View>
             ))
           ) : (
-            rows.map((item) => <StaffCard key={item.id} item={item} />)
+            rows.map((item, index) => <StaffEntry key={item.id} item={item} hideDept={item.leaderRank !== undefined} first={index === 0} />)
           )}
         </ScrollView>
       )}
@@ -539,85 +529,48 @@ const styles = StyleSheet.create({
   screen: { flex: 1, minHeight: 0 },
   topBar: {
     minHeight: 56,
-    paddingHorizontal: 14,
+    paddingHorizontal: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 4,
+  },
+  back: { width: 36, height: 40, alignItems: 'center', justifyContent: 'center' },
+  heading: { fontWeight: '800', flex: 1 },
+  switchboard: {
+    marginHorizontal: 16,
+    minHeight: 48,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
   },
-  back: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  heading: { fontWeight: '700', flex: 1 },
-  switchboardBar: {
+  sbLabel: { flex: 1, fontWeight: '700' },
+  sbCall: { fontWeight: '800' },
+  tabsWrap: { paddingTop: 12 },
+  search: {
+    minHeight: 46,
     marginHorizontal: 16,
-    marginTop: 10,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    marginTop: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-  },
-  sbTitle: { fontWeight: '800' },
-  sbNote: { marginTop: 2 },
-  sbCallBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: '#DFC070',
-    borderRadius: 9,
-    paddingHorizontal: 11,
-    paddingVertical: 8,
-  },
-  sbCallText: { color: '#12234A', fontSize: 12, fontWeight: '800' },
-  tabs: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 10 },
-  tab: {
-    flex: 1,
-    minHeight: 42,
-    borderWidth: 1,
-    borderRadius: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 8,
-  },
-  tabLabel: { fontWeight: '700', textAlign: 'center' },
-  search: {
-    minHeight: 44,
-    marginHorizontal: 16,
-    marginTop: 10,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    overflow: 'hidden',
   },
   searchInput: { flex: 1, minWidth: 0, minHeight: 40 },
-  list: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 28, gap: 14 },
-  programSection: { gap: 10 },
-  programHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
-  programAccent: { width: 4, height: 18, borderRadius: 2 },
-  programTitle: { flex: 1, fontWeight: '800' },
+  list: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 32 },
+  programSection: { paddingTop: 18 },
+  programTitle: { fontWeight: '800', letterSpacing: 1, paddingBottom: 4 },
   empty: { lineHeight: 22, textAlign: 'center', paddingTop: 20 },
-  card: { borderWidth: 1, borderRadius: 14, padding: 14, gap: 8 },
+  entry: { paddingVertical: 14, gap: 4 },
   name: { fontWeight: '800' },
-  meta: { lineHeight: 18, fontWeight: '600' },
-  metaRole: { fontWeight: '800' },
-  infoRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  infoText: { flex: 1, lineHeight: 19 },
-  actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 },
-  actionBtn: {
-    minHeight: 36,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 11,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  actionLabel: { fontWeight: '700' },
-  avesisLabel: { fontWeight: '800' },
+  meta: { lineHeight: 19 },
+  metaRole: { fontWeight: '700' },
+  contact: { lineHeight: 19 },
+  actionsRow: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
+  actionWrap: { flexDirection: 'row', alignItems: 'center' },
+  actionRule: { width: 1, height: 16, marginHorizontal: 14 },
+  action: { minHeight: 32, justifyContent: 'center' },
+  actionText: { fontWeight: '700' },
 });

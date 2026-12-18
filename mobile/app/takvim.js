@@ -3,11 +3,15 @@
 DOSYA: mobile/app/takvim.js
 NE YAPAR?
   Admin panelinden PDF/DOCX olarak yüklenen Akademik Takvim satırlarını
-  aranabilir ve filtrelenebilir kartlar hâlinde sunar. Okul açılışı, uyum
-  haftası, vizeler, finaller ve tatiller üstte "Öne Çıkan Tarihler" bölümünde
-  vurgulanır. İsteğe bağlı eklenen takvim görseli de tam ekran açılabilir.
-  Kartlarda kategori ve tarih balonsuz, düz yazıdır; kategori rengi yalnız
-  ikon ve sol çizgidedir ve tema token'larından (useTheme) gelir.
+  aranabilir ve filtrelenebilir kartlar hâlinde sunar. Yalnızca yaklaşan
+  (bitmemiş) tarihler gösterilir ve en yakından en uzağa, aylara bölünerek
+  sıralanır; her kartta "3 gün sonra" gibi kalan süre yazar. Başlamış ama
+  bitmemiş uzun aralıklar (dönem boyu dersler) altta "Devam Edenler"dedir.
+  Üstte sıradaki önemli tarihler (sınav, tatil, açılış) "Yaklaşan Önemli
+  Tarihler" bölümündedir. Geçmiş tarihler en altta istenirse açılır.
+  Tarih metinleri calendarDates.js ile gerçek tarihe çevrilir. İsteğe bağlı eklenen takvim görseli de tam ekran açılabilir.
+  Etkinlikler renkli kart yerine sade bir listedir: satırlar yalnız ince
+  çizgiyle ayrılır, kategori ikonu ve yazılar nötr tondadır.
 ================================================================================
 */
 
@@ -35,33 +39,38 @@ import { SkeletonBox } from '../src/shared/components/Skeleton';
 import { db } from '../src/shared/services/firebase';
 import { useTheme } from '../src/shared/context/ThemeContext';
 import { OfflineBanner, useFirestoreWithCache } from '../src/shared/utils/offlineCache';
+import { parseRange, academicStartYear, relativeLabel, upcomingEvents } from '../src/features/calendar/calendarDates';
 
-// Kategori tonu: mor/turuncu yerine tema token'ları (lacivert-altın kimliği).
-// tone değeri EventCard içinde colors'tan çözülür; açık/koyu modda okunur kalır.
+// Kategori adı ve ikonu (renksiz; satırlar nötr tondadır)
 const CATEGORY_INFO = {
-  acilis: { label: 'Okul Açılışı', icon: 'school-outline', tone: 'accent' },
-  uyum: { label: 'Uyum Haftası', icon: 'sparkles-outline', tone: 'accent' },
-  vize: { label: 'Vize', icon: 'document-text-outline', tone: 'danger' },
-  final: { label: 'Final', icon: 'ribbon-outline', tone: 'danger' },
-  butunleme: { label: 'Bütünleme', icon: 'refresh-circle-outline', tone: 'danger' },
-  tatil: { label: 'Tatil', icon: 'sunny-outline', tone: 'success' },
-  kayit: { label: 'Kayıt / Ders', icon: 'clipboard-outline', tone: 'navy' },
-  diger: { label: 'Genel', icon: 'calendar-outline', tone: 'muted' },
+  acilis: { label: 'Okul Açılışı', icon: 'school-outline' },
+  uyum: { label: 'Uyum Haftası', icon: 'sparkles-outline' },
+  vize: { label: 'Vize', icon: 'document-text-outline' },
+  final: { label: 'Final', icon: 'ribbon-outline' },
+  butunleme: { label: 'Bütünleme', icon: 'refresh-circle-outline' },
+  tatil: { label: 'Tatil', icon: 'sunny-outline' },
+  kayit: { label: 'Kayıt / Ders', icon: 'clipboard-outline' },
+  diger: { label: 'Genel', icon: 'calendar-outline' },
 };
 
-function toneColor(tone, colors, isDark) {
-  if (tone === 'accent') return colors.accent;
-  if (tone === 'danger') return colors.danger;
-  if (tone === 'success') return colors.success;
-  if (tone === 'navy') return isDark ? '#8FB0EA' : '#12234A';
-  return colors.textSecondary;
-}
 
-const TERM_ORDER = [
-  { key: 'guz', label: 'Güz Yarıyılı' },
-  { key: 'bahar', label: 'Bahar Yarıyılı' },
-  { key: 'genel', label: 'Genel ve Resmi Tatiller' },
+const MONTH_NAMES = [
+  'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
+  'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık',
 ];
+const monthKey = (date) => `${date.getFullYear()}-${date.getMonth()}`;
+const monthLabel = (date) => `${MONTH_NAMES[date.getMonth()]} ${date.getFullYear()}`;
+
+// Aynı başlık + tarih PDF'ten birden çok kez gelebiliyor: bir kez gösterilir
+function uniqueEvents(list) {
+  const seen = new Set();
+  return list.filter((ev) => {
+    const key = `${ev.title}|${ev.dateText}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 
 const FILTERS = [
   { id: 'all', label: 'Tümü' },
@@ -69,8 +78,6 @@ const FILTERS = [
   { id: 'exams', label: 'Sınavlar' },
   { id: 'opening', label: 'Açılış & Uyum' },
   { id: 'tatil', label: 'Tatiller' },
-  { id: 'guz', label: 'Güz' },
-  { id: 'bahar', label: 'Bahar' },
 ];
 
 function listenCalendar(onNext, onError) {
@@ -97,26 +104,21 @@ function listenCalendar(onNext, onError) {
   );
 }
 
-function EventCard({ item, highlight }) {
-  const { colors, isDark, scaleFont } = useTheme();
+function EventCard({ item, last }) {
+  const { colors, scaleFont } = useTheme();
   const meta = CATEGORY_INFO[item.category] || CATEGORY_INFO.diger;
-  const tone = toneColor(meta.tone, colors, isDark);
 
   return (
     <View
       style={[
         styles.card,
-        {
-          backgroundColor: colors.card,
-          borderColor: highlight ? colors.accent : colors.border,
-          borderLeftColor: tone,
-        },
+        { borderBottomColor: colors.border, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth },
       ]}
     >
       {/* Kategori ve tarih: balon yok, etiket + değer düz yazı */}
       <View style={styles.cardTop}>
         <View style={styles.catRow}>
-          <Ionicons name={meta.icon} size={14} color={tone} />
+          <Ionicons name={meta.icon} size={14} color={colors.textSecondary} />
           <Text style={[styles.catText, { color: colors.textSecondary, fontSize: scaleFont(11.5) }]}>
             {meta.label}
           </Text>
@@ -127,6 +129,9 @@ function EventCard({ item, highlight }) {
           </Text>
         ) : null}
       </View>
+      {item.start && !item.past ? (
+        <Text style={[styles.relText, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>{relativeLabel(item)}</Text>
+      ) : null}
 
       <Text style={[styles.cardTitle, { color: colors.textPrimary, fontSize: scaleFont(14.5) }]}>
         {item.title}
@@ -144,38 +149,64 @@ export default function TakvimScreen() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [imageOpen, setImageOpen] = useState(false);
+  const [showPast, setShowPast] = useState(false);
 
   const title = calendar.data?.title || 'Akademik Takvim';
   const events = calendar.data?.events || [];
   const imageData = calendar.data?.imageData || '';
 
-  const featuredEvents = useMemo(
-    () => events.filter((ev) => ev.featured),
-    [events],
-  );
+  // Yaklaşan (bitmemiş) etkinlikler en yakın tarih başta; geçmişler ayrıca, yeniden eskiye
+  const upcoming = useMemo(() => uniqueEvents(upcomingEvents(events, { title })), [events, title]);
+  const pastEvents = useMemo(() => {
+    const startYear = academicStartYear(title, events);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return uniqueEvents(
+      events
+        .map((ev) => {
+          const range = parseRange(ev.dateText, startYear);
+          return range && range.end < today ? { ...ev, ...range, past: true } : null;
+        })
+        .filter(Boolean)
+        .sort((a, b) => b.start - a.start),
+    );
+  }, [events, title]);
 
-  const filteredEvents = useMemo(() => {
+  // Bugünden sonra başlayanlar ana listede; dönem boyu süren aralıklar ayrı "Devam Edenler"de
+  const starting = useMemo(() => upcoming.filter((ev) => ev.daysLeft >= 0), [upcoming]);
+  const ongoing = useMemo(() => upcoming.filter((ev) => ev.daysLeft < 0), [upcoming]);
+  const featuredEvents = useMemo(() => starting.filter((ev) => ev.featured).slice(0, 5), [starting]);
+
+  const matches = (ev) => {
+    if (filter === 'featured' && !ev.featured) return false;
+    if (filter === 'exams' && !['vize', 'final', 'butunleme'].includes(ev.category)) return false;
+    if (filter === 'opening' && !['acilis', 'uyum'].includes(ev.category)) return false;
+    if (filter === 'tatil' && ev.category !== 'tatil') return false;
     const q = normalizeTurkish(query);
-    return events.filter((ev) => {
-      if (filter === 'featured' && !ev.featured) return false;
-      if (filter === 'exams' && !['vize', 'final', 'butunleme'].includes(ev.category)) return false;
-      if (filter === 'opening' && !['acilis', 'uyum'].includes(ev.category)) return false;
-      if (filter === 'tatil' && ev.category !== 'tatil') return false;
-      if (filter === 'guz' && ev.term !== 'guz') return false;
-      if (filter === 'bahar' && ev.term !== 'bahar') return false;
-      if (!q) return true;
+    if (!q) return true;
+    const meta = CATEGORY_INFO[ev.category] || CATEGORY_INFO.diger;
+    return normalizeTurkish(`${ev.title} ${ev.dateText} ${meta.label}`).includes(q);
+  };
 
-      const meta = CATEGORY_INFO[ev.category] || CATEGORY_INFO.diger;
-      const hay = normalizeTurkish(`${ev.title} ${ev.dateText} ${meta.label} ${ev.term}`);
-      return hay.includes(q);
-    });
-  }, [events, query, filter]);
+  const filteredEvents = useMemo(() => starting.filter(matches), [starting, query, filter]);
+  const filteredOngoing = useMemo(() => ongoing.filter(matches), [ongoing, query, filter]);
+  const filteredPast = useMemo(() => pastEvents.filter(matches), [pastEvents, query, filter]);
 
-  const groupedByTerm = useMemo(() => {
-    return TERM_ORDER.map((term) => ({
-      ...term,
-      items: filteredEvents.filter((ev) => (ev.term || 'genel') === term.key),
-    })).filter((g) => g.items.length > 0);
+  // Yaklaşanlar aylara bölünür: "Aralık 2026", "Ocak 2027"… (devam edenler içinde bulunulan ayda)
+  const groupedByMonth = useMemo(() => {
+    const groups = [];
+    const byKey = new Map();
+    for (const ev of filteredEvents) {
+      const anchor = ev.start;
+      const key = monthKey(anchor);
+      if (!byKey.has(key)) {
+        const group = { key, label: monthLabel(anchor), items: [] };
+        byKey.set(key, group);
+        groups.push(group);
+      }
+      byKey.get(key).items.push(ev);
+    }
+    return groups;
   }, [filteredEvents]);
 
   const isSearchingOrFiltered = query.trim().length > 0 || filter !== 'all';
@@ -191,7 +222,7 @@ export default function TakvimScreen() {
         <ScalePressable
           accessibilityRole="button"
           accessibilityLabel="Geri"
-          onPress={() => router.back()}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
           scaleTo={0.9}
           style={[styles.back, { backgroundColor: colors.surface }]}
         >
@@ -305,41 +336,81 @@ export default function TakvimScreen() {
           {!isSearchingOrFiltered && featuredEvents.length > 0 ? (
             <View style={styles.section}>
               <View style={styles.sectionHeader}>
-                <Ionicons name="star" size={16} color={colors.accent} />
                 <Text style={[styles.sectionTitle, { color: colors.textPrimary, fontSize: scaleFont(15.5) }]}>
-                  Öne Çıkan Tarihler
+                  Yaklaşan Önemli Tarihler
                 </Text>
               </View>
               <Text style={[styles.sectionHint, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
-                Okul açılışı, uyum haftası, vizeler, finaller ve resmi tatiller
+                Sıradaki sınavlar, tatiller ve açılışlar; en yakın tarih en üstte
               </Text>
               <View style={styles.list}>
-                {featuredEvents.map((ev) => (
-                  <EventCard key={`feat-${ev.id}`} item={ev} highlight />
+                {featuredEvents.map((ev, i) => (
+                  <EventCard key={`feat-${ev.id}-${i}`} item={ev} last={i === featuredEvents.length - 1} />
                 ))}
               </View>
             </View>
           ) : null}
 
-          {/* Dönemlere göre tüm / filtrelenmiş liste */}
-          {groupedByTerm.length === 0 && events.length > 0 ? (
+          {/* Tüm yaklaşan tarihler, aylara göre ve en yakından uzağa */}
+          {groupedByMonth.length === 0 && events.length > 0 ? (
             <Text style={[styles.noResult, { color: colors.textSecondary, fontSize: scaleFont(14) }]}>
-              Aramanızla eşleşen akademik takvim kaydı bulunamadı.
+              {isSearchingOrFiltered
+                ? 'Aramanızla eşleşen yaklaşan bir tarih bulunamadı.'
+                : 'Bu eğitim yılında yaklaşan bir tarih kalmadı.'}
             </Text>
           ) : (
-            groupedByTerm.map((group) => (
+            groupedByMonth.map((group) => (
               <View key={group.key} style={styles.section}>
                 <Text style={[styles.sectionTitle, { color: colors.textPrimary, fontSize: scaleFont(15.5) }]}>
-                  {group.label} ({group.items.length})
+                  {group.label}
                 </Text>
                 <View style={styles.list}>
-                  {group.items.map((ev) => (
-                    <EventCard key={ev.id} item={ev} highlight={false} />
+                  {group.items.map((ev, i) => (
+                    <EventCard key={`${ev.id}-${i}`} item={ev} last={i === group.items.length - 1} />
                   ))}
                 </View>
               </View>
             ))
           )}
+
+          {/* Başlamış ama bitmemiş uzun aralıklar (ör. dönem boyu dersler) */}
+          {filteredOngoing.length > 0 ? (
+            <View style={styles.section}>
+              <Text style={[styles.sectionTitle, { color: colors.textPrimary, fontSize: scaleFont(15.5) }]}>
+                Devam Edenler
+              </Text>
+              <View style={styles.list}>
+                {filteredOngoing.map((ev, i) => (
+                  <EventCard key={`on-${ev.id}-${i}`} item={ev} last={i === filteredOngoing.length - 1} />
+                ))}
+              </View>
+            </View>
+          ) : null}
+
+          {/* Geçmiş tarihler varsayılan olarak gizli; istenirse en altta açılır */}
+          {filteredPast.length > 0 ? (
+            <View style={styles.section}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: showPast }}
+                onPress={() => setShowPast((v) => !v)}
+                hitSlop={8}
+                style={styles.pastToggle}
+              >
+                <Text style={[styles.pastToggleText, { color: colors.textSecondary, fontSize: scaleFont(13.5) }]}>
+                  {showPast ? 'Geçmiş tarihleri gizle' : `Geçmiş tarihleri göster (${filteredPast.length})`}
+                </Text>
+                <Ionicons name={showPast ? 'chevron-up' : 'chevron-down'} size={15} color={colors.textSecondary} />
+              </Pressable>
+              {showPast ? (
+                <View style={[styles.list, { opacity: 0.6 }]}>
+                  {filteredPast.map((ev, i) => (
+                    <EventCard key={`past-${ev.id}-${i}`} item={ev} last={i === filteredPast.length - 1} />
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          ) : null}
 
           {events.length === 0 && imageData ? (
             <Pressable onPress={() => setImageOpen(true)} style={[styles.imageCard, { borderColor: colors.border }]}>
@@ -368,6 +439,9 @@ export default function TakvimScreen() {
 }
 
 const styles = StyleSheet.create({
+  relText: { fontWeight: '700', marginTop: 2 },
+  pastToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 6 },
+  pastToggleText: { fontWeight: '700' },
   screen: { flex: 1, minHeight: 0 },
   topBar: {
     minHeight: 56,
@@ -407,14 +481,8 @@ const styles = StyleSheet.create({
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   sectionTitle: { fontWeight: '800' },
   sectionHint: { marginTop: -4 },
-  list: { gap: 8 },
-  card: {
-    borderWidth: 1,
-    borderLeftWidth: 4,
-    borderRadius: 12,
-    padding: 12,
-    gap: 6,
-  },
+  list: {},
+  card: { paddingVertical: 12, gap: 5 },
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 },
   catRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   catText: { fontWeight: '700', letterSpacing: 0.3, textTransform: 'uppercase' },

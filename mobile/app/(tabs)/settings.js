@@ -3,9 +3,13 @@
 DOSYA: mobile/app/(tabs)/settings.js
 NE YAPAR?
   Uygulamanın Ayarlar sekmesidir. Görünüm (Karanlık Mod + 3 kademeli yazı
-  boyutu), Çevrimdışı Önbellek yönetimi, Bildirim tercihleri, Hızlı İşlemler
-  (canlı Tanıtım Turu tekrarı ve Paylaşım) ile Kurumsal / KVKK bölümlerini
-  gruplu kartlar halinde sunar.
+  boyutu), Depolama, Bildirimler, Uygulama (tanıtım turu, paylaşım) ve
+  Hakkında (KVKK, okul iletişimi, geliştirici) gruplarını sade listeler halinde
+  sunar: beyaz zemin, ikon ve açıklama satırı yok; satırlar ince çizgiyle ayrılır.
+
+  NOT (bildirimler): Duyurular / Etkinlikler anahtarları bu sürümde yalnızca
+  ekrandaki tercihi değiştirir; push bildirim altyapısı (expo-notifications +
+  sunucu tarafı gönderim) henüz yoktur, telefona bildirim düşmez.
 
 VERİ AKIŞI:
   - Tema ve yazı boyutu ThemeContext üzerinden AsyncStorage'da saklanır.
@@ -28,6 +32,7 @@ import {
   Linking,
   Modal,
   Platform,
+  Pressable,
   Share,
   StyleSheet,
   Switch,
@@ -37,12 +42,11 @@ import {
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../../src/shared/services/firebase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Ionicons from '@expo/vector-icons/Ionicons';
 
 import OnboardingScreen from '../../src/features/onboarding/OnboardingScreen';
 import DeveloperCard from '../../src/features/settings/DeveloperCard';
 import ScreenFrame from '../../src/shared/components/ScreenFrame';
-import ScalePressable from '../../src/shared/components/ScalePressable';
+import PrivacyNotice from '../../src/features/settings/PrivacyNotice';
 import InfoModal from '../../src/shared/components/InfoModal';
 import { FONT_SIZE_LEVELS, useTheme } from '../../src/shared/context/ThemeContext';
 
@@ -79,7 +83,6 @@ const PROTECTED_KEYS = new Set([
 const NOTICE_ROWS = [
   { id: 'duyurular', label: 'Duyurular' },
   { id: 'etkinlikler', label: 'Etkinlikler' },
-  { id: 'yemekhane', label: 'Yemekhane menüsü' },
 ];
 
 function formatBytes(bytes) {
@@ -92,99 +95,78 @@ function formatBytes(bytes) {
 
 function SettingsGroup({ title, children }) {
   const { colors, scaleFont } = useTheme();
+  const items = (Array.isArray(children) ? children : [children]).flat().filter(Boolean);
 
   return (
     <View style={styles.group}>
-      <Text style={[styles.groupTitle, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
+      <Text style={[styles.groupTitle, { color: colors.textSecondary, fontSize: scaleFont(11.5) }]}>
         {title}
       </Text>
-      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        {children}
+      <View style={[styles.list, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        {items.map((child, i) => (
+          <View
+            key={child.key || i}
+            style={i > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border } : null}
+          >
+            {child}
+          </View>
+        ))}
       </View>
     </View>
   );
 }
 
-function SwitchRow({ label, detail, value, onValueChange, last }) {
+function SwitchRow({ label, value, onValueChange }) {
   const { colors, scaleFont } = useTheme();
 
   return (
-    <View
-      style={[
-        styles.row,
-        !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-      ]}
-    >
-      <View style={styles.rowText}>
-        <Text style={[styles.rowLabel, { color: colors.textPrimary, fontSize: scaleFont(15) }]}>
-          {label}
-        </Text>
-        {detail ? (
-          <Text style={[styles.rowDetail, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
-            {detail}
-          </Text>
-        ) : null}
-      </View>
+    <View style={styles.row}>
+      <Text style={[styles.rowLabel, { color: colors.textPrimary, fontSize: scaleFont(15) }]}>{label}</Text>
       <Switch
         accessibilityLabel={label}
         accessibilityState={{ checked: value }}
         value={value}
         onValueChange={onValueChange}
-        trackColor={{ false: '#64748B', true: colors.accent }}
+        trackColor={{ false: '#CBD5E1', true: colors.navy }}
         thumbColor="#FFFFFF"
-        ios_backgroundColor="#64748B"
+        ios_backgroundColor="#CBD5E1"
       />
     </View>
   );
 }
 
-function ActionRow({ icon, label, subtitle, onPress, last, danger = false }) {
+function ValueRow({ label, value }) {
+  const { colors, scaleFont } = useTheme();
+  return (
+    <View style={styles.row}>
+      <Text style={[styles.rowLabel, { color: colors.textPrimary, fontSize: scaleFont(15) }]}>{label}</Text>
+      <Text style={[styles.rowValue, { color: colors.textSecondary, fontSize: scaleFont(14) }]}>{value}</Text>
+    </View>
+  );
+}
+
+function ActionRow({ label, value, onPress, danger = false }) {
   const { colors, scaleFont } = useTheme();
 
   return (
-    <ScalePressable
+    <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      haptic="selection"
-      scaleTo={0.985}
       onPress={onPress}
-      style={[
-        styles.row,
-        styles.actionRowFull,
-        !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-      ]}
+      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.chip }]}
     >
-      {icon ? (
-        <View
-          style={[
-            styles.rowIconWrap,
-            { backgroundColor: danger ? 'rgba(220, 38, 38, 0.12)' : colors.accentSoft },
-          ]}
-        >
-          <Ionicons
-            name={icon}
-            size={17}
-            color={danger ? colors.danger : colors.accent}
-          />
-        </View>
+      <Text
+        style={[
+          styles.rowLabel,
+          { color: danger ? colors.danger : colors.textPrimary, fontSize: scaleFont(15) },
+        ]}
+      >
+        {label}
+      </Text>
+      {value ? (
+        <Text style={[styles.rowValue, { color: colors.navy, fontSize: scaleFont(14) }]}>{value}</Text>
       ) : null}
-      <View style={styles.rowText}>
-        <Text
-          style={[
-            styles.rowLabel,
-            { color: danger ? colors.danger : colors.textPrimary, fontSize: scaleFont(15) },
-          ]}
-        >
-          {label}
-        </Text>
-        {subtitle ? (
-          <Text style={[styles.rowDetail, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
-      <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
-    </ScalePressable>
+    </Pressable>
   );
 }
 
@@ -254,7 +236,6 @@ export default function AyarlarScreen() {
   const [notices, setNotices] = useState({
     duyurular: false,
     etkinlikler: false,
-    yemekhane: false,
   });
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
@@ -303,156 +284,85 @@ export default function AyarlarScreen() {
 
   return (
     <ScreenFrame>
-      <Text
-        accessibilityRole="header"
-        style={[styles.title, { color: colors.textPrimary, fontSize: scaleFont(26) }]}
-      >
-        Ayarlar
-      </Text>
+      <View>
+        <Text accessibilityRole="header" style={[styles.title, { color: colors.navy, fontSize: scaleFont(24) }]}>
+          Ayarlar
+        </Text>
+        <View style={[styles.titleLine, { backgroundColor: colors.divider }]} />
+      </View>
 
-      {/* Görünüm Ayarları */}
-      <SettingsGroup title="Görünüm">
-        <SwitchRow
-          label="Karanlık mod"
-          detail={isDark ? 'Koyu palet aktif · cihazda saklanır.' : 'Açık palet aktif · cihazda saklanır.'}
-          value={isDark}
-          onValueChange={toggleMode}
-        />
-        <View style={styles.fontBlock}>
-          <Text style={[styles.rowLabel, { color: colors.textPrimary, fontSize: scaleFont(15) }]}>
-            Yazı boyutu
-          </Text>
-          <Text style={[styles.rowDetail, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
-            Küçük (0.9x), Normal (1.0x), Büyük (1.15x) — tüm ekranlarda anında uygulanır.
-          </Text>
-          <View style={styles.levels}>
+      <SettingsGroup title="GÖRÜNÜM">
+        <SwitchRow key="dark" label="Karanlık mod" value={isDark} onValueChange={toggleMode} />
+        <View key="font" style={styles.row}>
+          <Text style={[styles.rowLabel, { color: colors.textPrimary, fontSize: scaleFont(15) }]}>Yazı boyutu</Text>
+          <View style={[styles.segment, { backgroundColor: colors.chip }]}>
             {Object.keys(FONT_SIZE_LEVELS).map((level) => {
               const selected = fontSizeLevel === level;
               return (
-                <ScalePressable
+                <Pressable
                   key={level}
                   accessibilityRole="button"
                   accessibilityLabel={`${LEVEL_LABEL[level]} yazı boyutu`}
                   accessibilityState={{ selected }}
-                  haptic="selection"
-                  scaleTo={0.95}
                   onPress={() => setFontSizeLevel(level)}
-                  style={[
-                    styles.levelButton,
-                    {
-                      backgroundColor: selected ? colors.accent : colors.surface,
-                      borderColor: selected ? colors.accent : colors.border,
-                    },
-                  ]}
+                  style={[styles.segBtn, selected && { backgroundColor: colors.card }]}
                 >
                   <Text
                     style={{
-                      color: selected ? '#0B1633' : colors.textPrimary,
-                      fontSize: scaleFont(14),
-                      fontWeight: '800',
+                      color: selected ? colors.navy : colors.textSecondary,
+                      fontSize: scaleFont(13),
+                      fontWeight: selected ? '800' : '600',
                     }}
                   >
                     {LEVEL_LABEL[level]}
                   </Text>
-                </ScalePressable>
+                </Pressable>
               );
             })}
           </View>
         </View>
       </SettingsGroup>
 
-      {/* Çevrimdışı Depolama & Önbellek */}
-      <SettingsGroup title="Çevrimdışı Depolama">
-        <View style={[styles.row, { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
-          <View style={[styles.rowIconWrap, { backgroundColor: colors.accentSoft }]}>
-            <Ionicons name="cloud-done-outline" size={17} color={colors.accent} />
-          </View>
-          <View style={styles.rowText}>
-            <Text style={[styles.rowLabel, { color: colors.textPrimary, fontSize: scaleFont(15) }]}>
-              Kayıtlı Kampüs Önbelleği
-            </Text>
-            <Text style={[styles.rowDetail, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
-              {cacheStats.loading
-                ? 'Hesaplanıyor...'
-                : `${cacheStats.count} veri paketi · ${formatBytes(cacheStats.bytes)}`}
-            </Text>
-          </View>
-        </View>
-        <ActionRow
-          icon="trash-outline"
-          label="Önbelleği Temizle"
-          subtitle="Tema tercihin ve oyun rekorların silinmez"
-          onPress={handleClearCache}
-          danger
-          last
+      <SettingsGroup title="DEPOLAMA">
+        <ValueRow
+          key="cache"
+          label="Kampüs önbelleği"
+          value={cacheStats.loading ? '…' : `${cacheStats.count} paket · ${formatBytes(cacheStats.bytes)}`}
         />
+        <ActionRow key="clear" label="Önbelleği temizle" onPress={handleClearCache} danger />
       </SettingsGroup>
 
-      {/* Bildirim Tercihleri */}
-      <SettingsGroup title="Bildirimler">
-        {NOTICE_ROWS.map((row, index) => (
+      <SettingsGroup title="BİLDİRİMLER">
+        {NOTICE_ROWS.map((row) => (
           <SwitchRow
             key={row.id}
             label={row.label}
             value={notices[row.id]}
-            last={index === NOTICE_ROWS.length - 1}
             onValueChange={(next) => {
               setNotices((current) => ({ ...current, [row.id]: next }));
             }}
           />
         ))}
-        <Text style={[styles.footnote, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
-          Bu sürümde tercihler cihazda tutulur; push bildirim izni ileride ayrıca sorulur.
-        </Text>
       </SettingsGroup>
 
-      {/* Hızlı İşlemler */}
-      <SettingsGroup title="Hızlı İşlemler">
-        <ActionRow
-          icon="sparkles-outline"
-          label="Tanıtım Turunu Tekrar İzle"
-          subtitle="İlk açılış tanıtım slaytlarını açar"
-          onPress={() => setTourOpen(true)}
-        />
-        <ActionRow
-          icon="share-social-outline"
-          label="Uygulamayı Arkadaşınla Paylaş"
-          onPress={() => shareApp(shareUrl, setNotice)}
-          last
-        />
+      <SettingsGroup title="UYGULAMA">
+        <ActionRow key="tour" label="Tanıtım turunu izle" onPress={() => setTourOpen(true)} />
+        <ActionRow key="share" label="Uygulamayı paylaş" onPress={() => shareApp(shareUrl, setNotice)} />
       </SettingsGroup>
 
       {notice ? (
-        <View
-          style={[
-            styles.noticeBox,
-            { backgroundColor: colors.card, borderColor: colors.accent },
-          ]}
-        >
-          <Ionicons name="checkmark-circle-outline" size={17} color={colors.accent} />
-          <Text style={[styles.notice, { color: colors.textPrimary, fontSize: scaleFont(13) }]}>
-            {notice}
-          </Text>
-        </View>
+        <Text style={[styles.notice, { color: colors.textSecondary, fontSize: scaleFont(13) }]}>{notice}</Text>
       ) : null}
 
-      {/* Kurumsal */}
-      <SettingsGroup title="Kurumsal">
-        <ActionRow
-          icon="shield-checkmark-outline"
-          label="Gizlilik Politikası ve KVKK"
-          onPress={() => setPrivacyOpen(true)}
-        />
-        <ActionRow
-          icon="mail-outline"
-          label="Okul İletişim ve Geri Bildirim"
-          subtitle={SCHOOL_MAIL}
-          onPress={mailSchool}
-          last
-        />
+      <SettingsGroup title="HAKKINDA">
+        <ActionRow key="kvkk" label="Gizlilik ve KVKK" onPress={() => setPrivacyOpen(true)} />
+        <ActionRow key="mail" label="Okul iletişim" onPress={mailSchool} />
+        <DeveloperCard key="dev" rowStyle={styles.row} />
       </SettingsGroup>
 
-      <DeveloperCard />
+      <Text style={[styles.version, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
+        Nallıhan MYO Mobil Rehber · v1.0.0
+      </Text>
 
       {/* KVKK ve Gizlilik Modalı */}
       <InfoModal
@@ -460,17 +370,7 @@ export default function AyarlarScreen() {
         title="Gizlilik ve KVKK"
         onClose={() => setPrivacyOpen(false)}
       >
-        <Text style={[styles.modalText, { color: colors.textPrimary, fontSize: scaleFont(15) }]}>
-          Bu rehber hesap açmaz. Ad, telefon ve konum bilgisi bu sürümde toplanmaz.
-        </Text>
-        <Text style={[styles.modalText, { color: colors.textSecondary, fontSize: scaleFont(14) }]}>
-          Karanlık mod, yazı boyutu, çevrimdışı veri önbelleği ve mini oyun rekorları
-          yalnızca kendi cihaz hafızanızda saklanır.
-        </Text>
-        <Text style={[styles.modalText, { color: colors.textSecondary, fontSize: scaleFont(14) }]}>
-          Bu metin uygulama içi kısa bilgilendirme amaçlıdır; üniversitenin resmi
-          kurumsal aydınlatma metninin yerine geçmez.
-        </Text>
+        <PrivacyNotice />
       </InfoModal>
 
       {/* Tam Ekran Tanıtım Turu Tekrarı */}
@@ -486,90 +386,24 @@ export default function AyarlarScreen() {
 }
 
 const styles = StyleSheet.create({
-  title: {
-    fontWeight: '800',
-  },
-  group: {
-    gap: 8,
-  },
-  groupTitle: {
-    fontWeight: '800',
-    textTransform: 'uppercase',
-    letterSpacing: 0.7,
-    marginLeft: 4,
-  },
-  card: {
-    borderWidth: 1,
-    borderRadius: 14,
-    overflow: 'hidden',
-  },
+  title: { fontWeight: '800' },
+  titleLine: { height: 1, marginTop: 10 },
+  group: { gap: 8 },
+  groupTitle: { fontWeight: '800', letterSpacing: 1, marginLeft: 2 },
+  list: { borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
   row: {
     minHeight: 52,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
+    justifyContent: 'space-between',
+    gap: 12,
   },
-  actionRowFull: {
-    width: '100%',
-  },
-  rowIconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rowText: {
-    flex: 1,
-    gap: 2,
-  },
-  rowLabel: {
-    fontWeight: '700',
-  },
-  rowDetail: {
-    lineHeight: 17,
-  },
-  fontBlock: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 8,
-  },
-  levels: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 2,
-  },
-  levelButton: {
-    flex: 1,
-    minHeight: 42,
-    borderWidth: 1,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 8,
-  },
-  footnote: {
-    lineHeight: 17,
-    paddingHorizontal: 14,
-    paddingBottom: 12,
-  },
-  noticeBox: {
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  notice: {
-    flex: 1,
-    lineHeight: 19,
-    fontWeight: '600',
-  },
-  modalText: {
-    lineHeight: 22,
-  },
+  rowLabel: { flexShrink: 1, fontWeight: '600' },
+  rowValue: { fontWeight: '600', fontVariant: ['tabular-nums'], textAlign: 'right' },
+  segment: { flexDirection: 'row', borderRadius: 10, padding: 3 },
+  segBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
+  notice: { lineHeight: 19, paddingHorizontal: 2 },
+  version: { textAlign: 'center', paddingVertical: 4 },
 });

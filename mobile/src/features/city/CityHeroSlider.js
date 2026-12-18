@@ -15,8 +15,12 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { useTheme } from '../../shared/context/ThemeContext';
 import LocalHeroVideo from '../../shared/components/LocalHeroVideo';
-import FullscreenVideoModal from '../../shared/components/FullscreenVideoModal';
 
+/*
+  Şehrimiz sekmesinin üst şeridi: önce yerel Nallıhan videosu, ardından
+  yönetim panelinden gelen fotoğraflar. Videoda rozet yoktur; videoya ya da
+  sağ alttaki düğmeye dokunmak onu YATAY tam ekranda, sesli açar.
+*/
 const PHOTO_INTERVAL_MS = 5000;
 const SLIDE_HEIGHT = 215;
 
@@ -43,7 +47,7 @@ export default function CityHeroSlider({ slides = [] }) {
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
   const [reduceMotion, setReduceMotion] = useState(false);
-  const [fullscreenSlide, setFullscreenSlide] = useState(null);
+  const videoRef = useRef(null);
 
   const normalizedSlides = slides
     .filter((s) => (s.type === 'local-video' && s.source) || Boolean(s.url))
@@ -57,7 +61,8 @@ export default function CityHeroSlider({ slides = [] }) {
   const safeIndex = count > 0 ? Math.min(index, count - 1) : 0;
   const currentSlide = normalizedSlides[safeIndex];
   const slideWidth = width || Math.max(windowWidth - 34, 280);
-  const modalOpen = Boolean(fullscreenSlide);
+  const modalOpen = false;
+  const openLandscape = () => videoRef.current?.enterFullscreen();
 
   useEffect(() => {
     let mounted = true;
@@ -142,10 +147,11 @@ export default function CityHeroSlider({ slides = [] }) {
               <Pressable
                 style={styles.photo}
                 accessibilityRole="button"
-                accessibilityLabel="Nallıhan tanıtım videosunu büyüt"
-                onPress={() => setFullscreenSlide(slide)}
+                accessibilityLabel="Nallıhan videosunu yatay tam ekranda izle"
+                onPress={openLandscape}
               >
                 <LocalHeroVideo
+                  ref={videoRef}
                   source={slide.source}
                   active={isFocused && idx === safeIndex && !modalOpen}
                   loop={count < 2}
@@ -174,28 +180,10 @@ export default function CityHeroSlider({ slides = [] }) {
         pointerEvents="none"
       />
 
-      {currentSlide?.type === 'local-video' ? (
-        <>
-          <View style={styles.topLeftBadge} pointerEvents="none">
-            <Ionicons name="videocam" size={12} color="#F3E5B8" />
-            <Text style={[styles.badgeText, { fontSize: scaleFont(11) }]}>Nallıhan Tanıtım</Text>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Videoyu büyük ekranda aç"
-            onPress={() => setFullscreenSlide(currentSlide)}
-            style={styles.expandBtn}
-            hitSlop={8}
-          >
-            <Ionicons name="expand-outline" size={16} color="#F3E5B8" />
-          </Pressable>
-        </>
-      ) : null}
-
       <View style={styles.bottomRow} pointerEvents="box-none">
         <View style={styles.caption} pointerEvents="none">
           {currentSlide?.title ? (
-            <Text numberOfLines={1} style={[styles.title, { fontSize: scaleFont(19) }]}>
+            <Text numberOfLines={1} style={[styles.title, { fontSize: scaleFont(17) }]}>
               {currentSlide.title}
             </Text>
           ) : null}
@@ -205,6 +193,18 @@ export default function CityHeroSlider({ slides = [] }) {
             </Text>
           ) : null}
         </View>
+
+        {currentSlide?.type === 'local-video' ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Yatay tam ekran"
+            onPress={openLandscape}
+            style={styles.expandBtn}
+            hitSlop={8}
+          >
+            <Ionicons name="expand-outline" size={16} color="#FFFFFF" />
+          </Pressable>
+        ) : null}
 
         {count > 1 ? (
           <View style={styles.dotsRow}>
@@ -225,45 +225,19 @@ export default function CityHeroSlider({ slides = [] }) {
         ) : null}
       </View>
 
-      <FullscreenVideoModal
-        visible={modalOpen}
-        source={fullscreenSlide?.source}
-        title={fullscreenSlide?.title || 'Nallıhan Tanıtım'}
-        onClose={() => setFullscreenSlide(null)}
-      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  frame: { height: SLIDE_HEIGHT, borderRadius: 12, overflow: 'hidden', backgroundColor: '#0B1633' },
+  frame: { height: SLIDE_HEIGHT, borderRadius: 14, overflow: 'hidden', backgroundColor: '#0B1633' },
   photo: { width: '100%', height: '100%' },
   shade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 125 },
-  topLeftBadge: {
-    position: 'absolute',
-    top: 10,
-    left: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(15, 23, 42, 0.72)',
-    borderWidth: 1,
-    borderColor: 'rgba(192, 160, 88, 0.5)',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  badgeText: { color: '#F3E5B8', fontWeight: '700' },
   expandBtn: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: 'rgba(15, 23, 42, 0.72)',
-    borderWidth: 1,
-    borderColor: 'rgba(192, 160, 88, 0.5)',
+    backgroundColor: 'rgba(8, 12, 24, 0.45)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -278,9 +252,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   caption: { flex: 1, gap: 2 },
-  title: { color: '#FFFFFF', fontWeight: '800' },
+  title: { color: '#FFFFFF', fontWeight: '700' },
   lead: { color: 'rgba(255,255,255,0.9)' },
   dotsRow: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingBottom: 3 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.42)' },
-  dotActive: { width: 18, backgroundColor: '#E6C27A' },
+  dotActive: { width: 18, backgroundColor: '#FFFFFF' },
 });

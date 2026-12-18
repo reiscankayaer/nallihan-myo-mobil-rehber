@@ -5,10 +5,13 @@ NE YAPAR?
   BurdayımAPP QR yoklama sistemini doğrudan sekme içinde (telefonda WebView,
   tarayıcıda iframe) açar. Hem öğrenci hem öğretim elemanı girişi ve QR
   oluşturma/okutma akışları uygulama içinden yürütülür.
-  BurdayımAPP kendi üst ve alt menüsünü çizdiği için bu sekmede alt sekme çubuğu
-  gizlenir (bkz. _layout.js) ve uzun başlık yerine tek satırlık ince lacivert
-  şerit gösterilir: solda "‹ Rehber" (ana sekmeye döner; iPhone'da tek çıkış
-  yolu), sağda yenile ve tarayıcıda aç. Android geri tuşu önce gömülü sayfada
+  Alt sekme çubuğu bu sekmede de görünür; diğer sekmelere tek dokunuşla
+  dönülür. Çubuk ekran akışında içeriğin altında durduğu için WebView/iframe
+  tam çubuğun üst sınırında biter ve BurdayımAPP'in kendi alt menüsünü,
+  butonlarını veya formlarını kapatmaz (bkz. _layout.js).
+  Üstte kendi şeridimiz yoktur: ekran doğrudan BurdayımAPP'in giriş sayfasıyla
+  başlar (telefonda onun kurum şeridi de gizlenir, bkz. AttendanceEmbed.jsx).
+  Diğer sekmelere alt menüden dönülür. Android geri tuşu önce gömülü sayfada
   geri gider, gidemiyorsa ana sekmeye döner.
 
 VERİ AKIŞI:
@@ -21,16 +24,14 @@ VERİ AKIŞI:
 */
 
 import { useCallback, useRef, useState } from 'react';
-import { BackHandler, Platform, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { doc, onSnapshot } from 'firebase/firestore';
-import Ionicons from '@expo/vector-icons/Ionicons';
 
 import AttendanceEmbed from '../../src/features/attendance/AttendanceEmbed';
 import AttendanceNotice from '../../src/features/attendance/AttendanceNotice';
-import { openAttendance } from '../../src/features/attendance/openAttendance';
-import ScalePressable from '../../src/shared/components/ScalePressable';
+import { attendancePageBg } from '../../src/features/attendance/embedTheme';
 import { useTheme } from '../../src/shared/context/ThemeContext';
 import { db } from '../../src/shared/services/firebase';
 import { attendanceBaseUrl, attendanceHost } from '../../src/shared/utils/attendanceUrl';
@@ -48,23 +49,18 @@ function listenAttendanceUrl(onNext, onError) {
   );
 }
 
+
 export default function YoklamaScreen() {
-  const { colors, scaleFont } = useTheme();
   const { data, ready } = useFirestoreWithCache('attendance-url', listenAttendanceUrl);
   // Firestore adresi geçersiz veya izinsizse varsayılan adrese dönülür
   const appUrl =
     attendanceBaseUrl(data?.url, EXTRA_HOSTS) || attendanceBaseUrl(DEFAULT_URL, EXTRA_HOSTS);
   const embedRef = useRef(null);
+  const { isDark } = useTheme();
+  // Çevre, gömülü sayfanın zeminiyle aynı renktedir; ayrı bir şerit görünmez
+  const pageBg = attendancePageBg(isDark);
   const router = useRouter();
   const [canGoBack, setCanGoBack] = useState(false);
-
-  const handleOpenExternal = useCallback(() => {
-    if (appUrl) openAttendance(appUrl);
-  }, [appUrl]);
-
-  const handleReload = useCallback(() => {
-    embedRef.current?.reload?.();
-  }, []);
 
   const goHome = useCallback(() => router.replace('/'), [router]);
 
@@ -82,58 +78,16 @@ export default function YoklamaScreen() {
   );
 
   const Container = Platform.OS === 'web' ? View : SafeAreaView;
-  // Alt sekme çubuğu bu sekmede yok: iPhone'da sayfa ekran altına uzanır (BurdayımAPP
-  // menüsü env(safe-area-inset-bottom) ile ev çubuğunu kendisi boşaltır); Android'de
-  // WebView sistem gezinme çubuğunun üstünde biter
-  const containerProps =
-    Platform.OS === 'web'
-      ? {}
-      : { edges: Platform.OS === 'ios' ? ['top', 'left', 'right'] : ['top', 'left', 'right', 'bottom'] };
+  // Alt kenar boşaltılmaz: alt güvenli alanı (ev çubuğu / gezinme çubuğu) sekme
+  // çubuğu kendi içinde karşılar; WebView çubuğun üst sınırında biter
+  const containerProps = Platform.OS === 'web' ? {} : { edges: ['top', 'left', 'right'] };
 
   return (
     <Container
       {...containerProps}
-      style={[styles.screen, { backgroundColor: colors.headerBg }]}
+      style={[styles.screen, { backgroundColor: pageBg }]}
     >
-      <View style={[styles.topBar, { backgroundColor: colors.headerBg }]}>
-        <ScalePressable
-          accessibilityRole="button"
-          accessibilityLabel="Rehbere dön"
-          onPress={goHome}
-          scaleTo={0.95}
-          style={styles.homeBtn}
-        >
-          <Ionicons name="chevron-back" size={20} color="#DFC070" />
-          <Text style={[styles.homeText, { fontSize: scaleFont(15) }]}>Rehber</Text>
-        </ScalePressable>
-
-        {appUrl ? (
-          <View style={styles.actions}>
-            <ScalePressable
-              accessibilityRole="button"
-              accessibilityLabel="Yenile"
-              onPress={handleReload}
-              scaleTo={0.92}
-              hitSlop={6}
-              style={styles.iconBtn}
-            >
-              <Ionicons name="refresh-outline" size={17} color="#FFFFFF" />
-            </ScalePressable>
-            <ScalePressable
-              accessibilityRole="button"
-              accessibilityLabel="Harici tarayıcıda aç"
-              onPress={handleOpenExternal}
-              scaleTo={0.92}
-              hitSlop={6}
-              style={styles.iconBtn}
-            >
-              <Ionicons name="open-outline" size={17} color="#DFC070" />
-            </ScalePressable>
-          </View>
-        ) : null}
-      </View>
-
-      <View style={[styles.body, { backgroundColor: colors.background }]}>
+      <View style={[styles.body, { backgroundColor: pageBg }]}>
         {appUrl ? (
           <AttendanceEmbed
             ref={embedRef}
@@ -157,43 +111,6 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     minHeight: 0,
-  },
-  topBar: {
-    minHeight: 44,
-    paddingLeft: 4,
-    paddingRight: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(223, 192, 112, 0.35)',
-  },
-  homeBtn: {
-    minHeight: 44,
-    minWidth: 44,
-    paddingHorizontal: 6,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-  },
-  homeText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  actions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  iconBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(223, 192, 112, 0.35)',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   body: {
     flex: 1,

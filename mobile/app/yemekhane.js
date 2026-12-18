@@ -129,7 +129,7 @@ export default function YemekhaneScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Geri"
-          onPress={() => router.back()}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
           style={styles.back}
         >
           <Ionicons name="chevron-back" size={22} color={colors.textPrimary} />

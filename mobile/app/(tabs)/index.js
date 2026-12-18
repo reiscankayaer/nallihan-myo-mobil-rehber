@@ -2,9 +2,11 @@
 ================================================================================
 DOSYA: mobile/app/(tabs)/index.js
 NE YAPAR?
-  Uygulamanın ana açılış sekmesidir (Üniversitemiz). Kurumsal üst bar, kampüs
-  fotoğraf slider'ı, kaydırılabilir aylık yemek menüsü widget'ı, güncel duyuru
-  kartları, 6'lı Hızlı Erişim ızgarası ve Kampüs Oyun Merkezi kartını toplar.
+  Uygulamanın ana açılış sekmesidir (Üniversitemiz / Kampüs). Üstte yüzen
+  lacivert "ada" bar (arma, arama, ☰ menü: akademik kısayollar HomeMenu.jsx'te),
+  altında kampüs videosu, haftalık takvim şeritli "Günün Menüsü" kartı, yana
+  kayan Oyunlar şeridi (dokununca oyun doğrudan açılır), Haberler karuseli ve
+  kategori sekmeli Duyurular akışı.
 
 VERİ AKIŞI:
   - settings/contact, dining/info, dining/menu_YYYY-MM ve duyurular belgeleri
@@ -14,17 +16,18 @@ VERİ AKIŞI:
     aylarda menü kartı "menü henüz yüklenmedi" bilgisini gösterir.
 
 ÖNEMLİ BİLEŞENLER:
-  - AnnouncementCards: İlk 4 güncel duyuruyu gösterir (yüklenirken SkeletonCard).
-  - ShortcutGrid: OBS, Bölümler, Takvim, Yönetim, Ulaşım ve Duyurular kısayolları.
+  - DailyMenuCard: 7 günlük şerit + Günün Menüsü / Takvim sekmeleri.
+  - NewsCarousel: Fotoğraflı en güncel WordPress yazıları.
+  - AnnouncementCard + SourceTabs: Solda fotoğraflı duyuru kartları ve
+    kaynak sekmeleri (görsel yoksa kurumsal logo).
   - UniversitemizScreen: Ana sayfa durumu, arama modalı ve fiyat/duyuru modalı.
 ================================================================================
 */
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   Image,
   Linking,
-  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -33,19 +36,26 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
 import { collection, doc, onSnapshot } from "firebase/firestore";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
 import CampusSearch from "../../src/features/campus/CampusSearch";
 import CampusHeroSlider from "../../src/features/campus/CampusHeroSlider";
-import MonthlyMenuWidget from "../../src/features/dining/MonthlyMenuWidget";
+import HomeMenu from "../../src/features/campus/HomeMenu";
+import { loadGameScores } from "../../src/features/games/gameStorage";
+import GameIcon from "../../src/features/games/GameIcon";
+import { GAMES, scoreSummary } from "../../src/features/games/gamesMeta";
+import DailyMenuCard from "../../src/features/dining/DailyMenuCard";
 import { DECEMBER_2026_MENU } from "../../src/features/dining/december2026Menu";
+import NewsCarousel from "../../src/features/news/NewsCarousel";
+import AnnouncementCard from "../../src/features/announcements/AnnouncementCard";
+import SourceTabs from "../../src/features/announcements/SourceTabs";
 import { pickMenu } from "../../src/shared/utils/menuFallback";
-import GamesBanner from "../../src/features/games/GamesBanner";
 import InfoModal from "../../src/shared/components/InfoModal";
+import SectionTitle from "../../src/shared/components/SectionTitle";
 import LogoWatermark from "../../src/shared/components/LogoWatermark";
-import ScalePressable from "../../src/shared/components/ScalePressable";
 import { SkeletonCard } from "../../src/shared/components/Skeleton";
 import { db } from "../../src/shared/services/firebase";
 import { useTheme } from "../../src/shared/context/ThemeContext";
@@ -56,7 +66,6 @@ import {
 } from "../../src/shared/utils/offlineCache";
 
 const SWITCHBOARD = { display: "0312 785 60 60", tel: "+903127856060" };
-const OBS_URL = ["https", "://obs.ankara.edu.tr"].join("");
 const ALLOWED_PROTOCOLS = new Set([["http", ":"].join(""), ["https", ":"].join("")]);
 const APP_LOGO = require("../../assets/ankara-logo.png");
 
@@ -68,16 +77,6 @@ const PRICES = [
   { key: "civilServant", label: "Memur, Hizmetli" },
   { key: "worker", label: "İşçi, Sürekli İşçi" },
   { key: "guest", label: "Misafir" },
-];
-
-const SHORTCUTS = [
-  { id: "obs", title: "OBS Giriş", subtitle: "Öğrenci bilgi sistemi", icon: "school-outline", href: OBS_URL },
-  { id: "bolumler", title: "Bölümlerimiz", subtitle: "Program ve dersler", icon: "library-outline", route: "/bolumler" },
-  { id: "takvim", title: "Akademik Takvim", subtitle: "Sınav ve dönem tarihleri", icon: "calendar-outline", route: "/takvim" },
-  { id: "yonetim", title: "Okul Yönetimi", subtitle: "Akademik ve idari kadro", icon: "people-outline", route: "/yonetim" },
-  { id: "ulasim", title: "Ulaşım", subtitle: "EGO 677 & ÖTA 577-3", icon: "bus-outline", route: "/ulasim" },
-  { id: "duyurular", title: "Duyurular", subtitle: "Tüm okul duyuruları", icon: "megaphone-outline", route: "/duyurular" },
-  { id: "qr-yoklama", title: "QR Yoklama", subtitle: "BurdayımAPP ile yoklama", icon: "qr-code-outline", route: "/(tabs)/yoklama" },
 ];
 
 function getCurrentMonthKey() {
@@ -241,224 +240,56 @@ function listenAnnouncements(onNext, onError) {
   );
 }
 
-function AnnouncementCards({ items, ready, onOpen, onSeeAll }) {
-  const { colors, isDark, scaleFont } = useTheme();
-  const visibleItems = items.slice(0, 3);
-
-  return (
-    <View style={styles.blockGap}>
-      <View style={styles.sectionHeader}>
-        <Text
-          accessibilityRole="header"
-          style={[
-            styles.section,
-            { color: colors.textPrimary, fontSize: scaleFont(20) },
-          ]}
-        >
-          Duyurular
-        </Text>
-        {items.length > 0 ? (
-          <ScalePressable onPress={onSeeAll} haptic="selection" style={styles.seeAllBtn}>
-            <Text style={[styles.seeAllText, { color: colors.accent, fontSize: scaleFont(13) }]}>
-              Tümünü Gör
-            </Text>
-            <Ionicons name="chevron-forward" size={14} color={colors.accent} />
-          </ScalePressable>
-        ) : null}
-      </View>
-
-      {!ready ? (
-        <View style={styles.blockGap}>
-          <SkeletonCard lines={3} />
-          <SkeletonCard lines={2} />
-        </View>
-      ) : visibleItems.length === 0 ? (
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: colors.card, borderColor: colors.border },
-          ]}
-        >
-          <Text
-            style={[
-              styles.muted,
-              { color: colors.textSecondary, fontSize: scaleFont(14) },
-            ]}
-          >
-            Henüz duyuru yok. Panelden eklenince burada görünür.
-          </Text>
-        </View>
-      ) : (
-        visibleItems.map((item) => (
-          <ScalePressable
-            key={item.id}
-            accessibilityRole="button"
-            accessibilityLabel={item.baslik || "Duyuru"}
-            onPress={() => onOpen(item)}
-            style={[
-              styles.card,
-              {
-                backgroundColor: colors.card,
-                borderColor: item.urgent ? colors.accent : colors.border,
-                borderLeftWidth: item.urgent ? 4 : 1,
-              },
-            ]}
-          >
-            <View style={styles.newsTopRow}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 }}>
-                {item.urgent ? (
-                  <Text
-                    style={[
-                      styles.urgent,
-                      {
-                        color: "#12234A",
-                        backgroundColor: colors.accent,
-                        fontSize: scaleFont(11),
-                      },
-                    ]}
-                  >
-                    ACİL
-                  </Text>
-                ) : null}
-                {item.sourceLabel ? (
-                  <Text
-                    numberOfLines={1}
-                    style={{
-                      color:
-                        item.source === "myo"
-                          ? (isDark ? "#93C5FD" : "#0B2A5B")
-                          : item.source === "oidb"
-                            ? (isDark ? "#DFC070" : "#8A6D1A")
-                            : colors.accent,
-                      backgroundColor:
-                        item.source === "myo"
-                          ? (isDark ? "rgba(96,165,250,0.16)" : "rgba(11,42,91,0.10)")
-                          : item.source === "oidb"
-                            ? (isDark ? "rgba(223,192,112,0.18)" : "rgba(201,162,39,0.18)")
-                            : colors.accentSoft,
-                      fontSize: scaleFont(10.5),
-                      fontWeight: "700",
-                      paddingHorizontal: 7,
-                      paddingVertical: 2,
-                      borderRadius: 999,
-                      overflow: "hidden",
-                    }}
-                  >
-                    {item.sourceLabel}
-                  </Text>
-                ) : null}
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.newsDate,
-                    { color: colors.textSecondary, fontSize: scaleFont(11.5) },
-                  ]}
-                >
-                  {formatStamp(announcementSort(item)) || "Duyuru"}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
-            </View>
-            <Text
-              style={[
-                styles.cardTitle,
-                { color: colors.textPrimary, fontSize: scaleFont(15) },
-              ]}
-            >
-              {item.baslik || "Başlıksız duyuru"}
-            </Text>
-            {item.ozet ? (
-              <Text
-                numberOfLines={2}
-                style={[
-                  styles.muted,
-                  { color: colors.textSecondary, fontSize: scaleFont(13) },
-                ]}
-              >
-                {item.ozet}
-              </Text>
-            ) : null}
-          </ScalePressable>
-        ))
-      )}
-    </View>
-  );
-}
-
-function ShortcutGrid() {
+// Oyunlar şeridi: eski Hızlı Erişim'in yerinde; kısayollar artık ☰ menüde.
+// Karta dokununca o oyun doğrudan açılır; rekorlar ekrana her dönüşte tazelenir.
+function GamesStrip() {
   const router = useRouter();
   const { colors, scaleFont } = useTheme();
+  const [scores, setScores] = useState({});
+
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      loadGameScores()
+        .then((next) => alive && setScores(next || {}))
+        .catch(() => {});
+      return () => {
+        alive = false;
+      };
+    }, []),
+  );
 
   return (
-    <View style={styles.blockGap}>
-      <Text
-        accessibilityRole="header"
-        style={[
-          styles.section,
-          { color: colors.textPrimary, fontSize: scaleFont(20) },
-        ]}
-      >
-        Hızlı Erişim
-      </Text>
-      <View style={styles.grid}>
-        {SHORTCUTS.map((item) => (
-          <View key={item.id} style={styles.gridCell}>
-            <ScalePressable
-              accessibilityRole="button"
-              accessibilityLabel={item.title}
-              onPress={() => {
-                if (item.href) {
-                  Linking.openURL(item.href);
-                  return;
-                }
-                router.push(item.route);
-              }}
-              style={[
-                styles.shortcut,
-                { backgroundColor: colors.card, borderColor: colors.border },
-              ]}
-            >
-              <View style={styles.shortcutTop}>
-                <View style={[styles.shortcutIconBadge, { backgroundColor: colors.accentSoft }]}>
-                  <Ionicons name={item.icon} size={20} color={colors.accent} />
-                </View>
-                <Ionicons
-                  name={item.href ? "open-outline" : "chevron-forward"}
-                  size={15}
-                  color={colors.textSecondary}
-                />
-              </View>
-              <View style={styles.shortcutTextWrap}>
-                <Text
-                  style={[
-                    styles.shortcutLabel,
-                    { color: colors.textPrimary, fontSize: scaleFont(14) },
-                  ]}
-                >
-                  {item.title}
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.shortcutSub,
-                    { color: colors.textSecondary, fontSize: scaleFont(11) },
-                  ]}
-                >
-                  {item.subtitle}
-                </Text>
-              </View>
-            </ScalePressable>
-          </View>
-        ))}
-      </View>
-    </View>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.gameRow}>
+      {GAMES.map((game) => (
+        <Pressable
+          key={game.id}
+          accessibilityRole="button"
+          accessibilityLabel={`${game.title} oyununu aç`}
+          onPress={() => router.push({ pathname: "/oyunlar", params: { oyun: game.id } })}
+          style={({ pressed }) => [
+            styles.gameCard,
+            { backgroundColor: colors.card, borderColor: colors.border },
+            pressed && { opacity: 0.85 },
+          ]}
+        >
+          <GameIcon id={game.id} size={42} />
+          <Text numberOfLines={1} style={[styles.gameTitle, { color: colors.navy, fontSize: scaleFont(15) }]}>
+            {game.short}
+          </Text>
+          <Text numberOfLines={1} style={[styles.gameScore, { color: colors.textSecondary, fontSize: scaleFont(12) }]}>
+            {scoreSummary(game.id, scores)}
+          </Text>
+        </Pressable>
+      ))}
+    </ScrollView>
   );
 }
 
 export default function UniversitemizScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { colors, scaleFont } = useTheme();
+  const { colors, isDark, scaleFont } = useTheme();
   const monthKey = getCurrentMonthKey();
 
   const contact = useFirestoreWithCache("settings-contact", listenContact);
@@ -472,7 +303,9 @@ export default function UniversitemizScreen() {
 
   const [refreshing, setRefreshing] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [sheet, setSheet] = useState(null);
+  const [sourceFilter, setSourceFilter] = useState("all");
 
   const meal =
     dining.data && typeof dining.data === "object" ? dining.data : null;
@@ -497,9 +330,25 @@ export default function UniversitemizScreen() {
       return announcementSort(b) - announcementSort(a);
     });
   }, [announcements.data, official.items]);
+
+  // Haberler karuseli: fotoğrafı olan en güncel WordPress yazıları
+  const headlines = useMemo(
+    () =>
+      official.items
+        .filter((item) => item.gorsel)
+        .slice()
+        .sort((a, b) => (b.timestampMs || 0) - (a.timestampMs || 0))
+        .slice(0, 8),
+    [official.items],
+  );
+  const filteredNews = useMemo(
+    () => (sourceFilter === "all" ? news : news.filter((item) => item.source === sourceFilter)),
+    [news, sourceFilter],
+  );
   const affairsPhone = dialFrom(contact.data?.phone) || SWITCHBOARD;
   const offline =
     dining.isOffline || monthlyMenu.isOffline || announcements.isOffline;
+  const newsReady = announcements.ready || !official.loading;
 
   async function onRefresh() {
     setRefreshing(true);
@@ -510,7 +359,7 @@ export default function UniversitemizScreen() {
           dining.refresh(),
           monthlyMenu.refresh(),
           announcements.refresh(),
-        official.refresh(),
+          official.refresh(),
         ]),
         new Promise((resolve) => setTimeout(resolve, 8000)),
       ]);
@@ -519,6 +368,7 @@ export default function UniversitemizScreen() {
     }
   }
 
+  const openAnnouncement = (item) => setSheet({ type: "announcement", item });
   const sheetTitle =
     sheet?.type === "prices"
       ? "Fiyatlandırmalar"
@@ -526,46 +376,58 @@ export default function UniversitemizScreen() {
         ? sheet.item.baslik || "Duyuru"
         : "";
 
+  const island = isDark ? ISLAND_DARK : ISLAND_LIGHT;
+
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-
-      <View
-        style={[
-          styles.topBar,
-          {
-            backgroundColor: colors.headerBg,
-            paddingTop: Math.max(insets.top, 10),
-          },
-        ]}
-      >
-        <View style={styles.brandRow}>
-          <View style={styles.logoFrame}>
-            <Image
-              source={APP_LOGO}
-              style={styles.logoImg}
-              resizeMode="cover"
-            />
-          </View>
-          <View style={styles.brandTextWrap}>
-            <Text style={styles.brandEyebrow}>ANKARA ÜNİVERSİTESİ</Text>
-            <Text style={[styles.topBarTitle, { fontSize: scaleFont(18) }]}>
-              NALLIHAN MYO
-            </Text>
-          </View>
-        </View>
-
-        <ScalePressable
-          accessibilityRole="button"
-          accessibilityLabel="Ara"
-          onPress={() => setSearchOpen(true)}
-          scaleTo={0.92}
-          style={styles.searchButton}
+      {/* Adalı üst bar: sayfanın üstünde yüzen kapsül. Açık modda beyazdan açık maviye
+          hafif saydam, karanlık modda lacivert. Solda arma ve iki satır yazı,
+          sağda arama ve ☰ menü (akademik kısayollar menüde) */}
+      <View style={[styles.islandWrap, { paddingTop: Math.max(insets.top, 10) + 4 }]}>
+        <LinearGradient
+          colors={island.colors}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[styles.island, island.frame]}
         >
-          <Ionicons name="search" size={20} color="#FFFFFF" />
-        </ScalePressable>
+          <View style={styles.brandRow}>
+            <View style={[styles.logoFrame, island.logoFrame]}>
+              <Image source={APP_LOGO} style={styles.logoImg} resizeMode="cover" />
+            </View>
+            <View style={[styles.brandRule, { backgroundColor: island.rule }]} />
+            <View style={styles.brandTextWrap}>
+              <Text numberOfLines={1} style={[styles.brandEyebrow, { color: island.eyebrow, fontSize: scaleFont(11) }]}>
+                Ankara Üniversitesi
+              </Text>
+              <Text numberOfLines={1} style={[styles.topBarTitle, { color: island.title, fontSize: scaleFont(16.5) }]}>
+                Nallıhan MYO
+              </Text>
+            </View>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Ara"
+            onPress={() => setSearchOpen(true)}
+            hitSlop={8}
+            style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.55 }]}
+          >
+            <Ionicons name="search-outline" size={21} color={island.icon} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Menüyü aç"
+            onPress={() => setMenuOpen(true)}
+            hitSlop={6}
+            style={({ pressed }) => [styles.menuButton, { backgroundColor: island.menuBg }, pressed && { opacity: 0.7 }]}
+          >
+            <Ionicons name="menu" size={22} color={island.icon} />
+          </Pressable>
+        </LinearGradient>
       </View>
 
+      {/* Arka planda yarısı görünen saydam üniversite logosu */}
       <LogoWatermark />
+
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
@@ -575,29 +437,90 @@ export default function UniversitemizScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={colors.accent}
-            colors={[colors.accent]}
+            tintColor={colors.navy}
+            colors={[colors.navy]}
           />
         }
       >
         <OfflineBanner visible={offline} />
-        <CampusHeroSlider />
-        <View style={styles.stack}>
-          <MonthlyMenuWidget
+
+        {/* Kampüs tanıtım videosu + fotoğraflar: en üstte, menünün hemen üstünde */}
+        <View style={[styles.pad, styles.heroWrap]}>
+          <View style={styles.heroClip}>
+            <CampusHeroSlider />
+          </View>
+        </View>
+
+        <View style={styles.pad}>
+          <DailyMenuCard
             menu={activeMenu}
-            onOpenPrices={() => setSheet({ type: "prices" })}
             onOpenFullMenu={() => router.push("/yemekhane")}
+            onOpenPrices={() => setSheet({ type: "prices" })}
+            onOpenCalendar={() => router.push("/takvim")}
           />
-          <AnnouncementCards
-            items={news}
-            ready={announcements.ready || !official.loading}
-            onOpen={(item) => setSheet({ type: "announcement", item })}
-            onSeeAll={() => router.push("/duyurular")}
+        </View>
+
+        <View style={styles.sectionTight}>
+          <SectionTitle title="Oyunlar" actionLabel="Tümü" onAction={() => router.push("/oyunlar")} />
+          <GamesStrip />
+        </View>
+
+        {headlines.length > 0 ? (
+          <View style={styles.section}>
+            <SectionTitle title="Haberler" />
+            <View style={styles.sectionBody}>
+              <NewsCarousel items={headlines} onOpen={openAnnouncement} />
+            </View>
+          </View>
+        ) : null}
+
+        <View style={styles.section}>
+          <SectionTitle
+            title="Duyurular"
+            actionLabel={news.length > 0 ? "Tümü" : null}
+            onAction={() => router.push("/duyurular")}
           />
-          <ShortcutGrid />
-          <GamesBanner onPress={() => router.push("/oyunlar")} />
+          <View style={styles.sectionBody}>
+            <SourceTabs active={sourceFilter} onChange={setSourceFilter} />
+          </View>
+          <View style={[styles.pad, styles.newsList]}>
+            {!newsReady ? (
+              <>
+                <SkeletonCard lines={2} />
+                <SkeletonCard lines={2} />
+              </>
+            ) : filteredNews.length === 0 ? (
+              <Text style={[styles.muted, { color: colors.textSecondary, fontSize: scaleFont(14) }]}>
+                Bu kategoride henüz duyuru yok.
+              </Text>
+            ) : (
+              filteredNews
+                .slice(0, 5)
+                .map((item) => (
+                  <AnnouncementCard key={item.id} item={item} onPress={() => openAnnouncement(item)} />
+                ))
+            )}
+            {filteredNews.length > 5 ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push("/duyurular")}
+                style={({ pressed }) => [
+                  styles.moreBtn,
+                  { borderColor: colors.divider },
+                  pressed && { opacity: 0.8 },
+                ]}
+              >
+                <Text style={[styles.moreText, { color: colors.navy, fontSize: scaleFont(15) }]}>
+                  Tüm Duyurular
+                </Text>
+                <Ionicons name="chevron-forward" size={16} color={colors.navy} />
+              </Pressable>
+            ) : null}
+          </View>
         </View>
       </ScrollView>
+
+      <HomeMenu visible={menuOpen} onClose={() => setMenuOpen(false)} />
 
       <CampusSearch
         visible={searchOpen}
@@ -606,32 +529,15 @@ export default function UniversitemizScreen() {
         onOpenPrograms={() => router.push("/bolumler")}
       />
 
-      <InfoModal
-        visible={sheet !== null}
-        title={sheetTitle}
-        onClose={() => setSheet(null)}
-      >
+      <InfoModal visible={sheet !== null} title={sheetTitle} onClose={() => setSheet(null)}>
         {sheet?.type === "prices" ? (
           <View style={styles.modalBody}>
             {PRICES.map((price) => (
-              <View
-                key={price.key}
-                style={[styles.priceRow, { borderColor: colors.border }]}
-              >
-                <Text
-                  style={[
-                    styles.modalLabel,
-                    { color: colors.textPrimary, fontSize: scaleFont(15) },
-                  ]}
-                >
+              <View key={price.key} style={[styles.priceRow, { borderColor: colors.border }]}>
+                <Text style={[styles.modalLabel, { color: colors.textPrimary, fontSize: scaleFont(15) }]}>
                   {price.label}
                 </Text>
-                <Text
-                  style={[
-                    styles.modalLine,
-                    { color: colors.textSecondary, fontSize: scaleFont(15) },
-                  ]}
-                >
+                <Text style={[styles.modalLine, styles.tabular, { color: colors.textSecondary, fontSize: scaleFont(15) }]}>
                   {formatPriceValue(meal?.[price.key])}
                 </Text>
               </View>
@@ -644,47 +550,23 @@ export default function UniversitemizScreen() {
               <Image
                 source={{ uri: sheet.item.gorsel }}
                 resizeMode="contain"
-                style={{
-                  width: "100%",
-                  height: 260,
-                  borderRadius: 10,
-                  backgroundColor: colors.surface,
-                }}
+                style={{ width: "100%", height: 240, borderRadius: 10, backgroundColor: colors.surface }}
               />
             ) : null}
-            <Text
-              style={[
-                styles.modalLine,
-                { color: colors.textSecondary, fontSize: scaleFont(14) },
-              ]}
-            >
-              {formatStamp(announcementSort(sheet.item)) || "Tarih yok"}
+            <Text style={[styles.modalLine, styles.tabular, { color: colors.textSecondary, fontSize: scaleFont(14) }]}>
+              {[sheet.item.sourceLabel, formatStamp(announcementSort(sheet.item))].filter(Boolean).join(" · ") ||
+                "Tarih yok"}
             </Text>
-            <Text
-              style={[
-                styles.modalLine,
-                { color: colors.textPrimary, fontSize: scaleFont(16) },
-              ]}
-            >
+            <Text style={[styles.modalLine, { color: colors.textPrimary, fontSize: scaleFont(16) }]}>
               {sheet.item.govde || sheet.item.ozet || "Bu duyurunun metni boş."}
             </Text>
             {sheet.item.link ? (
               <Pressable
                 accessibilityRole="link"
-                onPress={() => Linking.openURL(sheet.item.link)}
-                style={[
-                  styles.linkButton,
-                  { backgroundColor: "#12234A", borderColor: colors.accent },
-                ]}
+                onPress={() => Linking.openURL(sheet.item.link).catch(() => {})}
+                style={[styles.linkButton, { backgroundColor: "#162C5B" }]}
               >
-                <Text
-                  style={[
-                    styles.linkLabel,
-                    { color: "#FFFFFF", fontSize: scaleFont(15) },
-                  ]}
-                >
-                  Bağlantıyı aç
-                </Text>
+                <Text style={[styles.linkLabel, { color: "#FFFFFF", fontSize: scaleFont(15) }]}>Bağlantıyı aç</Text>
                 <Ionicons name="open-outline" size={18} color="#FFFFFF" />
               </Pressable>
             ) : null}
@@ -695,180 +577,109 @@ export default function UniversitemizScreen() {
   );
 }
 
+const CARD_SHADOW = {
+  shadowColor: "#0F172A",
+  shadowOpacity: 0.04,
+  shadowRadius: 6,
+  shadowOffset: { width: 0, height: 2 },
+  elevation: 1,
+};
+
+// Üst bar renkleri: açık modda beyazdan buz mavisine, hafif saydam; karanlık modda lacivert
+const ISLAND_LIGHT = {
+  colors: ["rgba(255, 255, 255, 0.94)", "rgba(226, 235, 249, 0.94)"],
+  frame: { borderColor: "rgba(22, 44, 91, 0.10)", shadowOpacity: 0.08, elevation: 3 },
+  logoFrame: { borderWidth: 1, borderColor: "rgba(22, 44, 91, 0.08)" },
+  rule: "rgba(192, 160, 88, 0.55)",
+  eyebrow: "#A6843A",
+  title: "#162C5B",
+  icon: "#162C5B",
+  menuBg: "rgba(22, 44, 91, 0.07)",
+};
+const ISLAND_DARK = {
+  colors: ["#0E1C3D", "#162C5B"],
+  frame: { borderColor: "rgba(223, 200, 138, 0.45)", shadowOpacity: 0.22, elevation: 8 },
+  logoFrame: null,
+  rule: "rgba(223, 200, 138, 0.6)",
+  eyebrow: "#DFC88A",
+  title: "#FFFFFF",
+  icon: "#FFFFFF",
+  menuBg: "rgba(255, 255, 255, 0.1)",
+};
+
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    minHeight: 0,
-  },
-  topBar: {
-    paddingHorizontal: 14,
-    paddingBottom: 11,
+  screen: { flex: 1, minHeight: 0 },
+  // Adalı üst bar: kenarlardan içeride, yuvarlak uçlu lacivert kapsül
+  islandWrap: { paddingHorizontal: 14, paddingBottom: 8 },
+  island: {
+    minHeight: 60,
+    borderRadius: 30,
+    paddingLeft: 10,
+    paddingRight: 8,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    borderBottomWidth: 1.5,
-    borderBottomColor: "rgba(223, 192, 112, 0.45)",
+    gap: 4,
+    borderWidth: 1,
+    shadowColor: "#0E1C3D",
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
   },
-  brandRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    flex: 1,
-  },
+  brandRow: { flexDirection: "row", alignItems: "center", flex: 1, minWidth: 0 },
   logoFrame: {
     width: 40,
     height: 40,
     borderRadius: 20,
     backgroundColor: "#FFFFFF",
-    borderWidth: 1.5,
-    borderColor: "#C0A058",
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
   },
-  logoImg: {
-    width: 40,
-    height: 40,
-    transform: [{ scale: 1.18 }],
+  logoImg: { width: 40, height: 40, transform: [{ scale: 1.18 }] },
+  brandRule: {
+    width: 1,
+    height: 28,
+    marginHorizontal: 12,
   },
-  brandTextWrap: {
-    justifyContent: "center",
-    gap: 1,
-  },
-  brandEyebrow: {
-    color: "#DFC070",
-    fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 1.8,
-  },
-  topBarTitle: {
-    color: "#FFFFFF",
-    fontFamily: Platform.select({
-      ios: "Georgia",
-      android: "serif",
-      web: '"Cinzel", "Playfair Display", Georgia, serif',
-    }),
-    fontWeight: "700",
-    letterSpacing: 1.4,
-  },
-  searchButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: "rgba(255, 255, 255, 0.12)",
-    borderWidth: 1,
-    borderColor: "rgba(223, 192, 112, 0.42)",
+  brandTextWrap: { justifyContent: "center", flexShrink: 1 },
+  brandEyebrow: { fontWeight: "500", letterSpacing: 0.3 },
+  topBarTitle: { fontWeight: "700", letterSpacing: 0.1 },
+  iconButton: { width: 40, height: 44, alignItems: "center", justifyContent: "center" },
+  menuButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
   },
-  scroll: {
-    flex: 1,
-    minHeight: 0,
-  },
-  content: {
-    paddingBottom: 28,
-  },
-  stack: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    gap: 18,
-  },
-  blockGap: {
-    gap: 10,
-  },
-  sectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  section: {
-    fontWeight: "700",
-  },
-  seeAllBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 2,
-    paddingVertical: 4,
-    paddingHorizontal: 6,
-  },
-  seeAllText: {
-    fontWeight: "700",
-  },
-  card: {
+  scroll: { flex: 1, minHeight: 0 },
+  // Alttaki pay: kavisli alt menünün yuvarlak butonu içeriğin üstüne taşar
+  content: { paddingTop: 16, paddingBottom: 48 },
+  pad: { paddingHorizontal: 16 },
+  heroWrap: { marginBottom: 16 },
+  heroClip: { borderRadius: 14, overflow: "hidden" },
+  section: { marginTop: 32 },
+  sectionTight: { marginTop: 26 },
+  sectionBody: { marginTop: 16 },
+  gameRow: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4, gap: 12 },
+  gameCard: { width: 136, borderWidth: 1, borderRadius: 14, padding: 14, gap: 6 },
+  gameTitle: { fontWeight: "800" },
+  gameScore: { fontWeight: "500" },
+  newsList: { marginTop: 16, gap: 12 },
+  muted: { lineHeight: 20, paddingVertical: 8 },
+  moreBtn: {
+    minHeight: 48,
     borderWidth: 1,
-    borderRadius: 14,
-    padding: 14,
-    gap: 6,
-  },
-  newsTopRow: {
+    borderRadius: 12,
     flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  newsDate: {
-    fontWeight: "700",
-  },
-  cardTitle: {
-    fontWeight: "700",
-  },
-  muted: {
-    lineHeight: 20,
-  },
-  urgent: {
-    alignSelf: "flex-start",
-    overflow: "hidden",
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    fontWeight: "800",
-  },
-  grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    marginHorizontal: -5,
-  },
-  gridCell: {
-    width: "50%",
-    padding: 5,
-  },
-  shortcut: {
-    minHeight: 102,
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 13,
-    justifyContent: "space-between",
-    gap: 12,
-  },
-  shortcutTop: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  shortcutIconBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
+    gap: 4,
   },
-  shortcutTextWrap: {
-    gap: 2,
-  },
-  shortcutLabel: {
-    fontWeight: "700",
-  },
-  shortcutSub: {
-    fontWeight: "500",
-  },
-  modalBody: {
-    gap: 8,
-  },
-  modalLabel: {
-    fontWeight: "700",
-  },
-  modalLine: {
-    lineHeight: 22,
-  },
+  moreText: { fontWeight: "800" },
+  tabular: { fontVariant: ["tabular-nums"] },
+  modalBody: { gap: 8 },
+  modalLabel: { fontWeight: "700" },
+  modalLine: { lineHeight: 22 },
   priceRow: {
     borderBottomWidth: StyleSheet.hairlineWidth,
     paddingBottom: 8,
@@ -878,16 +689,13 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   linkButton: {
-    minHeight: 44,
-    borderRadius: 8,
-    borderWidth: 1,
+    minHeight: 46,
+    borderRadius: 10,
     paddingHorizontal: 12,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
   },
-  linkLabel: {
-    fontWeight: "700",
-  },
+  linkLabel: { fontWeight: "700" },
 });

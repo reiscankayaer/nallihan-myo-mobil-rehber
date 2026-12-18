@@ -64,17 +64,59 @@ function stripHtml(html) {
   return decodeHtml(cleaned).replace(/\s+/g, ' ').trim();
 }
 
+// Göreli adresleri (/wp-content/...) yazının kendi sitesine göre mutlak yapar
+function absoluteUrl(value, base) {
+  if (typeof value !== 'string' || !value.trim()) return '';
+  try {
+    return safeHttpUrl(new URL(decodeHtml(value.trim()), base || undefined).toString());
+  } catch {
+    return '';
+  }
+}
+
+/*
+  Duyuru görseli sırası:
+   1) _embed ile gelen öne çıkan görsel: _embedded['wp:featuredmedia'][0]
+      (önce orta-büyük boyut, yoksa source_url). Erişim kısıtlı medya
+      (code: rest_forbidden) atlanır.
+   2) Jetpack'in verdiği jetpack_featured_media_url alanı.
+   3) content.rendered içindeki ilk gerçek <img>: tembel yüklemede asıl adres
+      data-src / data-lazy-src'de durur; data: ve .svg yer tutucuları atlanır.
+  Hiçbiri yoksa '' döner; arayüz bozuk resim yerine kurumsal logo gösterir.
+*/
 function extractImage(post) {
+  const base = typeof post?.link === 'string' ? post.link : '';
   const mediaKey = 'wp' + ':featuredmedia';
   const media = post?._embedded?.[mediaKey]?.[0];
-  const featured = safeHttpUrl(
-    media?.media_details?.sizes?.medium_large?.source_url || media?.source_url || '',
-  );
-  if (featured) return featured;
+  if (media && !media.code) {
+    const sizes = media.media_details?.sizes || {};
+    const featured = absoluteUrl(
+      sizes.medium_large?.source_url ||
+        sizes.large?.source_url ||
+        media.source_url ||
+        sizes.full?.source_url ||
+        '',
+      base,
+    );
+    if (featured) return featured;
+  }
+
+  const jetpack = absoluteUrl(post?.jetpack_featured_media_url || '', base);
+  if (jetpack) return jetpack;
 
   const html = post?.content?.rendered || '';
-  const match = html.match(/<img[^>]+src=["']([^"']+)["']/i);
-  return match ? safeHttpUrl(decodeHtml(match[1])) : '';
+  const tags = html.match(/<img\b[^>]*>/gi) || [];
+  for (const tag of tags) {
+    const attr = (name) => {
+      const m = tag.match(new RegExp(`\\s${name}=["']([^"']+)["']`, 'i'));
+      return m ? m[1] : '';
+    };
+    const candidate = attr('data-lazy-src') || attr('data-src') || attr('src');
+    if (!candidate || candidate.startsWith('data' + ':') || /\.svg(\?|$)/i.test(candidate)) continue;
+    const url = absoluteUrl(candidate, base);
+    if (url) return url;
+  }
+  return '';
 }
 
 async function fetchWpSource(endpoint, source, sourceLabel, signal) {

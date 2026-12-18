@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Outlet } from 'react-router-dom'
-import AdminTour from './AdminTour.jsx'
+import AdminIntro from './AdminIntro.jsx'
 import Header from './Header.jsx'
 import Sidebar from './Sidebar.jsx'
 import { hasSeenAdminTour } from '../utils/adminTourStorage.js'
@@ -27,13 +27,6 @@ export default function AdminLayout() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [menuOpen])
-
-  const handleEnsureMenu = useCallback(
-    (wantOpen) => {
-      if (!isDesktop) setMenuOpen(wantOpen)
-    },
-    [isDesktop],
-  )
 
   const hiddenFromKeyboard = !isDesktop && !menuOpen
 
@@ -78,10 +71,7 @@ export default function AdminLayout() {
       </div>
 
       {tourOpen ? (
-        <AdminTour
-          onClose={() => setTourOpen(false)}
-          onEnsureMenu={handleEnsureMenu}
-        />
+        <AdminIntro onClose={() => setTourOpen(false)} />
       ) : null}
     </div>
   )

@@ -4,8 +4,9 @@ DOSYA: mobile/src/features/dorms/dormsData.js
 NE YAPAR?
   Nallıhan MYO öğrencilerinin konaklayabileceği yurt ve lojmanların yerel
   başlangıç kataloğunu (KYK, Kız Öğrenci Lojmanı vb.) tutar. Yurt ekranı
-  (app/(tabs)/dorms.js) şu an yalnızca bu dosyayı okur; Firestore'daki
-  `dormitories` koleksiyonu uygulamada henüz kullanılmaz.
+  (app/(tabs)/dorms.js) önce bu kataloğu gösterir; admin panelinden Cinsiyet
+  seçilerek eklenen yurtlar (Firestore `dormitories`) remoteDorms.js ile
+  kart biçimine çevrilip ilgili sekmenin altına eklenir.
 ================================================================================
 */
 
@@ -106,16 +107,19 @@ export const DORMS = [
   },
 ];
 
+// Yurtlar sekmesinde yalnızca iki sekme vardır: Erkek ve Kız.
+// Erkek sekmesinde önce KYK yurdu, altında özel erkek pansiyonu listelenir.
 export const DORM_FILTERS = [
-  { id: 'all', label: 'Tümü' },
-  { id: 'kyk_male', label: 'KYK Erkek' },
-  { id: 'school_female', label: 'Kız Lojmanı' },
-  { id: 'private_male', label: 'Özel Erkek' },
+  { id: 'male', label: 'Erkek', types: ['kyk_male', 'private_male', 'remote_male'] },
+  { id: 'female', label: 'Kız', types: ['school_female', 'remote_female'] },
 ];
 
-export function filterDorms(type) {
-  if (!type || type === 'all') {
-    return DORMS;
+// extra: admin panelinden eklenen yurtlar (remoteDorms.js); katalogdan sonra gelir
+export function filterDorms(filterId, extra = []) {
+  const all = [...DORMS, ...extra];
+  const filter = DORM_FILTERS.find((f) => f.id === filterId);
+  if (!filter) {
+    return all;
   }
-  return DORMS.filter((dorm) => dorm.type === type);
+  return filter.types.flatMap((type) => all.filter((dorm) => dorm.type === type));
 }
